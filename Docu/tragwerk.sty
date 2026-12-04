@@ -7,14 +7,55 @@
 % Lagersymbole, Eckdreiecke, Kraftpfeile und Lastrahmen wachsen mit symbolgroesse (1 = WiSe 24,
 % 0.77 = SoSe 22), Linienstaerken, Schraffur, Faserabstand, Bemassungsstriche und Schrift nicht.
 % Koordinaten in Metern, der Massstab kommt aus der Option einheit der Umgebung tragwerk.
+% Ergaenzt aus den TM2-Klausuren 2020 bis 2025: Wegfeder, Drehfeder, starrer Stab (4 pt), Eckgroesse.
+%
+% ==================================================================== Benutzung
+% 1. Einbinden: tragwerk.sty in denselben Ordner wie die .tex-Datei legen, oder einmal fuer alle
+%    Dateien in einen eigenen texmf-Baum, z. B. C:\Users\<name>\texmf\tex\latex\tragwerk\tragwerk.sty
+%    (MiKTeX: Konsole > Einstellungen > Verzeichnisse diesen texmf-Ordner hinzufuegen, danach
+%    "Dateinamen-Datenbank aktualisieren"). Dann im Vorspann:
+%        \usepackage{tragwerk}        % laedt TikZ mit calc und arrows.meta selbst
+% 2. Zeichnen: Umgebung tragwerk, Koordinaten in Metern, y nach oben:
+%        \begin{tragwerk}[einheit=1cm]            % 1 m = 1 cm; symbolgroesse=0.77 wie SoSe 22
+%          \Knoten{A}{0}{0} \Knoten{B}{4}{0} \Knoten{C}{4}{3}
+%          \Stab{A}{B} \Stab{B}{C}               % Faser rechts von A->B (Standard)
+%          \Ecke{B}{A}{C}
+%          \Festlager{A} \Loslager[90]{C}         % Winkel: 0 unten, 90 rechts, 180 oben, 270 links
+%          \Lagername{A}{A}
+%          \Streckenlast{A}{B}{1}{1}{$q_0$}       % Rahmen links von A->B, Pfeile zum Stab
+%          \Kraft{C}{180}{$F$}                    % Spitze an C, Pfeil zeigt nach links
+%          \MassH{A}{B}{-1}{$4\,$m}
+%        \end{tragwerk}
+%    Alle Befehle stehen unten mit ihren Optionen. Eine Vorlage mit allen Symbolen ist
+%    tragwerk_test.tex. Bilder aus dem Programm erzeugt der Konverter Emulator\tikz.lua
+%    (System, E-Seite 2 mit benannten Kraeften, E-Seite 3 Explosionsmethode).
+% 3. Kurzuebersicht:
+%    Geometrie   \Knoten{n}{x}{y}  \Stab[faser=..]{A}{B}  \Bogen[faser=..]{A}{B}{R}  \StarrerStab{A}{B}
+%    Gelenke     \Gelenk{A}  \Angelenk[w]{A}  \NGelenk[w]{A}  \QGelenk[w]{A}  \Ecke{B}{A}{C}
+%    Lager       \Festlager[w]{A}  \Loslager[w]{A}  \Einspannung[w]{A}  \Fuehrung[w]{A}
+%                \Feder[w]{A}  \Drehfeder[w]{A}  (w = "90,halb": halber Gelenkkreis am Lager)
+%    Lasten      \Kraft[..]{A}{w}{T}  \Moment[..]{A}{T}  \Streckenlast[..]{A}{B}{qA}{qB}{T}
+%                \Laengslast[..]{A}{B}{T}
+%    Beschriftung \Lagername[w]{A}{T}  \Stabnummer{A}{B}{n}  \Beschriftung{P}{T}  \Steifigkeit[w]{P}{T}
+%    Bemassung   \Mass{P}{Q}{T}  \MassH{A}{B}{y}{T}  \MassV{A}{B}{x}{T}  \Einheit{P}{T}  \KOS{P}
+%    Freischnitt \Komponente[..]{P}{w}{T}  \Nullkraft[farbe]{P}{w}  \Lagerkreuz{P}
+%    Einstellung \tragwerkset{einheit=.., symbolgroesse=.., gelenkradius=.., ecke=..}
+% ====================================================================
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{tragwerk}[2026/11/05 v0.1 Stabtragwerke im Stil des ISD]
+\ProvidesPackage{tragwerk}[2026/11/05 v0.2 Stabtragwerke im Stil des ISD]
 \RequirePackage{tikz}
 \usetikzlibrary{calc,arrows.meta}
 
 \definecolor{twrot}{RGB}{217,4,41}
 \definecolor{twgruen}{RGB}{91,140,90}
 \definecolor{twblau}{RGB}{0,81,158}
+% Explosionsmethode wie in den handschriftlichen Loesungen: H gruen, V lila, Lagerkraefte orange
+\definecolor{twh}{RGB}{0,140,60}
+\definecolor{twv}{RGB}{140,0,170}
+\definecolor{twlager}{RGB}{230,120,0}
+% Rechenweg (Konverter --beamer, --seiten=weg): aktueller Knoten und neu bestimmte Werte
+\definecolor{twmark}{RGB}{255,240,170}
+\definecolor{twneu}{RGB}{255,225,120}
 
 % ---------------------------------------------------------------- Einstellungen
 \def\tw@sg{1}
@@ -24,6 +65,8 @@
   symbolgroesse/.code={\def\tw@sg{#1}},
   % Radius des Vollgelenks in pt (leer: 3,6 pt mal Symbolgroesse wie WiSe 24; SoSe 22: 4.27)
   gelenkradius/.code={\def\tw@gr{#1}},
+  % Schenkel der Eckdreiecke in pt (TM1 10,4; TM2 8,0)
+  ecke/.code={\def\tw@ecke{#1}}, ecke=10.4,
 }
 \newcommand\tragwerkset[1]{\pgfkeys{/tragwerk/.cd,#1}}
 % Laenge in pt mal Symbolgroesse (fuer Koordinaten)
@@ -83,11 +126,12 @@
   \path let \p1 = (#2), \p2 = (#3),
     \n{L} = {veclen(\x2-\x1,\y2-\y1)}, \n{r} = {abs(#4)*\tw@einheit},
     \n{s} = {ifthenelse(#4>0,1,-1)},
-    \n{d} = {sqrt(max(\n{r}*\n{r}-\n{L}*\n{L}/4,0))},
+    % ueber das Verhaeltnis gerechnet: r*r liefe bei grossen Radien ueber 16383 pt
+    \n{d} = {\n{r}*sqrt(max(1-(\n{L}/(2*\n{r}))*(\n{L}/(2*\n{r})),0))},
     \n{mx} = {(\x1+\x2)/2}, \n{my} = {(\y1+\y2)/2},
     % Mittelpunkt auf der Gegenseite der Woelbung
-    \n{cx} = {\n{mx} + \n{s}*\n{d}*(\y2-\y1)/\n{L}},
-    \n{cy} = {\n{my} - \n{s}*\n{d}*(\x2-\x1)/\n{L}},
+    \n{cx} = {\n{mx} + \n{s}*\n{d}*((\y2-\y1)/\n{L})},
+    \n{cy} = {\n{my} - \n{s}*\n{d}*((\x2-\x1)/\n{L})},
     \n{a1} = {atan2(\y1-\n{cy},\x1-\n{cx})}, \n{a2} = {atan2(\y2-\n{cy},\x2-\n{cx})},
     % ueber die Woelbung: R > 0 im Uhrzeigersinn (Mittelpunkt rechts), R < 0 dagegen
     \n{da} = {ifthenelse(#4>0, -mod(\n{a1}-\n{a2}+720,360), mod(\n{a2}-\n{a1}+720,360))}
@@ -105,6 +149,9 @@
   \draw[tw/stab] (#2) arc[start angle=\tw@ba, delta angle=\tw@bda, radius=\tw@br pt];
   \endgroup}
 
+% \StarrerStab[optionen]{A}{B}: starrer Stab (EA, EI unendlich) wie in TM2, 4 pt schwarz ohne Faser
+\newcommand\StarrerStab[3][]{\draw[line width=4pt, line cap=butt, #1] (#2) -- (#3);}
+
 % ---------------------------------------------------------------- Gelenke und Ecken
 % \Gelenk{A}: Vollgelenk
 \newcommand\Gelenk[1]{%
@@ -117,7 +164,7 @@
     \filldraw[tw/symbol, fill=white] (0,{\tw@d{3.6}}) arc[start angle=90, end angle=-90, radius={\tw@d{3.6}}] -- cycle;
   \end{scope}}
 % \Ecke{B}{A}{C}: biegesteife Ecke bei B zwischen den Staeben nach A und nach C (schwarzes Dreieck)
-\newcommand\Ecke[3]{\fill ($(#1)!{\tw@d{10.4}}!(#2)$) -- (#1) -- ($(#1)!{\tw@d{10.4}}!(#3)$) -- cycle;}
+\newcommand\Ecke[3]{\fill ($(#1)!{\tw@d{\tw@ecke}}!(#2)$) -- (#1) -- ($(#1)!{\tw@d{\tw@ecke}}!(#3)$) -- cycle;}
 % \QGelenk[winkel]{A}: Querkraftgelenk am Stabende (zwei Striche quer zum Stab);
 % \NGelenk[winkel]{A}: Normalkraftgelenk (Huelse laengs zum Stab). winkel wie bei \Angelenk.
 \newcommand\QGelenk[2][0]{%
@@ -191,22 +238,34 @@
   \tw@boden{-\tw@a}{\tw@a}{\tw@w}%
   \draw[tw/symbol] ({-\tw@g pt},{\tw@w pt}) -- ({-\tw@g pt},{\tw@o pt});
   \draw[tw/symbol] ({\tw@g pt},{\tw@w pt}) -- ({\tw@g pt},{\tw@o pt});}
-% \Feder[winkel]{A}: Wegfeder; \Drehfeder[winkel]{A}
-\newcommand\Feder[2][0]{%
-  \begin{scope}[shift={(#2)}, rotate=#1]
-    \pgfmathsetmacro\tw@z{3*\tw@sg}\pgfmathsetmacro\tw@u{2.5*\tw@sg}%
-    \draw[tw/symbol] (0,0) -- (0,{-\tw@u pt})
-      \foreach \tw@i in {1,...,6}{ -- ({ifthenelse(mod(\tw@i,2)==1,1,-1)*\tw@z pt},{-(\tw@u+2.5*\tw@sg*\tw@i)*1pt}) }
-      -- (0,{-(\tw@u+2.5*\tw@sg*7)*1pt}) -- (0,{-(2*\tw@u+2.5*\tw@sg*7)*1pt});
-    \pgfmathsetmacro\tw@a{8.1*\tw@sg}\pgfmathsetmacro\tw@h{-(2*\tw@u+2.5*\tw@sg*7)}%
-    \tw@boden{-\tw@a}{\tw@a}{\tw@h}%
+% \Feder[winkel]{A} bzw. \FederLang[winkel]{laenge}{A}: Wegfeder wie in TM2 (gemessen 21S S.5, 22S, 25W): Linie 0,8 pt,
+% Zickzack mit Ausschlag 5,17 pt und Periode 3,62 pt, Vorlauf 3,26 pt am Knoten; Fuss als weisser
+% Halbkreis (r 3 pt) auf einer Wandlinie von 18,1 pt mit 5 Strichen. laenge = Knoten bis Wandlinie in
+% pt (Standard 19,92 = 3,5 Perioden); laengere Federn bekommen mehr Zacken. winkel wie bei den Lagern.
+\newcommand\Feder[2][0]{\tw@feder{#1}{19.92}{#2}}
+\newcommand\FederLang[3][0]{\tw@feder{#1}{#2}{#3}}
+\def\tw@feder#1#2#3{%
+  \begin{scope}[shift={(#3)}, rotate=#1]
+    \pgfmathsetmacro\tw@L{#2*\tw@sg}\pgfmathsetmacro\tw@v{3.26*\tw@sg}\pgfmathsetmacro\tw@hp{1.81*\tw@sg}%
+    \pgfmathtruncatemacro\tw@n{max(3,round((#2-7.26)/1.81))}%
+    \pgfmathsetmacro\tw@z{5.17*\tw@sg}%
+    \draw[line width=0.8pt, black, line join=miter] (0,0) -- (0,{-\tw@v pt})
+      \foreach \tw@i in {1,...,\tw@n}{ -- ({ifthenelse(mod(\tw@i,2)==1,1,-1)*\tw@z pt},{-(\tw@v+\tw@hp*(\tw@i-0.5))*1pt}) }
+      -- (0,{-(\tw@v+\tw@hp*\tw@n)*1pt}) -- (0,{-\tw@L pt});
+    \pgfmathsetmacro\tw@r{3*\tw@sg}\pgfmathsetmacro\tw@a{9.05*\tw@sg}%
+    \filldraw[tw/symbol, fill=white] ({-\tw@r pt},{-\tw@L pt}) arc[start angle=180, end angle=0, radius=\tw@r pt] -- cycle;
+    \tw@boden{-\tw@a}{\tw@a}{-\tw@L}%
   \end{scope}}
+% \Drehfeder[winkel]{A}: archimedische Spirale um den Knoten wie in TM2 (22W S.6): Start nach rechts
+% mit r 3,56 pt, 855 Grad gegen den Uhrzeigersinn, 5,99 pt je Umdrehung, Ende bei 135 Grad; dort eine
+% radiale Wandlinie (r 10,5 bis 24,1 pt) mit 4 Strichen. winkel dreht das ganze Symbol.
 \newcommand\Drehfeder[2][0]{%
   \begin{scope}[shift={(#2)}, rotate=#1]
-    \draw[tw/symbol] (0,0) \foreach \tw@i in {0,10,...,540}{ -- ({\tw@i+90}:{\tw@d{1+0.012*\tw@i}}) };
-    \pgfmathsetmacro\tw@a{8.1*\tw@sg}\pgfmathsetmacro\tw@h{-11*\tw@sg}%
-    \draw[tw/symbol] ({\tw@d{7.5}},0) -- ({\tw@d{7.5}},{\tw@h pt});
-    \tw@boden{-\tw@a}{\tw@a}{\tw@h}%
+    \draw[tw/symbol] plot[domain=0:855, samples=171, smooth, variable=\tw@t]
+      ({\tw@t}:{(3.56+5.99*\tw@t/360)*\tw@sg*1pt});
+    \draw[tw/symbol] (135:{\tw@d{10.5}}) -- (135:{\tw@d{24.1}});
+    \foreach \tw@i in {0,...,3}{%
+      \draw[tw/symbol] (135:{\tw@d{23.5-3.1*\tw@i}}) -- ++(185:{\tw@d{4.14}});}
   \end{scope}}
 
 % ---------------------------------------------------------------- Beschriftungen
@@ -230,6 +289,9 @@
   abstand/.store in=\tw@kab, abstand=0pt,
   laenge/.store in=\tw@kl, laenge=35.3,
   text/.store in=\tw@kt, text=above,
+  % Farbe (z. B. twblau fuer Lagerkraefte, twlager in der Explosionsmethode) und Schrift des Textes
+  farbe/.store in=\tw@kf, farbe=twrot,
+  schrift/.store in=\tw@ks, schrift=,
 }
 \newcommand\Kraft[4][]{%
   \begingroup\def\tw@zieh{0}\pgfkeys{/tragwerk/kraft/.cd,#1}%
@@ -237,11 +299,11 @@
   \pgfmathsetmacro\tw@w{#3}\pgfmathsetmacro\tw@g{\tw@w+180}%
   % Text 7 pt hinter dem freien Ende (wie in den Klausuren)
   \ifx\tw@zieh\tw@eins
-    \draw[tw/kraft] ($(#2)+(\tw@w:\tw@kab)$) -- ++(\tw@w:\tw@L pt);
-    \node[tw/lasttext, anchor=\tw@g] at ($(#2)+(\tw@w:\tw@kab)+(\tw@w:\tw@L pt)+(\tw@w:7pt)$) {#4};
+    \draw[tw/kraft, \tw@kf] ($(#2)+(\tw@w:\tw@kab)$) -- ++(\tw@w:\tw@L pt);
+    \node[tw/lasttext, text=\tw@kf, font=\tw@ks, anchor=\tw@g] at ($(#2)+(\tw@w:\tw@kab)+(\tw@w:\tw@L pt)+(\tw@w:7pt)$) {#4};
   \else
-    \draw[tw/kraft] ($(#2)+(\tw@g:\tw@kab)+(\tw@g:\tw@L pt)$) -- ($(#2)+(\tw@g:\tw@kab)$);
-    \node[tw/lasttext, anchor=\tw@w] at ($(#2)+(\tw@g:\tw@kab)+(\tw@g:\tw@L pt)+(\tw@g:3pt)$) {#4};
+    \draw[tw/kraft, \tw@kf] ($(#2)+(\tw@g:\tw@kab)+(\tw@g:\tw@L pt)$) -- ($(#2)+(\tw@g:\tw@kab)$);
+    \node[tw/lasttext, text=\tw@kf, font=\tw@ks, anchor=\tw@w] at ($(#2)+(\tw@g:\tw@kab)+(\tw@g:\tw@L pt)+(\tw@g:3pt)$) {#4};
   \fi
   \endgroup}
 % \Moment[optionen]{A}{Text}: Einzelmoment, Bogen mit Radius 15 pt ueber 240 Grad; luecke = Richtung
@@ -251,20 +313,22 @@
   luecke/.store in=\tw@lu, luecke=-90,
   % kleines Kreuz am Angriffspunkt (Moment mitten auf einem Stab)
   punkt/.code={\def\tw@mp{1}},
+  farbe/.store in=\tw@mf, farbe=twrot,
+  radius/.store in=\tw@mr, radius=15,
 }
 \newcommand\Moment[3][]{%
   \begingroup\def\tw@uz{0}\def\tw@mp{0}\pgfkeys{/tragwerk/moment/.cd,#1}%
   \ifx\tw@mp\tw@eins
-    \draw[twrot, line width=0.6pt] ($(#2)+(-1.6pt,-1.6pt)$) -- ++(3.2pt,3.2pt)
+    \draw[\tw@mf, line width=0.6pt] ($(#2)+(-1.6pt,-1.6pt)$) -- ++(3.2pt,3.2pt)
       ($(#2)+(-1.6pt,1.6pt)$) -- ++(3.2pt,-3.2pt);
   \fi
   \ifx\tw@uz\tw@eins
-    \draw[tw/kraft] ($(#2)+(\tw@lu+300:15pt)$) arc[start angle={\tw@lu+300}, delta angle=-240, radius=15pt];
+    \draw[tw/kraft, \tw@mf] ($(#2)+(\tw@lu+300:\tw@mr pt)$) arc[start angle={\tw@lu+300}, delta angle=-240, radius=\tw@mr pt];
   \else
-    \draw[tw/kraft] ($(#2)+(\tw@lu+60:15pt)$) arc[start angle={\tw@lu+60}, delta angle=240, radius=15pt];
+    \draw[tw/kraft, \tw@mf] ($(#2)+(\tw@lu+60:\tw@mr pt)$) arc[start angle={\tw@lu+60}, delta angle=240, radius=\tw@mr pt];
   \fi
   \pgfmathsetmacro\tw@g{\tw@lu+180}%
-  \node[tw/lasttext, anchor=\tw@lu] at ($(#2)+(\tw@g:17pt)$) {#3};
+  \node[tw/lasttext, text=\tw@mf, anchor=\tw@lu] at ($(#2)+(\tw@g:\tw@mr pt+2pt)$) {#3};
   \endgroup}
 
 % \Streckenlast[optionen]{A}{B}{qA}{qB}{Text}: Last quer zum Stab A--B. qA, qB: Groesse an den Enden
@@ -378,4 +442,41 @@
   \draw[tw/kos] (#1) -- ++(26.9pt,0) node[anchor=north west, inner sep=1pt] {$x$};
   \draw[tw/kos] (#1) -- ++(0,26.9pt) node[anchor=north east, inner sep=2pt] {$y$};
   \fill[twgruen] (#1) circle[radius=1.42pt];}
+% ---------------------------------------------------------------- Freischnitt (Explosionsmethode)
+% \Komponente[optionen]{P}{winkel}{Text}: kurzer Pfeil einer Schnittkraftkomponente. Standard: Spitze
+% in P (drueckend), ziehend: Anfang in P. Optionen farbe (twh fuer H, twv fuer V, twlager, twrot),
+% laenge in pt (11), text = Richtung des Textes ab Pfeilmitte (Winkel), abstand des Textes in pt.
+\pgfkeys{/tragwerk/komp/.cd,
+  farbe/.store in=\tw@cf, farbe=twh,
+  laenge/.store in=\tw@cl, laenge=11,
+  ziehend/.code={\def\tw@cz{1}},
+  text/.store in=\tw@ct, text=90,
+  abstand/.store in=\tw@cab, abstand=3,
+  schrift/.store in=\tw@cs, schrift=\scriptsize,
+}
+\newcommand\Komponente[4][]{%
+  \begingroup\def\tw@cz{0}\pgfkeys{/tragwerk/komp/.cd,#1}%
+  \pgfmathsetmacro\tw@w{#3}\pgfmathsetmacro\tw@g{\tw@w+180}%
+  \ifx\tw@cz\tw@eins
+    \coordinate (tw@k1) at (#2); \coordinate (tw@k2) at ($(#2)+(\tw@w:\tw@cl pt)$);
+  \else
+    \coordinate (tw@k1) at ($(#2)+(\tw@g:\tw@cl pt)$); \coordinate (tw@k2) at (#2);
+  \fi
+  \draw[\tw@cf, line width=0.6pt, tw/pfeil] (tw@k1) -- (tw@k2);
+  \coordinate (tw@km) at ($(tw@k1)!0.5!(tw@k2)$);
+  \pgfmathsetmacro\tw@ta{\tw@ct+180}%
+  \node[text=\tw@cf, font=\tw@cs, inner sep=0.5pt, anchor=\tw@ta] at ($(tw@km)+(\tw@ct:\tw@cab pt)$) {#4};
+  \endgroup}
+% \Nullkraft[farbe]{P}{winkel}: Komponente null wie in den Loesungen: kurzer Strich mit Kringel
+\newcommand\Nullkraft[3][twh]{%
+  \draw[#1, line width=0.6pt] (#2) -- ($(#2)+(#3:6pt)$);
+  \draw[#1, line width=0.6pt, fill=white] ($(#2)+(#3:8pt)$) circle[radius=2pt];}
+% \Lagerkreuz{P}: Lagerpunkt im Freischnitt (kleines Kreuz)
+\newcommand\Lagerkreuz[1]{%
+  \draw[line width=0.6pt] ($(#1)+(-2.5pt,-2.5pt)$) -- ++(5pt,5pt) ($(#1)+(-2.5pt,2.5pt)$) -- ++(5pt,-5pt);}
+% \Steifigkeit[winkel]{P}{Text}: Beschriftung wie EI an einem Stab (TM2): grauer Strich 14,2 pt
+\newcommand\Steifigkeit[3][60]{%
+  \pgfmathsetmacro\tw@sa{#1+180}%
+  \draw[color={rgb,255:red,127;green,128;blue,127}, line width=0.2pt] (#2) -- ($(#2)+(#1:14.23pt)$)
+    node[anchor=\tw@sa, inner sep=1pt, text=black] {#3};}
 \endinput

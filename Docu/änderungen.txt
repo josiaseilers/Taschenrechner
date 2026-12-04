@@ -15,7 +15,16 @@ falls machbar gerne einbauen aber dezenter grüner balken oben.
 
 ich hätte den balken einfach nur gerne das man bei großen berechnungen sieht das es vorran geht.
 Also z.B. wenn der autokgv solver für die statische bestimmtheit angeschmissen wird kann es schon etwas dauern,
-dass man da so eine ungefähre abschätzung bekommt wie weit die berechnung ist, das muss nicht ultra genau sein.
+dass man da so eine ungefähre abschätzung bekommt wie weit die berechnung ist, das muss nicht ultra genau
+  -> Eingebaut. Bei B und bei den Exporten aus dem Obermenue erscheint oben ein duenner gruener
+     Balken, darunter Prozent und Schritt, z. B. "Hauptsystem suchen: Bindung 12" beim Auto-KGV,
+     "Superposition: Last 3 von 7" und "Symbolische Werte: Stab 4" im symbolischen Modus,
+     "Rand-LGS: simult, Block 2 von 3" oder "Loesungsweg: Schritt 5 von 9" bei der LGS-Matrix.
+     Geschaetzt wird aus der Zahl der Rechenschritte (beim Auto-KGV je gepruefte Bindung eine
+     FEM-Rechnung), nicht aus der Zeit, also wie gewuenscht nur ungefaehr. Kurze Rechnungen sind
+     fertig, bevor der Balken erscheint. Waehrend er laeuft, sind die Tasten gesperrt.
+     Technisch laeuft die Rechnung als Coroutine, die der Timer alle 0,15 s fortsetzt. Die
+     Lua-5.1-Grenze (kein Anhalten in einem pcall) bildet der neue Test ladebalken.lua nach.
 
 
 Was die faltung mit der Lösung für einen Einheitssprung bedeuten soll verstehe ich nicht
@@ -26,6 +35,17 @@ Was die faltung mit der Lösung für einen Einheitssprung bedeuten soll verstehe
      gemeint war der Sprung in Q durch eine Einzellast 1.
 
 ja das war mehr oder weniger meine frage warum man das dreifach integral durch dieses eifache integral tauschen kann
+  -> Das geht über das Vertauschen der Integrationsreihenfolge. Bei zwei Integrationen läuft das
+     Doppelintegral int_0^x int_0^s q(t) dt ds über das Dreieck 0 <= t <= s <= x. Hält man zuerst t
+     fest, läuft s von t bis x, und das innere Integral ist nur noch die Länge x - t:
+         int_0^x int_0^s q(t) dt ds = int_0^x q(t) (x - t) dt.
+     Jede weitere Integration macht aus (x-t)^k/k! genauso (x-t)^(k+1)/(k+1)!. Für q sind es sogar
+     vier Integrationen (q -> Q -> M -> w' -> w), deshalb (x-t)^3/6, beim Streckenmoment drei,
+     deshalb (x-t)^2/2 (Cauchy-Formel für Mehrfachintegrale).
+     Rückwärts geprüft: Leitet man das einfache Integral viermal nach x ab (Leibniz-Regel), ist der
+     Randterm jedes Mal null, weil (x-x)^k = 0, und am Ende bleibt q(x). Bei x = 0 ist alles null.
+     Das Integral erfüllt also genau die DGL mit den Anfangswerten null, und das ist w_p.
+     Steht jetzt als eigener Absatz im Rand-LGS (Mathe-Teil).
 
 
 
@@ -42,6 +62,19 @@ Beim normalen stab sind diese konstanten mit den gleichen exponenten bei x wie j
 
 ok du hast geschrieben c3 und c4 sind echte weggrößen, sind diese durch EI geteilt nicht die weggrößen?
 in der anleitung steht jetzt das c1 und c2 und C2 als kraftgrößen stehen bleiben, sie tauche aber in der lösung ja nie auf
+  -> Stimmt, genau genommen sind erst c3/EI = w'(0) und c4/EI = w(0) die Weggrößen. Das EI steht
+     nur davor, weil der Ansatz EI*w beschreibt. Gemeint war: c3 und c4 gehören zur Verschiebung,
+     c1 und c2 sind selbst schon Kräfte und werden erst durch EI geteilt zu einem Beitrag zur
+     Verschiebung. Beim starren Stab schreibt das Programm c3 = w'(0) und c4 = w(0) gleich ohne EI.
+     Im Mathe-Teil ist das jetzt so formuliert, in der Anleitung stand es schon richtig ("mal EI").
+     In der Anleitung steht übrigens C1 (N = C1), nicht C2. C2 ist EA*u(0), also wieder ein Weg.
+     Und ja: In wneu/uneu eines starren Stabes tauchen c1, c2, C1 nie auf, dort steht nur die
+     Starrkörperbewegung. Sie sind aber Unbekannte im LGS. In den Kraftbedingungen (Gelenk,
+     Gleichgewicht am Knoten, freies Ende) leiten sie die Kräfte des starren Stabes an die Nachbarn
+     weiter. Ohne sie bekäme z. B. ein elastischer Balken, der biegesteif an einem starren Stab
+     hängt, an diesem Knoten kein Moment, und dem LGS fehlten Unbekannte. In randbed seht ihr sie
+     als Q_i, M_i, N_i, ihre Werte stehen in Q_stab/M_stab/N_stab aus dem Schnittgrößen-Export.
+     Steht so jetzt auch im Mathe-Teil.
 
 
 ich meinte, etwas leicht anderes, das programm hangelt sich ja ausgehden von der startscheibe durch das programm um die kinnematik zu ermitteln
@@ -55,6 +88,17 @@ wenn in diesem Weg irgendwass mal eine scheibe sit die sich nur verschiebt geht 
      Steht jetzt als eigener Absatz im Verschiebungszustand.
 
 wie wird eine scheibe im system also nicht die startscheibe die sich nur verschiebt in pvv_kin dargestellt?
+  -> Statt eines Drehwinkels phi_i bekommt sie eine Verschiebung delta_i (Betrag in ihrer
+     Bewegungsrichtung, also der Richtung, in die sie sich bei positivem phi_0 bewegt).
+     - Scheibenzeile unten in pvv_kin: delta_i | delta_i | Faktor * phi_0. Der Faktor ist dann eine
+       Länge (Verschiebung je Drehwinkel der Bezugsscheibe), in pvvinfo steht "Verschiebung von
+       Scheibe i in ihrer Bewegungsrichtung".
+     - Kräfte auf dieser Scheibe: Spalte 2 ist Richtungskosinus * delta_i, z. B. (0.6) * delta_3,
+       statt Hebel * phi_i. Der Richtungskosinus ist e * t_i (Kraftrichtung mal Bewegungsrichtung).
+     - Momente auf dieser Scheibe: leisten keine Arbeit, sie fehlen in w_eq1 und w_eq2.
+     - Nebenpole zu Nachbarscheiben in pvv_pol: Die Spalte "über diese Scheibe" ist ebenfalls
+       Richtungskosinus * delta_i.
+     Steht jetzt in der Variablentabelle der Anleitung und im Mathe-Teil beim Weg einer Kraft.
 
 
 
@@ -68,6 +112,11 @@ mir ist bei der lgs matrix noch nicht ganz klar, warum es bei einem gelenk mit m
 
 also greifen an diesem biegesetifen rest im freischnitt dann mehr als nur 2 gelenkkräfte an also insgesammt von jedem stab
 der durch ein gelenk angreift 2?
+  -> Ja. Jeder gelenkig angeschlossene Stab überträgt seine eigenen zwei Gelenkkräfte (beim
+     M-Gelenk Gx, Gy; beim N- oder Q-Gelenk eine Kraft und ein Moment) direkt auf den biegesteifen
+     Rest. Bei zwei Riegeln an einer durchlaufenden Stütze greifen an der Stütze also vier
+     Gelenkkräfte an, bei drei Riegeln sechs. Jeder Riegel bekommt dieselben zwei mit umgekehrtem
+     Vorzeichen, mehr Unbekannte als 2 je Gelenkstab entstehen dadurch nicht. Ergänzt im Text.
 
 
 Wollen wir die Trägheitsmatrix evtl I nenenen, Matritzen generell mit großen Fetten buchstaben und vektoren mit kleinen fetten buchstaben bezeichnen?
@@ -79,6 +128,14 @@ Wollen wir die Trägheitsmatrix evtl I nenenen, Matritzen generell mit großen F
      Offen ist der Lastvektor: nach der Regel klein (f), in vielen FEM-Skripten aber groß (K u = F).
      Wie heißt er in eurer Formelsammlung? Sag kurz Bescheid, dann ziehe ich das im Mathe-Teil durch.
 lass uns das einfach f nenen also klein
+  -> Erledigt im Mathe-Teil: Matrizen fett groß (K, C, T, W, R, L D L^T, Trägheitsmatrix I),
+     Spaltenvektoren fett klein (u, f, r, g, s, p, v, x, lambda, mu), Einträge normal (lambda_k,
+     s_1, u_a). Die lokale Stabsteifigkeit heißt K-quer wie in der FEM-Formelsammlung (vorher k,
+     in der WGV-Formelsammlung k^l). Wo "die lambda" im Plural die einzelnen Zahlen meinte, steht
+     jetzt lambda_k. Geometrische Vektoren (t, n, e, U, Ortsvektoren beim Kern) behalten den Pfeil.
+     Am Anfang des Mathe-Teils steht ein Punkt dazu in der Liste der Konventionen. In der
+     Anleitung habe ich die Variablentabelle (sys_f = f, stab_k = K-quer) angepasst, die Spalte der
+     WGV-Formelsammlung in der Vorzeichentabelle behält deren k^l.
 
 
 

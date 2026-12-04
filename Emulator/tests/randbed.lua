@@ -209,4 +209,32 @@ fall('8 Rahmen mit Horizontalkraft am Riegel', function()
     end
 end)
 
+fall('9 Starre Staebe: Schnittgroessen mit Namen statt EIw\'\'\'', function()
+    -- Kragarm 3l: Stab 1 elastisch, Stab 2 biegesteif und dehnsteif, F am freien Ende. Die
+    -- Kraftbedingungen des starren Stabes heissen Q2, M2, N2 (beide Methoden), die des elastischen
+    -- Stabes weiter EIw1''' usw.
+    for _, direkt in ipairs({ true, false }) do
+        T.abschnitt('Kragarm mit starrem Endstueck, Methode ' .. (direkt and 'direkt' or 'Grenzwert'))
+        local K = { fixed(node(0, 0)), node(2, 0), node(3, 0) }
+        K[3].last_y, K[3].last_y_str = 1, 'F'
+        local S = { T.bar(1, 2, { EI_str = 'EI', EA_str = 'EA' }),
+                    T.bar(2, 3, { EI_str = 'EI', EA_str = 'EA', biegesteif = true, dehnsteif = true }) }
+        if not T.rechne(K, S, { starrDirekt = direkt }) then return end
+        if not T.randLGS() then return end
+        local rb = bedingungen()
+        zeige(rb)
+        local alle = table.concat(rb, ' | ')
+        T.wahr('Q2 am freien Ende', enthaelt(rb, 'Q2(x2=l)=F'), alle)
+        T.wahr('M2 am freien Ende', enthaelt(rb, 'M2(x2=l)=0'), alle)
+        T.wahr('N2 am freien Ende', enthaelt(rb, 'N2(x2=l)=0'), alle)
+        T.wahr('kein EIw2 und kein EAu2', not enthaelt(rb, 'EIw2') and not enthaelt(rb, 'EAu2'), alle)
+        T.wahr('elastischer Stab weiter mit EIw1', enthaelt(rb, "EIw1'''"), alle)
+        -- Ergebnis unveraendert: Durchbiegung am Ende 14 F l^3/(3 EI) + 4 F l^2 * l / EI = 26/3 F l^3/EI
+        math.eval('f:=1'); math.eval('ei:=1'); math.eval('l:=1')
+        local w2 = T.ev('wv2(1)')
+        math.eval('DelVar f,ei,l')
+        T.zahl('w2(l) mit F = EI = l = 1', w2, 26 / 3, 1e-9)
+    end
+end)
+
 T.ende('Randbedingungen lesbar')

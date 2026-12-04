@@ -21,6 +21,8 @@ var = { store = function() end }
 M.texte = {}
 M.pos = {}
 M.zaehler = { linien = 0, polylinien = 0, polypunkte = 0 }
+M.farbe = { 0, 0, 0 }
+M.linien = nil
 function M.zaehlerReset() M.zaehler = { linien = 0, polylinien = 0, polypunkte = 0 } end
 -- Textbreite abhaengig von der eingestellten Schrift (etwas grosszuegiger als auf dem Rechner,
 -- damit ein Layout, das hier passt, dort sicher passt)
@@ -35,7 +37,12 @@ M.gc = setmetatable({}, { __index = function(_, k)
     if k == 'setFont' then return function(_, _, stil, groesse)
         M.schrift.stil, M.schrift.groesse = stil or 'r', groesse or 10
     end end
-    if k == 'drawLine' then return function() M.zaehler.linien = M.zaehler.linien + 1 end end
+    -- Linien mit Endpunkten und Farbe nur, wenn ein Test M.linien = {} setzt (Laengen, Richtungen)
+    if k == 'setColorRGB' then return function(_, r, g, b) M.farbe = { r, g, b } end end
+    if k == 'drawLine' then return function(_, x1, y1, x2, y2)
+        M.zaehler.linien = M.zaehler.linien + 1
+        if M.linien then M.linien[#M.linien + 1] = { x1 = x1, y1 = y1, x2 = x2, y2 = y2, farbe = M.farbe } end
+    end end
     if k == 'drawPolyLine' then return function(_, pts)
         M.zaehler.polylinien = M.zaehler.polylinien + 1
         M.zaehler.polypunkte = M.zaehler.polypunkte + #pts / 2
@@ -71,6 +78,7 @@ _G.__Q = {
   status = function() return status end,
   clear = function() on.clearKey(); if qsLoeschFrage then on.enterKey() end end,   -- Rueckfrage bestaetigen
   setShear = function(res) shear_results = res end,
+  schubErgebnis = function() return shear_results end,
   setTorsion = function(t) torsion_results = t end,
   setView = function(mode, sichtbar) shear_view_mode = mode; shear_profile_visible = sichtbar end,
   setFlags = function(center, tab, momtab) show_shear_center = center; showTable = tab; show_shear_moment_table = momtab; if momtab then shear_moment_table = berechneSchubMomentTabelle() end end,
@@ -95,6 +103,8 @@ _G.__Q = {
   menuStatus = function() return menuOpen, menuPage, menuRow, selected_type, selected_idx end,
   selektor = function(offen) shear_selector_open = offen end,
   paint = function(gc) showResults = false; on.paint(gc) end,
+  paintErgebnis = function(gc) on.paint(gc) end,   -- Ergebnisfeld bleibt, wie es ist
+  ergebnisOffen = function() return showResults end,
   toScreen = function(u, v) return toScreen(u, v) end,
   -- Verwoelbung
   verwoelbung = function(M_, G_) return woelb.berechne(M_, G_) end,
@@ -114,6 +124,9 @@ _G.__Q = {
   pending = function() return pending end,
   modus = function() return mode end,
   ursprung = function() return ox, oy, scale end,
+  setScale = function(v) scale = v end,
+  getRaster = function() return raster end,
+  zoomen = function() autoZoom() end,
   sigmaFelder = function() return sigmaEingabe.felder end,
   sigmaStep = function() return sigma_input_step end,
   sigmaErgebnis = function() return sigma_results end,

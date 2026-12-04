@@ -253,7 +253,7 @@ fall('12 Fachwerk 45 Grad: Wurzel statt Naeherungsbruch', function()
 end)
 
 fall('13 Zahlenformat im Obermenue schaltet die Beschriftung um', function()
-    T.abschnitt('Obermenue Seite 3, Zeile 7: nach dem Umschalten muessen die Beschriftungen passen')
+    T.abschnitt('Obermenue Seite 4, Zeile 1: nach dem Umschalten und B muessen die Beschriftungen passen')
     local K = { pinned(node(0, 0)), roller(node(1, 0)), node(0, 1), node(1, 1) }
     for _, k in ipairs(K) do k.gelenk = true end
     K[3].last_x, K[3].last_x_str = 1, 'F'
@@ -266,13 +266,67 @@ fall('13 Zahlenformat im Obermenue schaltet die Beschriftung um', function()
         getStaebe()[5].symb_start.N)
     -- zweimal weiterschalten: 1 -> 2 -> 3 (Dezimal)
     for _ = 1, 2 do
-        menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 7, false
+        menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 1, false
         on.enterKey()
     end
     menuOffen = false
     T.wahr('Zahlenformat ist Dezimal', zahlenFormat == 3, zahlenFormat)
+    -- das Obermenue rechnet nicht mehr selbst: Kopfzeile rot, neu rechnen mit B
+    T.wahr('Umschalten markiert das System als nicht berechnet', systemBerechnet == false)
+    pcall(starteBerechnung)
     local koeff = tostring(getStaebe()[5].symb_start.N)
-    T.wahr('Beschriftung wurde neu gerechnet', koeff:find('1.4142', 1, true) ~= nil, koeff)
+    T.wahr('nach B neue Beschriftung', koeff:find('1.4142', 1, true) ~= nil, koeff)
+end)
+
+fall('14 Einheitencheck', function()
+    T.abschnitt('Einheiten der symbolischen Eingaben: EI im Stab, EI/l^2 als Feder passt nicht')
+    local function system(cy, extra)
+        local K = { fixed(node(0, 0)), node(2, 0) }
+        K[2].cy, K[2].cy_str = 1, cy
+        K[2].last_y, K[2].last_y_str = 1, 'F'
+        local S = { bar(1, 2) }
+        if extra then extra(K, S) end
+        T.rechne(K, S)
+        local r = {}
+        for _, h in ipairs(hinweisListe) do if h:find('Einheiten:', 1, true) then r[#r + 1] = h end end
+        return r
+    end
+    local h = system('EI/l^2')
+    T.wahr('Feder EI/l^2: ein Hinweis', #h == 1, table.concat(h, ' | '))
+    T.wahr('  nennt Feld, Einheit und Erwartung', (h[1] or ''):find('Knoten 2, Feder cy = EI/l^2 hat die Einheit Kraft, erwartet wird Kraft/Laenge', 1, true) ~= nil, h[1])
+    T.wahr('  nennt die Einheit von EI', (h[1] or ''):find('EI: Kraft*Laenge^2', 1, true) ~= nil, h[1])
+    T.wahr('  Hinweisbox offen', hinweisOffen == true)
+    h = system('3*EI/l^3')
+    T.wahr('Feder 3*EI/l^3: kein Hinweis', #h == 0, table.concat(h, ' | '))
+    h = system('c')
+    T.wahr('Feder c (eigenes Symbol): kein Hinweis', #h == 0, table.concat(h, ' | '))
+    h = system('3*EI/l^3', function(K, S) S[1].q, S[1].q_str = 1, 'F/l'; K[2].last_m, K[2].last_m_str = 1, 'F*l' end)
+    T.wahr('q = F/l, M = F*l: kein Hinweis', #h == 0, table.concat(h, ' | '))
+    h = system('3*EI/l^3', function(K) K[2].last_m, K[2].last_m_str = 1, 'F' end)
+    T.wahr('M = F: Hinweis Kraft statt Kraft*Laenge', #h == 1 and h[1]:find('Last M = F hat die Einheit Kraft, erwartet wird Kraft*Laenge', 1, true) ~= nil, table.concat(h, ' | '))
+    h = system('3*EI/l^3', function(_, S) S[1].q, S[1].q_str = 1, 'F + EI' end)
+    T.wahr('q = F + EI: Hinweis Summanden', #h == 1 and h[1]:find('addiert Groessen', 1, true) ~= nil, table.concat(h, ' | '))
+    h = system('2l*EI/l^4')
+    T.wahr('2l ohne Malzeichen: Feder 2l*EI/l^4 passt', #h == 0, table.concat(h, ' | '))
+    -- Geometriesymbol a ist die Laenge, Gross-/Kleinschreibung zaehlt nicht
+    h = system('3*ei/a^3', function(K) K[2].x, K[2].x_str = 2, '2*a' end)
+    T.wahr('Geometrie 2*a, Feder 3*ei/a^3: kein Hinweis', #h == 0, table.concat(h, ' | '))
+    h = system('EI/a^2', function(K) K[2].x, K[2].x_str = 2, '2*a' end)
+    T.wahr('Geometrie 2*a, Feder EI/a^2: Hinweis', #h == 1, table.concat(h, ' | '))
+    -- Zahlen haben keine Einheit, die geprueft werden koennte
+    h = system('1000')
+    T.wahr('Feder als Zahl: kein Hinweis', #h == 0, table.concat(h, ' | '))
+    -- Temperatur: alpha_T * dT * l ist eine Laenge, alpha und T passen zusammen
+    h = system('3*EI/l^3', function(_, S) S[1].To, S[1].To_str = 1, 'dT'; S[1].Tu, S[1].Tu_str = 1, '-dT'
+        S[1].alpha, S[1].alpha_str = 1, 'at'; S[1].h, S[1].h_str = 1, 'l/10' end)
+    T.wahr('Temperatur dT, alpha at, h = l/10: kein Hinweis', #h == 0, table.concat(h, ' | '))
+    -- Zahlenmodus: kein Check
+    local K = { fixed(node(0, 0)), node(2, 0) }
+    K[2].cy, K[2].last_y = 1, 1
+    T.rechne(K, { T.bar(1, 2) })
+    local zahlen = 0
+    for _, t in ipairs(hinweisListe) do if t:find('Einheiten:', 1, true) then zahlen = zahlen + 1 end end
+    T.wahr('Zahlenmodus: kein Einheitenhinweis', not symbolischer_modus and zahlen == 0)
 end)
 
 T.ende('Symbolischer Modus')

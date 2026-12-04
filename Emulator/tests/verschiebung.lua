@@ -223,12 +223,12 @@ local function beispiel()
 end
 
 fall('10 System speichern und oeffnen', function()
-    T.abschnitt('Obermenue Seite 4: speichern als system7, alles loeschen, system7 oeffnen')
+    T.abschnitt('Obermenue Seite 3: speichern als system7, alles loeschen, system7 oeffnen')
     beispiel()
     local vorher = systemFingerabdruck()
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 5, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 1, false
     on.enterKey()
-    T.wahr('Zeile 5 startet die Eingabe', eingabeModus)
+    T.wahr('Zeile 1 startet die Eingabe', eingabeModus)
     eingabeText = '7'
     on.enterKey()
     local text = speicher.system7
@@ -242,7 +242,7 @@ fall('10 System speichern und oeffnen', function()
     -- alles anders machen
     loescheAlles()
     rasterMass, rasterMass_str, defEA, defEI, defEA_str, defEI_str = 1, nil, 5, 6, 'x', 'y'
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 6, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 2, false
     on.enterKey(); eingabeText = '7'; on.enterKey()
     T.zahl('3 Knoten', #getKnoten(), 3, 0)
     T.zahl('2 Staebe', #getStaebe(), 2, 0)
@@ -271,14 +271,14 @@ fall('10 System speichern und oeffnen', function()
 end)
 
 fall('11 Fehlerfaelle und Anzeige', function()
-    T.abschnitt('nicht vorhandene Nummer, keine Zahl, fremder Inhalt, Zeichnung Seite 4')
+    T.abschnitt('nicht vorhandene Nummer, keine Zahl, fremder Inhalt, Zeichnung Seite 3')
     beispiel()
     local vorher = systemFingerabdruck()
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 6, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 2, false
     on.enterKey(); eingabeText = '99'; on.enterKey()
     T.wahr('system99 nicht vorhanden', meldungText and meldungText:find('system99 ist nicht vorhanden', 1, true), meldungText)
     T.wahr('System unveraendert', systemFingerabdruck() == vorher)
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 5, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 1, false
     on.enterKey(); eingabeText = 'abc'; on.enterKey()
     T.wahr('keine Zahl: Hinweis', meldungText and meldungText:find('ganze Zahl', 1, true), meldungText)
     speicher.system5 = 'irgendwas'
@@ -290,19 +290,23 @@ fall('11 Fehlerfaelle und Anzeige', function()
     T.wahr('leeres System wird nicht gespeichert', speicher.system4 == nil and meldungText:find('Kein System', 1, true), meldungText)
     meldungText = nil
     beispiel()
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 5, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 1, false
     letzteSystemNr = 12
     local e = textBei('System speichern als:')
-    T.wahr('Zeile 5 "System speichern als:"', e and e.y == 120, e and e.y)
+    T.wahr('Zeile 1 "System speichern als:"', e and e.y == 40, e and e.y)
     e = textBei('System öffnen:')
-    T.wahr('Zeile 6 "System öffnen:"', e and e.y == 140, e and e.y)
+    T.wahr('Zeile 2 "System öffnen:"', e and e.y == 60, e and e.y)
     e = textBei('system12')
     T.wahr('letzte Nummer angezeigt', e ~= nil)
+    menuZeile = 2
+    on.arrowKey('down')
+    T.wahr('darunter Zeile 3 (Variablen loeschen)', menuZeile == 3, menuZeile)
     menuZeile = 6
     on.arrowKey('down')
-    T.wahr('darunter Zeile 7 (Variablen loeschen)', menuZeile == 7, menuZeile)
+    T.wahr('darunter Zeile 7 (Anzeige N)', menuZeile == 7, menuZeile)
+    menuZeile = 9
     on.arrowKey('down')
-    T.wahr('Zeile 7 ist die letzte', menuZeile == 7, menuZeile)
+    T.wahr('Zeile 9 (Max. Teilgruppen) ist die letzte', menuZeile == 9, menuZeile)
     menuOffen = false
 end)
 

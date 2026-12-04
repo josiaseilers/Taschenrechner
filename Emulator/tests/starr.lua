@@ -147,4 +147,33 @@ fall('6 Temperatur', function()
     end
 end)
 
+fall('7 Referenzexporte bei starren Staeben', function()
+    -- starrer Balken auf drei Federn: v_EI_stab bzw. u_EA_stab enthalten bei starren Staeben w bzw. u selbst
+    -- (EI*w ist mit EI -> unendlich nicht definiert), also dieselbe Linie wie wv aus dem Rand-LGS
+    local K = { feder(node(0), 1), feder(node(1), 1), feder(node(2), 1) }
+    K[1].lager_x = true
+    K[3].last_x = 1
+    local S = { bar(1, 2, { q = 1, q_str = '1', biegesteif = true, dehnsteif = true }), bar(2, 3, { q = 1, q_str = '1' }) }
+    if setup('Referenzexport: Stab 1 starr, Stab 2 elastisch', K, S) then
+        exportBiegelinienToTI()
+        T.wahr('Meldung nennt Stab 1 (v_EI = w)', (meldungText or ''):find('Starr: v_EI_stab = w bei Stab 1', 1, true) ~= nil, meldungText)
+        exportULinienToTI()
+        T.wahr('Meldung nennt Stab 1 (u_EA = u)', (meldungText or ''):find('Starr: u_EA_stab = u bei Stab 1', 1, true) ~= nil, meldungText)
+        for _, x in ipairs({ 0, 0.3, 1 }) do
+            fem(string.format('v_EI_stab1(%g) = wv1(%g)', x, x), num('v_EI_stab1(' .. x .. ')'), num('wv1(' .. x .. ')'), 1e-5)
+            fem(string.format('u_EA_stab1(%g) = uv1(%g)', x, x), num('u_EA_stab1(' .. x .. ')'), num('uv1(' .. x .. ')'), 1e-5)
+        end
+        -- elastischer Stab weiter EI*w
+        fem('v_EI_stab2(0.5) = EI*wv2(0.5)', num('v_EI_stab2(0.5)') / 1e8, num('wv2(0.5)'), 1e-5)
+        -- Alles exportieren (Obermenue Seite 2, Zeile 1): Legende der Freiheitsgrade
+        menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 2, 1, false
+        on.enterKey()
+        local dof = str('sys_dof')
+        T.wahr('sys_dof nennt die Freiheitsgrade', dof:find('Knoten 1', 1, true) ~= nil and dof:find('u_y', 1, true) ~= nil, dof)
+        local n = 0
+        for _ in dof:gmatch('Knoten %d+ ') do n = n + 1 end
+        T.wahr('sys_dof: Knoten 1 bis 3 mit Freiheitsgraden', n >= 5 and dof:find('Knoten 3', 1, true) ~= nil, dof)
+    end
+end)
+
 T.ende('Starre Staebe')

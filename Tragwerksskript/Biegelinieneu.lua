@@ -47,12 +47,36 @@ hinweisScroll, hinweisScrollMax = 0, 0    -- erste sichtbare Zeile der gelben Bo
 hinweisScrollInhalt = nil                 -- Inhalt, zu dem hinweisScroll gehoert (neuer Inhalt beginnt oben)
 hinweisBoxScrollbar = false               -- gelbe Box ist sichtbar und laenger als der Bildschirm
 
+-- Schriftgroesse (Obermenue Seite 4, Zeile 8): Faktor fuer alle Schriften ausser in Menues und festen
+-- Warnkaesten (dort feste Spalten). zh(n) skaliert Zeilenabstaende passend dazu.
+schriftStufe = 1
+SCHRIFT_STUFEN = { { 1, "Normal" }, { 1.25, "Gross" }, { 1.5, "Sehr gross" }, { 2, "Riesig" } }
+function schriftFaktor() return (SCHRIFT_STUFEN[schriftStufe] or SCHRIFT_STUFEN[1])[1] end
+function schrift(gc, familie, stil, groesse)
+    gc:setFont(familie, stil, math.max(6, math.floor(groesse * schriftFaktor() + 0.5)))
+end
+function zh(n) return math.floor(n * schriftFaktor() + 0.5) end
+
+-- Einstellung beim Speichern des Dokuments merken
+function on.save() return { schriftStufe = schriftStufe, lgsAusWeg = lgsAusWeg, lgsMaxGruppen = lgsMaxGruppen, lgsFwQuer = lgsFwQuer,
+                            formelModus = formelModus, e2PlatzModus = e2PlatzModus, lUnbestModus = lUnbestModus } end
+function on.restore(t)
+    if type(t) ~= "table" then return end
+    if SCHRIFT_STUFEN[t.schriftStufe] then schriftStufe = t.schriftStufe end
+    if type(t.lgsAusWeg) == "boolean" then lgsAusWeg = t.lgsAusWeg end
+    if type(t.lgsMaxGruppen) == "number" and t.lgsMaxGruppen >= 0 then lgsMaxGruppen = math.floor(t.lgsMaxGruppen) end
+    if type(t.lgsFwQuer) == "boolean" then lgsFwQuer = t.lgsFwQuer end
+    if t.formelModus == 0 or t.formelModus == 1 or t.formelModus == 2 then formelModus = t.formelModus end
+    if type(t.e2PlatzModus) == "boolean" then e2PlatzModus = t.e2PlatzModus end
+    if t.lUnbestModus == 0 or t.lUnbestModus == 1 or t.lUnbestModus == 2 then lUnbestModus = t.lUnbestModus end
+end
+
 -- Gelbe Hinweis- bzw. Exportbox. Passt der Text nicht auf den Bildschirm, zeigt sie einen Ausschnitt,
 -- den die Pfeiltasten hoch/runter verschieben (on.arrowKey), dazu einen Zeilenzaehler und rechts
 -- Pfeile, solange oben bzw. unten noch etwas steht.
 function zeichneHinweisBox(gc, b, h, liste, titel)
     local boxW = math.min(b - 20, 300)
-    gc:setFont("sansserif", "r", 9)
+    schrift(gc, "sansserif", "r", 9)
     local zeilen = {}
     for hi, text in ipairs(liste) do
         if hi > 1 then zeilen[#zeilen + 1] = "" end
@@ -65,8 +89,8 @@ function zeichneHinweisBox(gc, b, h, liste, titel)
             if zeile ~= "" then zeilen[#zeilen + 1] = zeile end
         end
     end
-    local boxH = math.min(28 + 13 * #zeilen, h - 10)
-    local sichtbar = math.max(1, math.floor((boxH - 28) / 13))
+    local boxH = math.min(zh(28) + zh(13) * #zeilen, h - 10)
+    local sichtbar = math.max(1, math.floor((boxH - zh(28)) / zh(13)))
     local inhalt = titel .. "\1" .. table.concat(liste, "\1")
     if inhalt ~= hinweisScrollInhalt then hinweisScrollInhalt, hinweisScroll = inhalt, 0 end
     hinweisScrollMax = math.max(0, #zeilen - sichtbar)
@@ -74,15 +98,16 @@ function zeichneHinweisBox(gc, b, h, liste, titel)
     hinweisBoxScrollbar = hinweisScrollMax > 0
     local boxX, boxY = math.floor((b - boxW) / 2), math.floor((h - boxH) / 2)
     gc:setColorRGB(255, 235, 150); gc:fillRect(boxX, boxY, boxW, boxH); gc:setColorRGB(0, 0, 0); gc:drawRect(boxX, boxY, boxW, boxH)
-    gc:setFont("sansserif", "b", 10); gc:drawString(titel .. ":", boxX + 8, boxY + 6)
-    gc:setFont("sansserif", "r", 9)
+    schrift(gc, "sansserif", "b", 10); gc:drawString(titel .. ":", boxX + 8, boxY + 6)
+    schrift(gc, "sansserif", "r", 9)
     for k = 1, math.min(sichtbar, #zeilen - hinweisScroll) do
-        gc:drawString(zeilen[hinweisScroll + k], boxX + 8, boxY + 12 + 13 * k)
+        gc:drawString(zeilen[hinweisScroll + k], boxX + 8, boxY + zh(12) + zh(13) * k)
     end
-    gc:drawString("[Esc]", boxX + boxW - 34, boxY + 6)
+    local escB = gc:getStringWidth("[Esc]")
+    gc:drawString("[Esc]", boxX + boxW - 8 - escB, boxY + 6)
     if hinweisBoxScrollbar then
         local zaehler = string.format("%d-%d/%d", hinweisScroll + 1, hinweisScroll + sichtbar, #zeilen)
-        gc:drawString(zaehler, boxX + boxW - 40 - gc:getStringWidth(zaehler), boxY + 6)
+        gc:drawString(zaehler, boxX + boxW - 14 - escB - gc:getStringWidth(zaehler), boxY + 6)
         local ax = boxX + boxW - 10
         if hinweisScroll > 0 then gc:fillPolygon({ ax - 4, boxY + 30, ax + 4, boxY + 30, ax, boxY + 24 }) end
         if hinweisScroll < hinweisScrollMax then gc:fillPolygon({ ax - 4, boxY + boxH - 10, ax + 4, boxY + boxH - 10, ax, boxY + boxH - 4 }) end
@@ -98,6 +123,12 @@ zoomNormal = 2
 zoomExplosion = 5
 casToleranz = 5
 verlaufSkalierung = 1
+lgsAusWeg = false      -- Option: lgs aus den Gleichungen des Loesungswegs (Obermenue Seite 3)
+lgsMaxGruppen = 30     -- hoechstens so viele zusammengefasste Teilsysteme fuer lgs_weg (0 = keine)
+formelModus = 1        -- Ansicht l: 0 Text, 1 Formelsatz, 2 Formelsatz mit Zeichenzeit (Obermenue Seite 5)
+lgsFwQuer = false      -- Fachwerk: lgs_weg darf Kraftsummen quer zu einem unbekannten Stab bilden (Obermenue Seite 4)
+lgsSeite = 1           -- LGS-Ansicht (Taste L) im Fachwerk: angezeigte Seite des Knotenwegs
+lUnbestModus = 0       -- Taste L bei statisch unbestimmten Systemen: 0 GGW-LGS, 1 Biegelinie (Rand-LGS), 2 KGV (Obermenue Seite 4)
 systemBerechnet = false
 randErgebnis = nil   -- letztes Rand-LGS: Biege-/Laengslinien je Stab, Knotenverschiebungen, Schluessel
 letzteSystemNr = nil -- zuletzt gespeicherte bzw. geoeffnete Systemnummer (Obermenue Seite 4)
@@ -439,6 +470,20 @@ function smartToFracStr(v, tol)
 end
 
 
+-- Zahl als Mantisse mal Zehnerpotenz, z. B. 1.234·10^-5 (Verschiebungen und
+-- Verdrehungen in den Menues); zwischen 1 und 10 ohne Potenz, numerisch null (< 1e-14) als 0
+function formatExp(v, stellen)
+    stellen = stellen or 4
+    if type(v) ~= "number" or v ~= v then return "-" end
+    if math.abs(v) < 1e-14 then return "0" end
+    local e = math.floor(math.log10(math.abs(v)))
+    local fmt = "%." .. (stellen - 1) .. "f"
+    local m = string.format(fmt, v / 10 ^ e)
+    if math.abs(tonumber(m)) >= 10 then e = e + 1; m = string.format(fmt, v / 10 ^ e) end
+    if e == 0 then return m end
+    return m .. "·10^" .. e
+end
+
 function formatLabel(val)
     if not val then return "0" end
     return smartToFracStr(val, 10^(-(casToleranz or 5)))
@@ -598,6 +643,18 @@ function bogenGeometrie(s, n)
         end
     end
     return g
+end
+
+-- Richtung der Stabachse (Einheitsvektor Richtung Stabende) am Stabanfang bzw. Stabende: beim geraden
+-- Stab die Sehne, beim Bogen die Tangente (wie FEM und LGS). Fuer N- und Q-Gelenke im PvV.
+function stabEndAchse(s, amAnfang)
+    local k1, k2 = knoten[s.k1], knoten[s.k2]
+    local dx, dy = k2.x - k1.x, k2.y - k1.y
+    local L = math.sqrt(dx^2 + dy^2)
+    if L < 1e-6 then return 1, 0 end
+    local g = bogenGeometrie(s, 2)
+    if g then return select(3, bogenPunkt(g, amAnfang and 0 or g.alpha)) end
+    return dx / L, dy / L
 end
 
 -- Winkeleinheiten des Rechners je rad (RAD 1, DEG 180/pi, GRAD 200/pi), als Zahl und als CAS-Text.
@@ -896,12 +953,19 @@ end
 
 local function exportAllToTI()
     if not exportBereit() then zeigeMeldung("Bitte zuerst das System berechnen (Taste B).", "Export fehlgeschlagen"); return end
-    for i = 1, #staebe do exportStabToTI(i) end
-    for i = 1, #knoten do exportKnotenToTI(i) end
+    for i = 1, #staebe do fortschritt(i - 1, #staebe + #knoten, "Export Stab " .. i); exportStabToTI(i) end
+    for i = 1, #knoten do fortschritt(#staebe + i - 1, #staebe + #knoten, "Export Knoten " .. i); exportKnotenToTI(i) end
     if glob_K and glob_F and glob_u then
         speichereMatrix("sys_k", glob_K); local mat_F, mat_u = {}, {}
         for i = 1, anzahlGleichungen do mat_F[i] = {glob_F[i] or 0}; mat_u[i] = {glob_u[i] or 0} end
         if anzahlGleichungen > 0 then speichereMatrix("sys_f", mat_F); speichereMatrix("sys_u", mat_u) end
+        -- Legende: welcher Freiheitsgrad in welcher Zeile von sys_k, sys_f und sys_u steht
+        if anzahlGleichungen > 0 and math.eval then
+            local t = {}
+            for i = 1, anzahlGleichungen do t[i] = '"' .. tostring(glob_Legend[i] or ("FG " .. i)) .. '"' end
+            pcall(math.eval, "DelVar sys_dof")
+            pcall(math.eval, "sys_dof:=[" .. table.concat(t, ";") .. "]")
+        end
     end
     zeigeMeldung("Matrizen und Systemdaten exportiert.", "Export")
 end
@@ -1038,9 +1102,13 @@ end
 local function precalcSymbolicLabels()
     if not symbolischer_modus or not math.eval then return end
     local fN = fN_export
-    for i = 1, #staebe do exportSchnittkraefteToTI(i) end
-    
+    for i = 1, #staebe do
+        fortschritt(i - 1, 2 * #staebe, "Symbolische Werte: Stab " .. i)
+        exportSchnittkraefteToTI(i)
+    end
+
     for i, s in ipairs(staebe) do
+        fortschritt(#staebe + i - 1, 2 * #staebe, "Symbolische Werte: Stab " .. i)
         local dx = knoten[s.k2].x - knoten[s.k1].x
         local dy = knoten[s.k2].y - knoten[s.k1].y
         local L = math.sqrt(dx*dx + dy*dy)
@@ -1215,10 +1283,26 @@ exportBiegelinienToTI = function(stab_index)
         
         local start_i = stab_index or 1
         local end_i = stab_index or #staebe
+        local starrListe = {}
         for i = start_i, end_i do
             local s = staebe[i]
             local dx, dy = knoten[s.k2].x - knoten[s.k1].x, knoten[s.k2].y - knoten[s.k1].y; local L = math.sqrt(dx^2 + dy^2)
-            if L > 0 and not istBogen(s) then
+            if L > 0 and not istBogen(s) and stabBiegesteif(s) then
+                -- biegesteifer Stab: EI*w gibt es mit EI -> unendlich nicht, exportiert wird w selbst (wie wneu
+                -- im Rand-LGS). Die Linie ist eine Starrkoerperbewegung, mit Temperatur quadratisch; die
+                -- Hermite-Interpolation aus den exakten Endwerten gibt sie genau wieder.
+                starrListe[#starrListe + 1] = i
+                pcall(math.eval, "DelVar v_EI_stab" .. i)
+                if not symbolischer_modus then
+                    local function sauber(v) v = v or 0; return (math.abs(v) < 1e-12) and 0 or v end
+                    local L_str = "(" .. fN(L) .. ")"
+                    local expr = fN(sauber(s.v_local[2])) .. "*(1-3*(x/"..L_str..")^2+2*(x/"..L_str..")^3) + " ..
+                        fN(-sauber(s.v_local[3])) .. "*(x-2*x^2/"..L_str.."+x^3/("..L_str.."^2)) + " ..
+                        fN(sauber(s.v_local[5])) .. "*(3*(x/"..L_str..")^2-2*(x/"..L_str..")^3) + " ..
+                        fN(-sauber(s.v_local[6])) .. "*(-x^2/"..L_str.."+x^3/("..L_str.."^2))"
+                    math.eval("v_EI_stab" .. i .. "(x) := " .. eval_cas_string(expr, true))
+                end
+            elseif L > 0 and not istBogen(s) then
                 local EI = stabEI(s)
                 local qA, qB = s.q_A, s.q_B 
                 local va = (math.abs(s.v_local[2] or 0) < 1e-12) and 0 or s.v_local[2]
@@ -1284,7 +1368,13 @@ exportBiegelinienToTI = function(stab_index)
                 math.eval("v_EI_stab" .. i .. "(x) := " .. eval_cas_string(expr, true))
             end
         end
-        zeigeMeldung("Exakte Biegelinien (v_EI_stab_i) exportiert.", "Export")
+        local zusatz = ""
+        if #starrListe > 0 then
+            zusatz = symbolischer_modus
+                and (" Biegesteife Staebe " .. table.concat(starrListe, ",") .. " symbolisch nicht exportiert (Rand-LGS nehmen).")
+                or (" Starr: v_EI_stab = w bei Stab " .. table.concat(starrListe, ",") .. ".")
+        end
+        zeigeMeldung("Exakte Biegelinien (v_EI_stab_i) exportiert." .. zusatz, "Export")
     end
 end
 
@@ -1296,12 +1386,24 @@ exportULinienToTI = function(stab_index)
 
         local start_i = stab_index or 1
         local end_i   = stab_index or #staebe
+        local starrListe = {}
         for i = start_i, end_i do
             local s  = staebe[i]
             local dx = knoten[s.k2].x - knoten[s.k1].x
             local dy = knoten[s.k2].y - knoten[s.k1].y
             local L  = math.sqrt(dx^2 + dy^2)
-            if L > 0 and not istBogen(s) then
+            if L > 0 and not istBogen(s) and stabDehnsteif(s) then
+                -- dehnsteifer Stab: EA*u gibt es mit EA -> unendlich nicht, exportiert wird u selbst (wie uneu
+                -- im Rand-LGS); u ist linear (mit Temperatur u' = eps_T), also genau die Gerade durch die Endwerte
+                starrListe[#starrListe + 1] = i
+                pcall(math.eval, "DelVar u_EA_stab" .. i)
+                if not symbolischer_modus then
+                    local ua = (math.abs(s.v_local[1] or 0) < 1e-12) and 0 or s.v_local[1]
+                    local ub = (math.abs(s.v_local[4] or 0) < 1e-12) and 0 or s.v_local[4]
+                    local L_str = "(" .. fN(L) .. ")"
+                    math.eval("u_EA_stab" .. i .. "(x) := " .. eval_cas_string(fN(ua) .. "*(1-x/" .. L_str .. ") + " .. fN(ub) .. "*(x/" .. L_str .. ")", true))
+                end
+            elseif L > 0 and not istBogen(s) then
                 local EA = stabEA(s)
 
                 -- Lokale Verschiebungen an den Stabenden (aus FEM-Loesung)
@@ -1365,7 +1467,13 @@ exportULinienToTI = function(stab_index)
                 math.eval("u_EA_stab" .. i .. "(x) := " .. eval_cas_string(expr, true))
             end
         end
-        zeigeMeldung("Exakte Laengslinien (u_EA_stab_i) exportiert.", "Export")
+        local zusatz = ""
+        if #starrListe > 0 then
+            zusatz = symbolischer_modus
+                and (" Dehnsteife Staebe " .. table.concat(starrListe, ",") .. " symbolisch nicht exportiert (Rand-LGS nehmen).")
+                or (" Starr: u_EA_stab = u bei Stab " .. table.concat(starrListe, ",") .. ".")
+        end
+        zeigeMeldung("Exakte Laengslinien (u_EA_stab_i) exportiert." .. zusatz, "Export")
     end
 end
 
@@ -1929,7 +2037,7 @@ local function neuStabDaten(i, s, base, direkt)
     local d = {
         i = i, s = s, L = L, Ls = Ls, EI = EI, EA = EA, base = base, starr = starr, starrI = starrI, kTs = kTs, eTs = eTs,
         tx = dx / L, ty = dy / L, nx = -dy / L, ny = dx / L,
-        wp = wp, wp1 = wp1, up = up,
+        wp = wp, wp1 = wp1, up = up, wp2x = wp2, iqx = iq, inx = inn,
         WPL = dirI and "0" or beiL(wp), WP1L = dirI and "0" or beiL(wp1), WP2L = beiL(wp2), IQL = beiL(iq),
         UPL = dirA and "0" or beiL(up), INL = beiL(inn),
     }
@@ -1943,14 +2051,25 @@ local function neuStabDaten(i, s, base, direkt)
     end
     local tM = kTs and ("+" .. rlKlammer(kTs)) or nil
     local tN = eTs and ("-" .. rlKlammer(eTs)) or nil
+    -- Schnittgroesse am Stabende: beim elastischen Stab als Ableitung (M = -EI(w''+kT), Q = -EIw''',
+    -- N = EA(u'-eT)), beim starren Stab mit ihrem Namen M, Q, N (EI w''' waere dort unendlich mal null)
+    local function schnitt(g, x, lin)
+        if g == "N" then
+            if starr then return rlGroesse(nm("N", x), lin) end
+            return rlGroesse(nmAbl("EA", "u", "'", x, tN), lin)
+        end
+        if starrI then return rlGroesse(nm(g, x), lin) end
+        if g == "M" then return rlGroesse(nmAbl("EI", "w", "''", x, tM), lin, -1) end
+        return rlGroesse(nmAbl("EI", "w", "'''", x), lin, -1)
+    end
     -- Ende A (x = 0)
     local A = {}
     A.w = rlGroesse(nm("w", "0"), rlEinheit(c4, dirI and "1" or ("1/(" .. EI .. ")")))
     A.phi = rlGroesse(nmAbl("", "w", "'", "0"), rlEinheit(c3, dirI and "-1" or ("-1/(" .. EI .. ")")), -1)
-    A.M = rlGroesse(nmAbl("EI", "w", "''", "0", tM), rlEinheit(c2, "-1"), -1)
-    A.Q = rlGroesse(nmAbl("EI", "w", "'''", "0"), rlEinheit(c1, "-1"), -1)
+    A.M = schnitt("M", "0", rlEinheit(c2, "-1"))
+    A.Q = schnitt("Q", "0", rlEinheit(c1, "-1"))
     A.u = rlGroesse(nm("u", "0"), rlEinheit(C2, dirA and "1" or ("1/(" .. EA .. ")")))
-    A.N = rlGroesse(nmAbl("EA", "u", "'", "0", tN), rlEinheit(C1, "1"))
+    A.N = schnitt("N", "0", rlEinheit(C1, "1"))
     -- Ende B (x = L)
     local B = {}
     local lw, lphi = rlNeu(), rlNeu()
@@ -1970,10 +2089,10 @@ local function neuStabDaten(i, s, base, direkt)
     B.phi = rlGroesse(nmAbl("", "w", "'", Ls), lphi, -1)
     local lM = rlNeu()
     lM.c[c1] = "-" .. Lx; lM.c[c2] = "-1"; lM.k = "-(" .. d.WP2L .. ")"
-    B.M = rlGroesse(nmAbl("EI", "w", "''", Ls, tM), lM, -1)
+    B.M = schnitt("M", Ls, lM)
     local lQ = rlNeu()
     lQ.c[c1] = "-1"; lQ.k = "-(" .. d.IQL .. ")"
-    B.Q = rlGroesse(nmAbl("EI", "w", "'''", Ls), lQ, -1)
+    B.Q = schnitt("Q", Ls, lQ)
     local lu = rlNeu()
     if dirA then
         -- starr: u(L) = C2 + epsT*L
@@ -1985,7 +2104,7 @@ local function neuStabDaten(i, s, base, direkt)
     B.u = rlGroesse(nm("u", Ls), lu)
     local lN = rlNeu()
     lN.c[C1] = "1"; lN.k = "-(" .. d.INL .. ")"
-    B.N = rlGroesse(nmAbl("EA", "u", "'", Ls, tN), lN)
+    B.N = schnitt("N", Ls, lN)
     d.A, d.B = A, B
     return d
 end
@@ -1997,7 +2116,9 @@ local function neuKnotenBedingungen(kidx, k, ends, conds, extra)
     local function nt(a, b) return a.nx * b.tx + a.ny * b.ty end   -- n_a . t_b
     local function tn(a, b) return a.tx * b.nx + a.ty * b.ny end   -- t_a . n_b
     local function nn(a, b) return a.nx * b.nx + a.ny * b.ny end   -- n_a . n_b
-    local function push(terms, k_str, k_text) conds[#conds + 1] = { terms = terms, k = k_str or "0", ktext = k_text } end
+    local function push(terms, k_str, k_text)
+        conds[#conds + 1] = { terms = terms, k = k_str or "0", ktext = k_text, knoten = kidx, rand = (#ends == 1) }
+    end
     local function add(terms, f, q, ft)
         if type(f) == "number" and not ft then
             for idx, t in ipairs(terms) do
@@ -2342,6 +2463,7 @@ local function neuRandLGSLoesen(direkt, methodeInfo)
         local k1, k2 = knoten[s.k1], knoten[s.k2]
         local L = math.sqrt((k2.x - k1.x) ^ 2 + (k2.y - k1.y) ^ 2)
         if L > 0 and not s.is_cut and not s.is_virtual_parent then
+            fortschritt(i - 1, 3 * #staebe, "Rand-LGS: Ansatz Stab " .. i)
             bars[#bars + 1] = neuStabDaten(i, s, #bars * 6, direkt)
         end
     end
@@ -2497,7 +2619,8 @@ local function neuRandLGSLoesen(direkt, methodeInfo)
             for _, r in ipairs(rest) do r.block = 1 end
         end
     end
-    for _, b in ipairs(bloecke) do
+    for iBl, b in ipairs(bloecke) do
+        fortschritt(1 + (iBl - 1) / #bloecke, 3, "Rand-LGS: simult, Block " .. iBl .. " von " .. #bloecke)
         local aRows, bRows = {}, {}
         for r = 1, #b.zeilen do
             local entries = {}
@@ -2510,7 +2633,13 @@ local function neuRandLGSLoesen(direkt, methodeInfo)
         local cmd = "exact(simult([[" .. table.concat(aRows, "][") .. "]],[[" .. table.concat(bRows, "][") .. "]]))"
         local ok, res = pcall(neuCasString, cmd)
         if not ok or not res or res:sub(1, 2) ~= "[[" then
-            local msg = tostring(res):gsub("^.-__ERROR__", ""):gsub("^[^%s]-:%d+: ", "")
+            local msg = (res == nil) and "keine Antwort" or tostring(res):gsub("^.-__ERROR__", ""):gsub("^[^%s]-:%d+: ", "")
+            -- Hat die FEM das System gerechnet und nicht kinematisch gefunden, ist das LGS fuer das CAS zu
+            -- gross (z. B. 112 Unbekannte in einem Block), die Frage nach der Kinematik fuehrt dann in die Irre
+            if systemBerechnet and not warnungKinematisch then
+                return fehler("Rand-LGS: CAS loest " .. #b.unbek .. " Unbekannte in einem Block nicht (" .. msg:sub(1, 40)
+                    .. "). Das System ist laut FEM nicht kinematisch, fuer exact(simult) aber zu gross. Biegelinien aus der FEM: Export 'Nur Biegelinien' (v_EI_stab)", true)
+            end
             return fehler("Rand-LGS nicht loesbar (" .. msg:sub(1, 50) .. "): System kinematisch?", true)
         end
         local body = res:sub(3, -3)
@@ -2622,7 +2751,8 @@ local function neuRandLGSLoesen(direkt, methodeInfo)
         end
     end
     local count, ergStab = 0, {}
-    for _, d in ipairs(bars) do
+    for iD, d in ipairs(bars) do
+        fortschritt(2 + (iD - 1) / #bars, 3, "Rand-LGS: Export Stab " .. d.i)
         local b = d.base
         local ew, eu
         if wStarr[d.i] then
@@ -2639,6 +2769,7 @@ local function neuRandLGSLoesen(direkt, methodeInfo)
         else
             eu = d.up .. "+(" .. values[b + 5] .. ")*x+(" .. values[b + 6] .. ")"
         end
+        d.ew, d.eu, d.ewStarr, d.euStarr = ew, eu, wStarr[d.i] and true, uStarr[d.i] and true   -- Loesungsweg (Taste L)
         -- exakt (keine Rundung); auf dem Rechner bei Bedarf approx(wneu1(x)) verwenden
         if not neuCasEval("wneu" .. d.i .. "(x):=" .. neuExakt(ew), "wneu" .. d.i) then return fehler("Export wneu" .. d.i .. " fehlgeschlagen") end
         if not neuCasEval("uneu" .. d.i .. "(x):=" .. neuExakt(eu), "uneu" .. d.i) then return fehler("Export uneu" .. d.i .. " fehlgeschlagen") end
@@ -2731,6 +2862,12 @@ local function neuRandLGSLoesen(direkt, methodeInfo)
         for i, t in ipairs(texts) do quoted[i] = '"' .. t .. '"' end
     end
     pcall(math.eval, "randbed:=[" .. table.concat(quoted, ";") .. "]")   -- Spaltenvektor aus Strings
+    -- Loesungsweg (Taste L, statisch unbestimmt): alles Noetige fuer die Anzeige merken
+    if randWegSammeln then
+        randWegDaten = { bars = bars, conds = conds, texts = texts, rows = rows, values = values, vorab = vorab,
+            bloecke = bloecke, durch = durch, nurW = nurW, nurU = nurU, wZeilen = wZeilen, uZeilen = uZeilen,
+            extra = extra, direkt = direkt }
+    end
     -- starre Staebe nennen, bei denen wneu bzw. uneu die Verschiebung selbst ist (keine neuen Locals:
     -- die Funktion ist nah an der Grenze von 200 lokalen Variablen)
     neuExportStatus("Rand-LGS: " .. count .. " Staebe, " .. #texts .. " Bedingungen -> wneu_i(x)=EI*w, uneu_i(x)=EA*u, wv_i(x)=w, uv_i(x)=u, randbed"
@@ -2870,9 +3007,34 @@ local function exportKGVToTI()
     local n = #X_Werte
     for i=1, n do Delta[i] = {} end
     
-    -- Klaffung zur Freiwerteinheit X_i. Die Knotenfreiheitsgrade liegen schon im Lagersystem des
-    -- Knotens (buildKnotenTransform: u_xi, u_eta), die Einheitslast eines Lagers wirkt in xi bzw. eta.
-    local function getGap(x_val, u_vec)
+    local getGap, eigenNachgiebigkeit = kgvKlaffung, kgvEigen
+
+    applyKGVZustand(0)
+    local u0 = berechneSystemGleichungen(false)
+    if u0 then for i, x_val in ipairs(X_Werte) do Delta0[i] = {getGap(x_val, u0)} end end
+
+    for j = 1, n do
+        applyKGVZustand(j)
+        local uj = berechneSystemGleichungen(false)
+        if uj then
+            for i, x_val in ipairs(X_Werte) do
+                Delta[i][j] = getGap(x_val, uj) + ((i == j) and eigenNachgiebigkeit(x_val) or 0)
+            end
+        end
+    end
+
+    applyKGVZustand(orig_zustand)
+    rechneAktuellesSystem()
+
+    speichereMatrix("kgv_delta", Delta)
+    speichereMatrix("kgv_delta0", Delta0)
+    zeigeMeldung("KGV-Matrizen exportiert: kgv_delta, kgv_delta0.", "Export")
+end
+
+-- Klaffung zur Freiwerteinheit X_i. Die Knotenfreiheitsgrade liegen schon im Lagersystem des
+-- Knotens (buildKnotenTransform: u_xi, u_eta), die Einheitslast eines Lagers wirkt in xi bzw. eta.
+function kgvKlaffung(x_val, u_vec)
+    do
         if x_val.typ == "lager_x" then
             return u_vec[knoten[x_val.knoten].eq_x] or 0
         elseif x_val.typ == "lager_y" then
@@ -2911,41 +3073,20 @@ local function exportKGVToTI()
         end
         return 0
     end
-    
-    -- Ein geloester Pendelstab ist aus dem System entfernt; seine eigene Laengenaenderung N*L/(EA)
-    -- steckt nicht in den FEM-Knotenverschiebungen. Im Einheitszustand j traegt nur der eigene Stab
-    -- N = 1, daher kommt L/(EA) genau zu delta_jj dazu (dehnsteife Staebe: 0). Ohne diesen Anteil
-    -- waere das KGV nur fuer dehnstarre geloeste Staebe richtig.
-    local function eigenNachgiebigkeit(x_val)
-        if x_val.typ ~= "pendel_n" then return 0 end
-        local s = staebe[x_val.stab]
-        if not s or stabDehnsteif(s) then return 0 end
-        local k1, k2 = knoten[s.k1], knoten[s.k2]
-        local L = math.sqrt((k2.x - k1.x) ^ 2 + (k2.y - k1.y) ^ 2)
-        if (s.EA or 0) <= 0 then return 0 end
-        return L / s.EA
-    end
+end
 
-    applyKGVZustand(0)
-    local u0 = berechneSystemGleichungen(false)
-    if u0 then for i, x_val in ipairs(X_Werte) do Delta0[i] = {getGap(x_val, u0)} end end
-    
-    for j = 1, n do
-        applyKGVZustand(j)
-        local uj = berechneSystemGleichungen(false)
-        if uj then
-            for i, x_val in ipairs(X_Werte) do
-                Delta[i][j] = getGap(x_val, uj) + ((i == j) and eigenNachgiebigkeit(x_val) or 0)
-            end
-        end
-    end
-    
-    applyKGVZustand(orig_zustand)
-    rechneAktuellesSystem()
-    
-    speichereMatrix("kgv_delta", Delta)
-    speichereMatrix("kgv_delta0", Delta0)
-    zeigeMeldung("KGV-Matrizen exportiert: kgv_delta, kgv_delta0.", "Export")
+-- Ein geloester Pendelstab ist aus dem System entfernt; seine eigene Laengenaenderung N*L/(EA)
+-- steckt nicht in den FEM-Knotenverschiebungen. Im Einheitszustand j traegt nur der eigene Stab
+-- N = 1, daher kommt L/(EA) genau zu delta_jj dazu (dehnsteife Staebe: 0). Ohne diesen Anteil
+-- waere das KGV nur fuer dehnstarre geloeste Staebe richtig.
+function kgvEigen(x_val)
+    if x_val.typ ~= "pendel_n" then return 0 end
+    local s = staebe[x_val.stab]
+    if not s or stabDehnsteif(s) then return 0 end
+    local k1, k2 = knoten[s.k1], knoten[s.k2]
+    local L = math.sqrt((k2.x - k1.x) ^ 2 + (k2.y - k1.y) ^ 2)
+    if (s.EA or 0) <= 0 then return 0 end
+    return L / s.EA
 end
 local pvv_cas_cache = {}
 
@@ -3365,7 +3506,8 @@ exportArbeitssatzToTI = function(nurTerme)
             local dx, dy = knoten[s.k2].x - knoten[s.k1].x, knoten[s.k2].y - knoten[s.k1].y
             local L = math.sqrt(dx^2 + dy^2)
             if L > 0 then
-                local nx, ny = dx/L, dy/L
+                -- Stabachse am Gelenk (beim Bogen die Tangente am Bogenende, wie in der FEM)
+                local nx, ny = stabEndAchse(s, b.endA)
                 if b.type == "q_gelenk" then nx, ny = -ny, nx end
                 local dir = b.endA and -1 or 1
                 local ax, ay = nx * dir, ny * dir
@@ -3531,7 +3673,10 @@ exportArbeitssatzToTI = function(nurTerme)
         for j, t in ipairs(info) do quoted[j] = '"' .. t:gsub('"', "'") .. '"' end
         pcall(math.eval, "pvvinfo := [" .. table.concat(quoted, ";") .. "]")
         if success1 and success2 then
-            zeigeMeldung("Arbeitssatz exportiert: w_eq1, w_eq2, pvv_kin" .. (#pol > 0 and ", pvv_pol" or "") .. ", pvvinfo.", "Export")
+            -- Gegenpruefung: freigesetzte Groesse aus w_eq2 gegen die FEM des urspruenglichen Systems
+            local okV, warnung = pcall(lgsWeg.pvvVergleich, eq2_lhs, ref_var)
+            zeigeMeldung("Arbeitssatz exportiert: w_eq1, w_eq2, pvv_kin" .. (#pol > 0 and ", pvv_pol" or "") .. ", pvvinfo."
+                .. ((okV and warnung) and (" " .. warnung) or ""), "Export")
             print("-> Arbeitssatz als exakte CAS-Gleichung (w_eq1, w_eq2) exportiert!")
         else
             zeigeMeldung("Fehler beim Export des Arbeitssatzes.", "Export fehlgeschlagen")
@@ -4651,8 +4796,20 @@ applyKGVZustand = function(lf)
 end
 
 local function checkStabilitat() local ok, _ = berechneSystemGleichungen(true); return ok and true or false end
+checkStabilitatRoh = checkStabilitat
 
 local function findeAutoHauptsystem()
+    -- Kandidaten zaehlen (fuer den Ladebalken): Lagerbindungen, Stabanschluesse, Pendelstaebe
+    local nKand, iKand = 1, 0
+    for _, k in ipairs(knoten) do
+        if k.lager_m then nKand = nKand + 1 end; if k.lager_x then nKand = nKand + 1 end; if k.lager_y then nKand = nKand + 1 end
+    end
+    nKand = nKand + 3 * #staebe
+    local function checkStabilitat()
+        iKand = iKand + 1
+        fortschritt(iKand, nKand, "Hauptsystem suchen: Bindung " .. iKand)
+        return checkStabilitatRoh()
+    end
     X_Werte = {}; if not checkStabilitat() then print("Kinematisch!"); return false end
     for i, k in ipairs(knoten) do if k.lager_m then k.lager_m=false; if checkStabilitat() then table.insert(X_Werte, {typ="lager_m", knoten=i}) else k.lager_m=true end end end
     for i, k in ipairs(knoten) do
@@ -5003,8 +5160,16 @@ local function runSymbolicSuperposition()
         return "(" .. smartToFracStr(val, 10 ^ (-(casToleranz or 5))) .. ")"
     end
 
+    local nLasten, iLast = 0, 0
+    for i in ipairs(knoten) do
+        local bk = backup_loads.knoten[i]
+        for _, f in ipairs({ "last_x", "last_y", "last_m" }) do if bk[f] ~= 0 then nLasten = nLasten + 1 end end
+    end
+    for i in ipairs(staebe) do for _, v in pairs(backup_loads.staebe[i]) do if v ~= 0 then nLasten = nLasten + 1 end end end
     local function runSuperposIter(input_str, input_dummy, input_type)
         if not input_str or input_str == "" or input_str == "0" then return end
+        iLast = iLast + 1
+        fortschritt(iLast - 1, nLasten, "Superposition: Last " .. iLast .. " von " .. nLasten)
         
         local u, _ = berechneSystemGleichungen(false, true)
         if not u then return end
@@ -5392,6 +5557,351 @@ function oeffneSystem(nr)
     return true
 end
 
+-- =====================================================================
+-- EINHEITENCHECK im symbolischen Modus
+-- Jedes Eingabefeld hat eine Einheit aus Kraft, Laenge und Temperatur (EI: Kraft*Laenge^2, Feder:
+-- Kraft/Laenge ...). Die Symbole bekommen ihre Einheit aus den Feldern, in denen sie stehen; das
+-- Laengensymbol (l bzw. das Symbol der Geometrie) ist immer eine Laenge. Die Felder werden der Reihe
+-- nach aufgenommen (Geometrie, Steifigkeiten, Lasten, Federn, Temperatur). Passt eines nicht zu den
+-- schon aufgenommenen, meldet sammleHinweise das, z. B. EI im Stab und EI/l^2 als Feder.
+-- Eine Einheit ist ein Vektor { Kraft, Laenge, Temperatur } von Exponenten. Ein Ausdruck wird zu einer
+-- Form { c = Vektor, s = { [symbol] = Faktor }, w = Zahlenwert oder nil }: Einheit = c + Summe
+-- Faktor * Einheit(symbol). Zahlen haben keine Einheit; ein Summand nur aus Zahlen passt zu jeder.
+-- Gross- und Kleinschreibung zaehlt nicht (wie im CAS: EI = ei).
+-- =====================================================================
+einheit = {
+    funktionen = { sin = "rein", cos = "rein", tan = "rein", asin = "rein", acos = "rein", atan = "rein",
+        exp = "rein", ln = "rein", log = "rein", sqrt = "wurzel", abs = "gleich", approx = "gleich" },
+    namen = { "Kraft", "Laenge", "Temperatur" },
+}
+
+-- Eingabetext in Zeichen zerlegen; nil bei unbekannten Zeichen (das Feld wird dann nicht geprueft)
+function einheit.zeichen(text)
+    text = text:gsub("\194\178", "^2"):gsub("\194\179", "^3"):gsub(",", ".")
+    local t, i, n = {}, 1, #text
+    while i <= n do
+        local c = text:sub(i, i)
+        if c:match("%s") then
+            i = i + 1
+        elseif c:match("[%d%.]") then
+            local z = text:match("^%d*%.?%d*", i)
+            local ex = text:match("^[eE][%+%-]?%d+", i + #z)
+            if ex then z = z .. ex end
+            if not tonumber(z) then return nil end
+            t[#t + 1] = { "zahl", tonumber(z) }
+            i = i + #z
+        elseif c:match("[%a_\128-\255]") then
+            local w = text:match("^[%a_\128-\255][%w_\128-\255]*", i)
+            t[#t + 1] = { "name", w:lower(), w }
+            i = i + #w
+        elseif c:match("[%+%-%*/%^%(%)]") then
+            t[#t + 1] = { c }
+            i = i + 1
+        else
+            return nil
+        end
+    end
+    return t
+end
+
+function einheit.neu(w) return { c = { 0, 0, 0 }, s = {}, w = w } end
+
+-- a + f*b fuer die Einheiten (Produkt f = 1, Quotient f = -1); Zahlenwert geht verloren
+function einheit.verknuepfe(a, b, f)
+    local r = einheit.neu()
+    for k = 1, 3 do r.c[k] = a.c[k] + f * b.c[k] end
+    for n, v in pairs(a.s) do r.s[n] = v end
+    for n, v in pairs(b.s) do r.s[n] = (r.s[n] or 0) + f * v end
+    return r
+end
+
+function einheit.hoch(a, f)
+    local r = einheit.neu()
+    for k = 1, 3 do r.c[k] = a.c[k] * f end
+    for n, v in pairs(a.s) do r.s[n] = v * f end
+    return r
+end
+
+-- Grammatik: Summe aus Produkten, Produkt aus Potenzen (auch 2l oder 3(EI) ohne *), Vorzeichen,
+-- Potenz rechtsassoziativ, Klammer, Zahl, Name, Funktion(...). p = { t = Zeichen, i, bed, schreib }
+function einheit.summe(p)
+    local a = einheit.produkt(p)
+    while p.t[p.i] and (p.t[p.i][1] == "+" or p.t[p.i][1] == "-") do
+        local op = p.t[p.i][1]
+        p.i = p.i + 1
+        local b = einheit.produkt(p)
+        if a.w and b.w then a = einheit.neu(op == "+" and a.w + b.w or a.w - b.w)
+        elseif a.w then a = b
+        elseif not b.w then p.bed[#p.bed + 1] = einheit.verknuepfe(a, b, -1) end
+    end
+    return a
+end
+
+function einheit.produkt(p)
+    local a = einheit.vorzeichen(p)
+    while p.t[p.i] do
+        local op = p.t[p.i][1]
+        local f
+        if op == "*" or op == "/" then
+            p.i = p.i + 1
+            f = (op == "*") and 1 or -1
+        elseif op == "zahl" or op == "name" or op == "(" then
+            f = 1
+        else
+            break
+        end
+        local b = einheit.vorzeichen(p)
+        local w = nil
+        if a.w and b.w then w = (f == 1) and a.w * b.w or (b.w ~= 0 and a.w / b.w or nil) end
+        a = einheit.verknuepfe(a, b, f)
+        a.w = w
+    end
+    return a
+end
+
+function einheit.vorzeichen(p)
+    local tk = p.t[p.i]
+    if tk and (tk[1] == "-" or tk[1] == "+") then
+        p.i = p.i + 1
+        local r = einheit.vorzeichen(p)
+        if tk[1] == "-" and r.w then r.w = -r.w end
+        return r
+    end
+    return einheit.potenz(p)
+end
+
+function einheit.potenz(p)
+    local a = einheit.primaer(p)
+    if p.t[p.i] and p.t[p.i][1] == "^" then
+        p.i = p.i + 1
+        local b = einheit.vorzeichen(p)
+        if b.w then
+            local r = einheit.hoch(a, b.w)
+            if a.w then r.w = a.w ^ b.w end
+            return r
+        end
+        -- Exponent mit Symbol: Basis und Exponent ohne Einheit
+        if not a.w then p.bed[#p.bed + 1] = a end
+        p.bed[#p.bed + 1] = b
+        return einheit.neu()
+    end
+    return a
+end
+
+function einheit.primaer(p)
+    local tk = p.t[p.i]
+    if not tk then error("Ausdruck endet zu frueh") end
+    p.i = p.i + 1
+    if tk[1] == "zahl" then return einheit.neu(tk[2]) end
+    if tk[1] == "(" then
+        local a = einheit.summe(p)
+        if p.t[p.i] and p.t[p.i][1] == ")" then p.i = p.i + 1 end
+        return a
+    end
+    if tk[1] ~= "name" then error("unerwartetes Zeichen") end
+    local n = tk[2]
+    local art = einheit.funktionen[n]
+    if art and p.t[p.i] and p.t[p.i][1] == "(" then
+        p.i = p.i + 1
+        local a = einheit.summe(p)
+        if p.t[p.i] and p.t[p.i][1] == ")" then p.i = p.i + 1 end
+        if art == "wurzel" then
+            local r = einheit.hoch(a, 0.5)
+            if a.w and a.w >= 0 then r.w = math.sqrt(a.w) end
+            return r
+        elseif art == "gleich" then
+            return a
+        end
+        -- sin, exp, ln ...: Argument und Ergebnis ohne Einheit
+        if a.w then return einheit.neu(1) end
+        p.bed[#p.bed + 1] = a
+        return einheit.neu()
+    end
+    if n == "pi" or n == "\207\128" then return einheit.neu(math.pi) end
+    if n == "e" then return einheit.neu(math.exp(1)) end
+    local r = einheit.neu()
+    if n == "x" then r.c[2] = 1; return r end   -- Ort entlang des Stabes
+    r.s[n] = 1
+    p.schreib[n] = p.schreib[n] or tk[3]
+    return r
+end
+
+-- Feldtext lesen: Form und die Bedingungen aus dem Text selbst (Summanden gleicher Einheit, Argumente
+-- von sin usw. ohne Einheit). nil bei reinen Zahlen (deren Einheit steckt in der Zahl) und bei Texten,
+-- die nicht lesbar sind.
+function einheit.lies(text, schreib)
+    if type(text) ~= "string" or text == "" then return nil end
+    local t = einheit.zeichen(text)
+    if not t or #t == 0 then return nil end
+    local p = { t = t, i = 1, bed = {}, schreib = schreib }
+    local ok, a = pcall(einheit.summe, p)
+    if not ok or p.i <= #t or a.w then return nil end
+    return a, p.bed
+end
+
+-- Gleichungen (Formen = 0) mit Gauss-Jordan loesen. Rueckgabe: widerspruchsfrei?, Einheit jedes
+-- eindeutig bestimmten Symbols
+function einheit.loese(gl)
+    local spalten, nr = {}, {}
+    for _, f in ipairs(gl) do
+        for n, v in pairs(f.s) do
+            if not nr[n] and math.abs(v) > 1e-12 then spalten[#spalten + 1] = n; nr[n] = #spalten end
+        end
+    end
+    local m = #spalten
+    local A = {}
+    for r, f in ipairs(gl) do
+        local z = { c = { -f.c[1], -f.c[2], -f.c[3] } }
+        for j = 1, m do z[j] = 0 end
+        for n, v in pairs(f.s) do if nr[n] then z[nr[n]] = v end end
+        A[r] = z
+    end
+    local zeile, pivot = 1, {}
+    for j = 1, m do
+        local best, groesse = nil, 1e-9
+        for r = zeile, #A do
+            if math.abs(A[r][j]) > groesse then best, groesse = r, math.abs(A[r][j]) end
+        end
+        if best then
+            A[zeile], A[best] = A[best], A[zeile]
+            local pz = A[zeile]
+            local d = pz[j]
+            for k = 1, m do pz[k] = pz[k] / d end
+            for k = 1, 3 do pz.c[k] = pz.c[k] / d end
+            for r = 1, #A do
+                local f = A[r][j]
+                if r ~= zeile and f ~= 0 then
+                    for k = 1, m do A[r][k] = A[r][k] - f * pz[k] end
+                    for k = 1, 3 do A[r].c[k] = A[r].c[k] - f * pz.c[k] end
+                end
+            end
+            pivot[zeile] = j
+            zeile = zeile + 1
+        end
+    end
+    for r = zeile, #A do
+        for k = 1, 3 do if math.abs(A[r].c[k]) > 1e-9 then return false, {} end end
+    end
+    local dim = {}
+    for r = 1, zeile - 1 do
+        local frei = false
+        for k = 1, m do if k ~= pivot[r] and math.abs(A[r][k]) > 1e-9 then frei = true end end
+        if not frei then dim[spalten[pivot[r]]] = { A[r].c[1], A[r].c[2], A[r].c[3] } end
+    end
+    return true, dim
+end
+
+-- Einheit als Text, z. B. Kraft*Laenge^2, Kraft/Laenge, 1/Temperatur, ohne Einheit
+function einheit.text(d)
+    local oben, unten = {}, {}
+    for k = 1, 3 do
+        local e = math.floor(d[k] * 1000 + 0.5) / 1000
+        local name = einheit.namen[k]
+        if e > 0 then oben[#oben + 1] = name .. ((e ~= 1) and ("^" .. string.format("%g", e)) or "")
+        elseif e < 0 then unten[#unten + 1] = name .. ((e ~= -1) and ("^" .. string.format("%g", -e)) or "") end
+    end
+    if #oben == 0 and #unten == 0 then return "ohne Einheit" end
+    local s = (#oben > 0) and table.concat(oben, "*") or "1"
+    if #unten == 1 then s = s .. "/" .. unten[1]
+    elseif #unten > 1 then s = s .. "/(" .. table.concat(unten, "*") .. ")" end
+    return s
+end
+
+-- Liste aller symbolischen Felder in der Reihenfolge, in der sie aufgenommen werden:
+-- { Text, erwartete Einheit, Beschreibung }
+function einheit.felder()
+    local L, F, K, FL, FL2, FproL, T, proT = { 0, 1, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 1, 0 }, { 1, 2, 0 }, { 1, -1, 0 }, { 0, 0, 1 }, { 0, 0, -1 }
+    local liste = {}
+    local function dazu(text, soll, wo)
+        if type(text) == "string" and text ~= "" then liste[#liste + 1] = { text, soll, wo } end
+    end
+    dazu(rasterMass_str, L, "Rastermass")
+    for i, k in ipairs(knoten) do
+        dazu(k.x_str, L, "Knoten " .. i .. ", x"); dazu(k.y_str, L, "Knoten " .. i .. ", y")
+    end
+    for i, s in ipairs(staebe) do dazu(s.h_str, L, "Stab " .. i .. ", Hoehe h") end
+    dazu(defEI_str, FL2, "Standard-EI"); dazu(defEA_str, F, "Standard-EA")
+    for i, s in ipairs(staebe) do
+        if not stabBiegesteif(s) then dazu(s.EI_str, FL2, "Stab " .. i .. ", EI") end
+        if not stabDehnsteif(s) then dazu(s.EA_str, F, "Stab " .. i .. ", EA") end
+    end
+    for i, k in ipairs(knoten) do
+        dazu(k.last_x_str, K, "Knoten " .. i .. ", Last Fx"); dazu(k.last_y_str, K, "Knoten " .. i .. ", Last Fy")
+        dazu(k.last_m_str, FL, "Knoten " .. i .. ", Last M")
+    end
+    for i, s in ipairs(staebe) do
+        local w = "Stab " .. i .. ", "
+        dazu(s.q_str, FproL, w .. "q"); dazu(s.q_A_str, FproL, w .. "Trapez q Start"); dazu(s.q_B_str, FproL, w .. "Trapez q Ende")
+        dazu(s.n_str, FproL, w .. "n"); dazu(s.n_A_str, FproL, w .. "Trapez n Start"); dazu(s.n_B_str, FproL, w .. "Trapez n Ende")
+        dazu(s.gx_str, FproL, w .. "p_X"); dazu(s.gy_str, FproL, w .. "p_Y")
+        dazu(s.m_str, F, w .. "Momentenlast m")
+    end
+    for i, k in ipairs(knoten) do
+        dazu(k.cx_str, FproL, "Knoten " .. i .. ", Feder cx"); dazu(k.cy_str, FproL, "Knoten " .. i .. ", Feder cy")
+        dazu(k.cm_str, FL, "Knoten " .. i .. ", Drehfeder cm")
+    end
+    for i, s in ipairs(staebe) do
+        dazu(s.To_str, T, "Stab " .. i .. ", T_oben"); dazu(s.Tu_str, T, "Stab " .. i .. ", T_unten")
+        dazu(s.alpha_str, proT, "Stab " .. i .. ", alpha_T")
+    end
+    return liste
+end
+
+-- Alle Felder der Reihe nach aufnehmen; Rueckgabe: Liste der Hinweistexte (leer, wenn alles passt)
+function einheit.pruefe()
+    local schreib = {}
+    local lsym = string.lower(symbLSym or "l")
+    local laenge = einheit.neu()
+    laenge.s[lsym] = 1
+    laenge.c[2] = -1
+    schreib[lsym] = symbLSym or "l"
+    local gl = { laenge }
+    local meldungen = {}
+    for _, fd in ipairs(einheit.felder()) do
+        local a, bed = einheit.lies(fd[1], schreib)
+        if a then
+            local probe = {}
+            for _, g in ipairs(gl) do probe[#probe + 1] = g end
+            for _, b in ipairs(bed) do probe[#probe + 1] = b end
+            local inSich = einheit.loese(probe)
+            local soll = einheit.verknuepfe(a, einheit.neu(), 1)
+            for k = 1, 3 do soll.c[k] = soll.c[k] - fd[2][k] end
+            probe[#probe + 1] = soll
+            if einheit.loese(probe) then
+                gl = probe
+            else
+                local text = "Einheiten: " .. fd[3] .. " = " .. fd[1]
+                if not inSich then
+                    text = text .. " addiert Groessen mit verschiedenen Einheiten (oder nimmt sin, exp, ln von einer Groesse mit Einheit)."
+                else
+                    -- Einheit des Feldes aus den Symbolen, die die uebrigen Felder schon festlegen
+                    local _, dim = einheit.loese(gl)
+                    local ist, bekannt, namen = { a.c[1], a.c[2], a.c[3] }, true, {}
+                    for n, v in pairs(a.s) do
+                        if math.abs(v) > 1e-12 then
+                            if dim[n] then
+                                for k = 1, 3 do ist[k] = ist[k] + v * dim[n][k] end
+                                namen[#namen + 1] = (schreib[n] or n) .. ": " .. einheit.text(dim[n])
+                            else
+                                bekannt = false
+                            end
+                        end
+                    end
+                    table.sort(namen)
+                    if bekannt then
+                        text = text .. " hat die Einheit " .. einheit.text(ist) .. ", erwartet wird " .. einheit.text(fd[2]) .. "."
+                    else
+                        text = text .. " passt nicht zu den uebrigen Eingaben (erwartet wird " .. einheit.text(fd[2]) .. ")."
+                    end
+                    if #namen > 0 then text = text .. " Aus den uebrigen Feldern: " .. table.concat(namen, ", ") .. "." end
+                end
+                meldungen[#meldungen + 1] = text
+            end
+        end
+    end
+    return meldungen
+end
+
 local function sammleHinweise()
     local liste = {}
     local tempStaebe, ohneH = false, {}
@@ -5513,6 +6023,10 @@ local function sammleHinweise()
             end
         end
     end
+    -- Einheiten der symbolischen Eingaben (einheit.pruefe): unpassende Felder als Hinweis
+    if symbolischer_modus then
+        for _, t in ipairs(einheit.pruefe()) do liste[#liste + 1] = t end
+    end
     hinweisListe = liste
     -- nach ESC erst wieder zeigen, wenn sich das System (oder der Hinweis) geaendert hat
     hinweisSig = (#liste > 0) and (table.concat(liste, "|") .. "#" .. systemFingerabdruck()) or nil
@@ -5529,15 +6043,15 @@ local function clearOldCASVars()
         table.insert(vars, "x_stab"..i); table.insert(vars, "y_stab"..i)
         table.insert(vars, "knot"..i.."_pv")
     end
-    table.insert(vars, "sys_k"); table.insert(vars, "sys_f"); table.insert(vars, "sys_u")
+    table.insert(vars, "sys_k"); table.insert(vars, "sys_f"); table.insert(vars, "sys_u"); table.insert(vars, "sys_dof")
     math.eval("DelVar " .. table.concat(vars, ", "))
 end
 
 -- Alle Variablen, die das Skript im Dokument anlegt (Exporte und Hilfsvariablen), loeschen:
 -- Obermenue Seite 4, Zeile 7, zweimal Enter. Gespeicherte Systeme (system<Nr>) und eigene Variablen
 -- bleiben, geloescht wird nur, was zu den Namen unten passt (# steht fuer eine Nummer).
-SKRIPT_VARIABLEN = { "randbed", "randinfo", "rleps", "sys_k", "sys_f", "sys_u", "kgv_delta", "kgv_delta0",
-    "w_eq1", "w_eq2", "pvv_kin", "pvv_pol", "pvvinfo", "ggw_a", "ggw_b", "ggw_x", "ggw_eqs", "lgs",
+SKRIPT_VARIABLEN = { "randbed", "randinfo", "rleps", "sys_k", "sys_f", "sys_u", "sys_dof", "kgv_delta", "kgv_delta0",
+    "w_eq1", "w_eq2", "pvv_kin", "pvv_pol", "pvvinfo", "ggw_a", "ggw_b", "ggw_x", "ggw_eqs", "lgs", "lgs_weg",
     "q_temp", "q_cas_q", "q_cas_m", "q_cas_vk_ei", "n_temp", "n_cas_n", "n_cas_uk_ea", "m_temp", "m_cas_m",
     "m_cas_vk_ei", "q_pure", "n_pure", "m_pure", "gx_temp", "gy_temp",
     "wneu#", "uneu#", "wv#", "uv#", "v_ei_stab#", "u_ea_stab#", "n_stab#", "q_stab#", "m_stab#", "w_stab#",
@@ -5598,17 +6112,29 @@ local function starteBerechnung()
     end
     if KGV_Zustand and KGV_Zustand ~= -1 then applyKGVZustand(-1) end 
     
-    backupSystem() 
+    backupSystem()
+    -- Aufwand je Phase in FEM-Rechnungen: Hauptsystem je Kandidat eine, Superposition je Last eine,
+    -- symbolische Beschriftung grob eine je Stab
+    local wHS = (autoKGV or zeigeN) and (3 * #knoten + 3 * #staebe) or 0
+    local wSym = symbolischer_modus and (2 * #staebe + 3 * #knoten) or 0
+    local wGes = wHS + 2 + 2 * wSym
+    fortschrittBereich(0, wHS / wGes)
     if autoKGV then
         findeAutoHauptsystem(); KGV_Zustand = (#X_Werte > 0) and 0 or -1; applyKGVZustand(KGV_Zustand)
-    else 
+    else
         if zeigeN then findeAutoHauptsystem(); X_Werte = {} end
         KGV_Zustand = -1; applyKGVZustand(-1)
     end
+    fortschrittBereichEnde()
+    fortschritt(wHS + 1, wGes, "FEM-Rechnung")
     rechneAktuellesSystem()
+    fortschrittBereich((wHS + 1) / wGes, (wHS + 1 + wSym) / wGes)
     runSymbolicSuperposition()
+    fortschrittBereichEnde()
     rechneAktuellesSystem() -- Restore the numeric system state after superposition iterations
+    fortschrittBereich((wHS + 2 + wSym) / wGes, 1)
     precalcSymbolicLabels()
+    fortschrittBereichEnde()
     sammleHinweise()
     systemBerechnet = true
     print("Berechnung erfolgreich!")
@@ -5617,9 +6143,10 @@ end
 -- ==========================================
 -- 4. TASTATUR- UND MAUS-STEUERUNG
 -- ==========================================
-function on.mouseMove(x, y) mouseX, mouseY = x, y; updateHover(); platform.window:invalidate() end
+function on.mouseMove(x, y) if ladeBalken then return end; mouseX, mouseY = x, y; updateHover(); platform.window:invalidate() end
 
 function on.mouseUp(x, y)
+    if ladeBalken then return end
     if menuOffen then menuOffen, eingabeModus = false, false; platform.window:invalidate(); return end
     
     if pvvModus then
@@ -5710,7 +6237,573 @@ function on.mouseUp(x, y)
     platform.window:invalidate()
 end
 
+-- =====================================================================
+-- Ladebalken: lange Rechnungen (B, Exporte) laufen als Coroutine. on.timer setzt sie fort, dazwischen
+-- zeichnet on.paint oben einen duennen gruenen Balken. Die Rechnung meldet ihren Stand mit
+-- fortschritt(i, n) und haelt dort hoechstens alle 0,15 s an, damit das Neuzeichnen kaum Zeit kostet.
+-- Lua 5.1 auf dem Rechner kann nicht innerhalb eines pcall anhalten: Waehrend des Jobs zaehlt pcall
+-- deshalb mit (ladeBalken.pcallTiefe), und fortschritt haelt nur ausserhalb jedes pcall an. Wo ein
+-- pcall um eine lange Rechnung liegt, hilft ladePcall (pcall ueber eine eigene Coroutine).
+-- Ohne Job (Tests, Menue-Rechnungen) sind alle Funktionen wirkungslos.
+-- =====================================================================
+ladeBalken = nil
+LADE_PAUSE_MS = 150
+
+-- Bereich [a, b] (relativ zum aktuellen Bereich), in den fortschritt(i, n) abbildet; verschachtelbar
+function fortschrittBereich(a, b)
+    local lb = ladeBalken
+    if not lb then return end
+    local A, B = lb.a, lb.b
+    lb.stapel[#lb.stapel + 1] = { A, B }
+    lb.a, lb.b = A + (B - A) * a, A + (B - A) * b
+end
+
+function fortschrittBereichEnde()
+    local lb = ladeBalken
+    if not lb then return end
+    if lb.b > lb.wert then lb.wert = lb.b end
+    local t = table.remove(lb.stapel)
+    if t then lb.a, lb.b = t[1], t[2] end
+end
+
+function fortschritt(i, n, text)
+    local lb = ladeBalken
+    if not lb then return end
+    local f = (n and n > 0) and math.max(0, math.min(1, i / n)) or 0
+    local w = lb.a + (lb.b - lb.a) * f
+    if w > lb.wert then lb.wert = w end
+    if text then lb.text = text end
+    if not lb.laeuft or lb.pcallTiefe > 0 or not coroutine.running() then return end
+    if timer.getMilliSecCounter() - lb.letzte < LADE_PAUSE_MS then return end
+    coroutine.yield()
+end
+
+-- pcall, durch den fortschritt trotzdem anhalten kann (Fehler kommen wie bei pcall als false, msg)
+function ladePcall(f, ...)
+    local lb = ladeBalken
+    if not (lb and lb.laeuft and lb.pcallTiefe == 0 and coroutine.running()) then return pcall(f, ...) end
+    local co = coroutine.create(f)
+    local erg = { coroutine.resume(co, ...) }
+    while erg[1] and coroutine.status(co) ~= "dead" do
+        erg = { coroutine.resume(co, coroutine.yield()) }
+    end
+    return unpack(erg)
+end
+
+-- Job ausfuehren. Der erste Abschnitt laeuft sofort, kurze Rechnungen sind damit ohne Balken fertig.
+-- danach: optional, wird nach dem Ende aufgerufen
+-- abbrechbar: ESC bricht ab (erst beim naechsten Anhalten der Rechnung); danach(false, "abbruch") muss dann
+-- alles zuruecksetzen, was die Rechnung halb veraendert hat
+function starteLadeJob(titel, f, danach, abbrechbar)
+    if ladeBalken then return false end
+    local lb = { titel = titel, text = "", wert = 0, a = 0, b = 1, stapel = {}, pcallTiefe = 0,
+                 laeuft = false, letzte = 0, danach = danach, abbrechbar = abbrechbar }
+    lb.co = coroutine.create(f)
+    lb.altPcall = pcall
+    pcall = function(g, ...)
+        lb.pcallTiefe = lb.pcallTiefe + 1
+        local erg = { lb.altPcall(g, ...) }
+        lb.pcallTiefe = lb.pcallTiefe - 1
+        return unpack(erg)
+    end
+    ladeBalken = lb
+    ladeJobSchritt()
+    if ladeBalken == lb then timer.start(0.02) end
+    return true
+end
+
+function ladeJobSchritt()
+    local lb = ladeBalken
+    if not lb then return end
+    if lb.abbruch then
+        -- die Coroutine wird nicht mehr fortgesetzt; danach raeumt auf
+        pcall = lb.altPcall
+        ladeBalken = nil
+        timer.stop()
+        if lb.danach then lb.danach(false, "abbruch") end
+        platform.window:invalidate()
+        return
+    end
+    lb.laeuft = true
+    lb.letzte = timer.getMilliSecCounter()
+    local ok, fehler = coroutine.resume(lb.co)
+    lb.laeuft = false
+    if not ok or coroutine.status(lb.co) == "dead" then
+        pcall = lb.altPcall
+        ladeBalken = nil
+        timer.stop()
+        if not ok then
+            print("Fehler in " .. tostring(lb.titel) .. ": " .. tostring(fehler))
+            zeigeMeldung("Fehler bei " .. tostring(lb.titel) .. ": " .. tostring(fehler), "Fehler")
+        end
+        if lb.danach then lb.danach(ok) end
+    end
+    platform.window:invalidate()
+end
+
+-- Bildschirm waehrend eines Jobs: duenner gruener Balken oben, darunter Titel, Prozent und Schritt
+function zeichneLadeBalken(gc)
+    local lb = ladeBalken
+    local b, h = platform.window:width(), platform.window:height()
+    gc:setColorRGB(225, 225, 225); gc:fillRect(0, 0, b, 4)
+    gc:setColorRGB(0, 170, 60); gc:fillRect(0, 0, math.floor(b * lb.wert + 0.5), 4)
+    gc:setFont("sansserif", "r", 10); gc:setColorRGB(90, 90, 90)
+    local z1 = (lb.titel or "Rechnung") .. " ... " .. math.floor(lb.wert * 100 + 0.5) .. " %"
+    gc:drawString(z1, (b - gc:getStringWidth(z1)) / 2, h / 2 - 14)
+    if lb.text and lb.text ~= "" then
+        gc:setFont("sansserif", "r", 9)
+        gc:drawString(lb.text, (b - gc:getStringWidth(lb.text)) / 2, h / 2 + 2)
+    end
+    if lb.abbrechbar then
+        local z3 = lb.abbruch and "wird abgebrochen ..." or "[Esc] abbrechen"
+        gc:setFont("sansserif", "r", 9)
+        gc:drawString(z3, (b - gc:getStringWidth(z3)) / 2, h / 2 + 18)
+    end
+end
+
+-- =====================================================================
+-- Explosionsmethode (E-Modus, Seite 3), wie in den Klausurloesungen von Hand: Das System wird an
+-- jeder Unstetigkeit geschnitten, also an jedem Knoten (Knick, Lager, Gelenk, Einzellast) und an der
+-- Resultierenden jeder Streckenlast. Die Streckenlast wird durch ihre Resultierende ersetzt, die
+-- Stabstuecke dazwischen sind unbelastet und geben H und V unveraendert weiter. An jedem Schnitt
+-- stehen die horizontale und die vertikale Komponente der Schnittkraft, auf den beiden Ufern
+-- entgegengesetzt (actio = reactio). Momente werden nicht angetragen (wie in der Methode).
+-- explosionsMethodeDaten rechnet alles in Metern (x rechts, y unten) aus den FEM-Ergebnissen,
+-- zeichneExplosionsmethode zeichnet es auf dem Rechner, der TikZ-Export benutzt dieselben Daten.
+-- =====================================================================
+EXPL_TOL = 1e-9
+
+-- Ergebnis:
+--   teile:    Knotenstuecke { x, y, art = "lager"|"gelenk"|"knoten"|"resultierende", idx, name,
+--             stummel = { {dx, dy, gelenk} }, last = {fx, fy, wert}, moment, lager = { {fx, fy, wert} },
+--             lagerMoment, frei }
+--   stuecke:  Stabstuecke { stab, a = {x, y}, b = {x, y} } bzw. bei Boegen { stab, punkte, last }
+--   schnitte: { teil, dx, dy (Richtung vom Knotenstueck ins Stabstueck), fx, fy (Kraft auf das
+--             Stabstueck; auf das Knotenstueck wirkt -fx, -fy), stueck, gelenk }
+--   maxKraft: groesster Betrag (fuer die Nullgrenze)
+--   stabMoment: [Stab] = Moment der Stablasten, das in den Resultierenden nicht steckt (Streckenmoment,
+--             Lastfunktion ohne Resultierende, Resultierende am Stabende begrenzt); fuer Momentensummen
+-- Resultierende: last.arten = { {art, R, cx, cy} } (Lastart, Betrag, Richtung), Bogen: last.M1 = Moment der
+-- Last um den Stabanfang last.k1 (gegen den Uhrzeigersinn)
+function explosionsMethodeDaten()
+    local d = { teile = {}, stuecke = {}, schnitte = {}, maxKraft = 0, stabMoment = {} }
+    local knotenTeil = {}
+    local function merke(fx, fy)
+        local b = math.sqrt(fx * fx + fy * fy)
+        if b > d.maxKraft then d.maxKraft = b end
+    end
+    local function knotenStueck(j)
+        if knotenTeil[j] then return knotenTeil[j] end
+        local k = knoten[j]
+        local t = { x = k.x, y = k.y, idx = j, stummel = {} }
+        local istLager = k.lager_x or k.lager_y or k.lager_m or (k.cx or 0) > 0 or (k.cy or 0) > 0 or (k.cm or 0) > 0
+        t.art = istLager and "lager" or (k.gelenk and "gelenk" or "knoten")
+        t.gelenk = k.gelenk and true or false
+        if istLager then
+            t.name = getSuppLetter(j)
+            -- Lagerkraft in den Lagerrichtungen (ungedreht: H und V)
+            local a = math.rad(k.winkel or 0)
+            local e1x, e1y, e2x, e2y = math.cos(a), -math.sin(a), math.sin(a), math.cos(a)
+            local Rx, Ry = k.Rx_glob or 0, k.Ry_glob or 0
+            local r1, r2 = Rx * e1x + Ry * e1y, Rx * e2x + Ry * e2y
+            t.lager = {}
+            t.lager[1] = { fx = r1 * e1x, fy = r1 * e1y, wert = math.abs(r1), ax = e1x, ay = e1y, haelt = k.lager_x or (k.cx or 0) > 0 }
+            t.lager[2] = { fx = r2 * e2x, fy = r2 * e2y, wert = math.abs(r2), ax = e2x, ay = e2y, haelt = k.lager_y or (k.cy or 0) > 0 }
+            merke(Rx, Ry)
+            if math.abs(k.Rm_glob or 0) > 1e-9 then t.lagerMoment = k.Rm_glob end
+        end
+        local r = math.rad(-(k.last_w or 0))
+        local c, s = math.cos(r), math.sin(r)
+        local fx, fy = (k.last_x or 0) * c - (k.last_y or 0) * s, (k.last_x or 0) * s + (k.last_y or 0) * c
+        if fx ~= 0 or fy ~= 0 then t.last = { fx = fx, fy = fy, wert = math.sqrt(fx * fx + fy * fy) }; merke(fx, fy) end
+        if (k.last_m or 0) ~= 0 then t.moment = k.last_m end
+        d.teile[#d.teile + 1] = t
+        knotenTeil[j] = t
+        return t
+    end
+    local function schnitt(teil, dx, dy, F, stueck, gelenk)
+        local sn = { teil = teil, dx = dx, dy = dy, fx = F[1], fy = F[2], stueck = stueck, gelenk = gelenk }
+        d.schnitte[#d.schnitte + 1] = sn
+        teil.stummel[#teil.stummel + 1] = { dx = dx, dy = dy, gelenk = gelenk }
+        merke(F[1], F[2])
+        return sn
+    end
+    local function einheit(x, y)
+        local l = math.sqrt(x * x + y * y)
+        if l < 1e-15 then return 1, 0 end
+        return x / l, y / l
+    end
+    for i, s in ipairs(staebe) do
+        local k1, k2 = knoten[s.k1], knoten[s.k2]
+        local dx, dy = k2.x - k1.x, k2.y - k1.y
+        local L = math.sqrt(dx * dx + dy * dy)
+        if L > 1e-12 and not s.is_cut and s.s_local then
+            local sl = s.s_local
+            local gA = (s.gelenk_A and "M") or (s.n_gelenk_A and "N") or (s.q_gelenk_A and "Q") or nil
+            local gB = (s.gelenk_B and "M") or (s.n_gelenk_B and "N") or (s.q_gelenk_B and "Q") or nil
+            local A, B = knotenStueck(s.k1), knotenStueck(s.k2)
+            local g = ((s.bogen_r or 0) ~= 0) and bogenGeometrie(s) or nil
+            if g then
+                -- Bogen: ein Stueck; die Endkraefte stehen im System des ersten bzw. letzten Teilstabs
+                local tax, tay = einheit(g.pts[1].x - g.pts[0].x, g.pts[1].y - g.pts[0].y)
+                local tbx, tby = einheit(g.pts[g.n].x - g.pts[g.n - 1].x, g.pts[g.n].y - g.pts[g.n - 1].y)
+                local FA = { sl[1] * tax - sl[2] * tay, sl[1] * tay + sl[2] * tax }
+                local FB = { sl[4] * tbx - sl[5] * tby, sl[4] * tby + sl[5] * tbx }
+                local punkte = {}
+                for j = 0, g.n do punkte[#punkte + 1] = { x = g.pts[j].x, y = g.pts[j].y } end
+                local st = { stab = i, punkte = punkte }
+                d.stuecke[#d.stuecke + 1] = st
+                schnitt(A, tax, tay, FA, st, gA)
+                schnitt(B, -tbx, -tby, FB, st, gB)
+                local res = bogenLastResultierende(s)
+                if res and (math.abs(res.summe[1]) > 1e-12 or math.abs(res.summe[2]) > 1e-12) then
+                    local pm = g.pts[math.floor(g.n / 2)]
+                    st.last = { x = pm.x, y = pm.y, fx = res.summe[1], fy = res.summe[2],
+                                wert = math.sqrt(res.summe[1] ^ 2 + res.summe[2] ^ 2),
+                                M1 = res.summe[3], k1 = { x = k1.x, y = k1.y } }
+                end
+            else
+                local ux, uy = dx / L, dy / L
+                local nx, ny = -uy, ux
+                -- Resultierende je Lastart, an derselben Stelle zusammengefasst
+                local res = {}
+                local function dazu(R, S, cx, cy, art)
+                    local hebel = uy * cx - ux * cy
+                    if math.abs(R) < 1e-12 then
+                        if math.abs(S * hebel) > 1e-12 then d.stabMoment[i] = (d.stabMoment[i] or 0) + S * hebel end
+                        return
+                    end
+                    local x = math.max(0.02 * L, math.min(0.98 * L, S / R))
+                    local rest = (S - x * R) * hebel
+                    if math.abs(rest) > 1e-9 then d.stabMoment[i] = (d.stabMoment[i] or 0) + rest end
+                    local fx, fy = R * cx, R * cy
+                    local a = { art = art, R = R, cx = cx, cy = cy }
+                    for _, r in ipairs(res) do
+                        if math.abs(r.x - x) < 1e-6 * L then
+                            r.fx = r.fx + fx; r.fy = r.fy + fy
+                            r.arten[#r.arten + 1] = a
+                            return
+                        end
+                    end
+                    res[#res + 1] = { x = x, fx = fx, fy = fy, arten = { a } }
+                end
+                local qA, qB = (s.q or 0) + (s.q_A or 0), (s.q or 0) + (s.q_B or 0)
+                if qA ~= 0 or qB ~= 0 or (s.q_pts and #s.q_pts == 11) then
+                    local R, S = lastResultierende(s.q_pts, L, qA, qB, s.R_q_cas, s.S_q_cas)
+                    dazu(R, S, nx, ny, "q")
+                end
+                local nA, nB = (s.n or 0) + (s.n_A or 0), (s.n or 0) + (s.n_B or 0)
+                if nA ~= 0 or nB ~= 0 or (s.n_pts and #s.n_pts == 11) then
+                    local R, S = lastResultierende(s.n_pts, L, nA, nB, s.R_n_cas, s.S_n_cas)
+                    dazu(R, S, ux, uy, "n")
+                end
+                if (s.gx or 0) ~= 0 or (s.gx_pts and #s.gx_pts == 11) then
+                    local Leff = s.gx_proj and math.abs(dy) or L
+                    local R, S = lastResultierende(s.gx_pts, L, s.gx or 0, s.gx or 0, s.R_gx_cas, s.S_gx_cas, Leff / L)
+                    dazu(R, S, 1, 0, "gx")
+                end
+                if (s.gy or 0) ~= 0 or (s.gy_pts and #s.gy_pts == 11) then
+                    local Leff = s.gy_proj and math.abs(dx) or L
+                    local R, S = lastResultierende(s.gy_pts, L, s.gy or 0, s.gy or 0, s.R_gy_cas, s.S_gy_cas, Leff / L)
+                    dazu(R, S, 0, 1, "gy")
+                end
+                if (s.m or 0) ~= 0 or (s.m_pts and #s.m_pts == 11) then
+                    local Rm = lastResultierende(s.m_pts, L, s.m or 0, s.m or 0)
+                    if math.abs(Rm) > 1e-12 then d.stabMoment[i] = (d.stabMoment[i] or 0) + Rm end
+                end
+                table.sort(res, function(a, b) return a.x < b.x end)
+                local FA = { sl[1] * ux - sl[2] * uy, sl[1] * uy + sl[2] * ux }
+                local FB = { sl[4] * ux - sl[5] * uy, sl[4] * uy + sl[5] * ux }
+                -- G: Kraft auf das aktuelle Stabstueck an seinem linken Ende; am Knotenstueck der
+                -- Resultierenden gilt G_neu = G_alt + R
+                local vorher, G, gl = A, FA, gA
+                for _, r in ipairs(res) do
+                    local P = { x = k1.x + ux * r.x, y = k1.y + uy * r.x, art = "resultierende", stummel = {},
+                                last = { fx = r.fx, fy = r.fy, wert = math.sqrt(r.fx ^ 2 + r.fy ^ 2), arten = r.arten }, stab = i }
+                    merke(r.fx, r.fy)
+                    d.teile[#d.teile + 1] = P
+                    local st = { stab = i, a = { x = vorher.x, y = vorher.y }, b = { x = P.x, y = P.y } }
+                    d.stuecke[#d.stuecke + 1] = st
+                    schnitt(vorher, ux, uy, G, st, gl)
+                    schnitt(P, -ux, -uy, { -G[1], -G[2] }, st, nil)
+                    G = { G[1] + r.fx, G[2] + r.fy }
+                    vorher, gl = P, nil
+                end
+                local st = { stab = i, a = { x = vorher.x, y = vorher.y }, b = { x = B.x, y = B.y } }
+                d.stuecke[#d.stuecke + 1] = st
+                schnitt(vorher, ux, uy, G, st, gl)
+                schnitt(B, -ux, -uy, FB, st, gB)
+            end
+        end
+    end
+    -- freie Enden (ein Stab, kein Lager, keine Last, kein Gelenk): kein eigenes Knotenstueck
+    for _, t in ipairs(d.teile) do
+        if t.art == "knoten" and #t.stummel == 1 and not t.last and not t.moment then t.frei = true end
+    end
+    return d
+end
+
+-- Zeichnung auf dem Rechner (Seite 3). skala: Pixel je Meter.
+EXPL_FARBE = { H = { 0, 150, 0 }, V = { 150, 0, 180 }, lager = { 240, 120, 0 }, last = { 220, 0, 0 } }
+function zeichneExplosionsmethode(gc, skala)
+    local d = explosionsMethodeDaten()
+    local b = platform.window:width()
+    schrift(gc, "sansserif", "r", 8)
+    gc:setColorRGB(110, 110, 110)
+    local kopf = "Explosionsmethode: H gruen, V lila, Lager orange, Lasten rot"
+    if symbolischer_modus then kopf = kopf .. " (Platzhalterwerte)" end
+    gc:drawString(kopf, 5, 22)
+    if #d.stuecke == 0 or not systemBerechnet or warnungKinematisch then
+        gc:setColorRGB(200, 0, 0)
+        gc:drawString(warnungKinematisch and "System ist kinematisch" or "System zuerst berechnen (B)", 5, 36)
+        return
+    end
+    local null = 1e-6 * math.max(1, d.maxKraft)
+    local function px(x, y) return x * skala + offsetX, y * skala + offsetY end
+    local function pfeil(x1, y1, x2, y2)
+        gc:drawLine(x1, y1, x2, y2)
+        local dx, dy = x2 - x1, y2 - y1
+        local l = math.sqrt(dx * dx + dy * dy)
+        if l > 0 then
+            local ux, uy = dx / l, dy / l
+            local bx, by = x2 - 5 * ux, y2 - 5 * uy
+            gc:fillPolygon({ x2, y2, bx - 2.2 * uy, by + 2.2 * ux, bx + 2.2 * uy, by - 2.2 * ux, x2, y2 })
+        end
+    end
+    local function farbe(f) gc:setColorRGB(f[1], f[2], f[3]) end
+    -- Wert mit Text an einem Pfeil; seite: Richtung (sx, sy), in die der Text ausweicht
+    local function text(t, mx, my, sx, sy)
+        local w = gc:getStringWidth(t)
+        local x = mx - w / 2 + sx * (w / 2 + 4)
+        local y = my - 5 + sy * 9
+        gc:drawString(t, x, y)
+    end
+    local function begrenzt(v, lo, hi) return math.max(lo, math.min(hi, v)) end
+    -- Laenge eines Stuecks in Pixeln
+    local function stueckLaenge(st)
+        if st.punkte then
+            local l = 0
+            for j = 2, #st.punkte do
+                l = l + math.sqrt((st.punkte[j].x - st.punkte[j - 1].x) ^ 2 + (st.punkte[j].y - st.punkte[j - 1].y) ^ 2)
+            end
+            return l * skala
+        end
+        return math.sqrt((st.b.x - st.a.x) ^ 2 + (st.b.y - st.a.y) ^ 2) * skala
+    end
+    -- Schnitt rund um den Knoten: Alle Staebe eines Knotens werden im selben Abstand geschnitten.
+    -- mass[teil] = { off = Knoten bis Ende des Stabstuecks, arm = Laenge der Arme des Knotenstuecks
+    -- (Schnittkreis, 0,45 off), pf = Pfeillaenge }. Alles waechst mit dem Zoom wie auf Seite 2 und wird nur
+    -- durch das kuerzeste angeschlossene Stabstueck begrenzt.
+    local grund = begrenzt(0.55 * skala, 24, 110)
+    local mass, enden = {}, {}
+    for _, sn in ipairs(d.schnitte) do
+        local m = mass[sn.teil] or { off = grund }
+        m.off = math.min(m.off, 0.42 * stueckLaenge(sn.stueck))
+        mass[sn.teil] = m
+        enden[sn.stueck] = enden[sn.stueck] or {}
+        table.insert(enden[sn.stueck], sn)
+    end
+    -- Stuecke mit Last (Bogen) werden mit ihrem Ufer gezeichnet, dann teilen sich beide Ufer den Spalt
+    local mitUfer = {}
+    for _, sn in ipairs(d.schnitte) do if sn.stueck.last then mitUfer[sn.teil] = true end end
+    for t, m in pairs(mass) do
+        m.arm = math.max(3, 0.45 * m.off)
+        m.pf = mitUfer[t] and begrenzt(0.42 * (m.off - m.arm), 5, 22) or begrenzt(0.9 * (m.off - m.arm), 8, 30)
+    end
+    -- Polylinie (Pixel) am Anfang um a, am Ende um e kuerzen
+    local function kuerze(p, a, e)
+        local function vorn(q, l)
+            local rest = l
+            for i = 1, #q - 1 do
+                local sx, sy = q[i + 1][1] - q[i][1], q[i + 1][2] - q[i][2]
+                local sl = math.sqrt(sx * sx + sy * sy)
+                if sl >= rest then
+                    local f = sl > 0 and rest / sl or 0
+                    local out = { { q[i][1] + sx * f, q[i][2] + sy * f } }
+                    for j = i + 1, #q do out[#out + 1] = q[j] end
+                    return out
+                end
+                rest = rest - sl
+            end
+            return { q[#q] }
+        end
+        local function um(q) local r = {}; for j = #q, 1, -1 do r[#r + 1] = q[j] end; return r end
+        return um(vorn(um(vorn(p, a)), e))
+    end
+
+    -- 1. Stabstuecke: Auf einem Stueck zwischen zwei Schnitten passiert nichts, die Lasten sitzen als
+    -- Resultierende in eigenen Schnitten. Gezeichnet werden deshalb nur die Knotenstuecke mit den Kraeften
+    -- der geschnittenen Staebe; am Stabstueck stuenden dieselben Betraege umgekehrt. Ein Stueck (mit
+    -- seinem Ufer) erscheint nur, wenn darauf eine Last sitzt, das gibt es nur beim Bogen.
+    local gezeichnet = {}
+    for _, st in ipairs(d.stuecke) do gezeichnet[st] = st.last ~= nil end
+    for _, st in ipairs(d.stuecke) do
+      if gezeichnet[st] then
+        local e = enden[st] or {}
+        local offA = e[1] and mass[e[1].teil].off or 0
+        local offB = e[2] and mass[e[2].teil].off or 0
+        local p = {}
+        if st.punkte then
+            for _, q in ipairs(st.punkte) do local x, y = px(q.x, q.y); p[#p + 1] = { x, y } end
+        else
+            local ax, ay = px(st.a.x, st.a.y)
+            local bx, by = px(st.b.x, st.b.y)
+            p = { { ax, ay }, { bx, by } }
+        end
+        local ges = 0
+        for j = 2, #p do ges = ges + math.sqrt((p[j][1] - p[j - 1][1]) ^ 2 + (p[j][2] - p[j - 1][2]) ^ 2) end
+        local function linie(q)
+            local flach = {}
+            for _, z in ipairs(q) do flach[#flach + 1] = z[1]; flach[#flach + 1] = z[2] end
+            if #flach >= 4 then gc:drawPolyLine(flach) end
+        end
+        if ges - offA - offB > 1 then
+            gc:setColorRGB(0, 0, 0); gc:setPen("medium", "smooth")
+            linie(kuerze(p, offA, offB))
+        end
+      end
+    end
+
+    -- 2. Knotenstuecke: Arme bis zum Schnittkreis, Gelenk, Lagerkreuz, Name
+    for _, t in ipairs(d.teile) do
+        if not t.frei then
+            local x, y = px(t.x, t.y)
+            local arm = (mass[t] or { arm = 5 }).arm
+            gc:setColorRGB(0, 0, 0)
+            gc:setPen("medium", "smooth")
+            for _, sm in ipairs(t.stummel) do
+                gc:drawLine(x, y, x + sm.dx * arm, y + sm.dy * arm)
+            end
+            gc:setPen("thin", "smooth")
+            if t.art == "gelenk" then
+                gc:setColorRGB(255, 255, 255); gc:fillArc(x - 3, y - 3, 6, 6, 0, 360)
+                gc:setColorRGB(0, 0, 0); gc:drawArc(x - 3, y - 3, 6, 6, 0, 360)
+            elseif t.art == "lager" then
+                gc:drawLine(x - 3, y - 3, x + 3, y + 3); gc:drawLine(x - 3, y + 3, x + 3, y - 3)
+                if t.name then schrift(gc, "sansserif", "b", 8); gc:drawString(t.name, x + 5, y + 1) end
+            elseif t.art == "resultierende" then
+                gc:fillArc(x - 1.5, y - 1.5, 3, 3, 0, 360)
+            end
+        end
+    end
+
+    -- 3. Schnittkraefte: H und V an beiden Ufern, Werte an beiden (actio = reactio)
+    schrift(gc, "sansserif", "r", 8)
+    local function komponente(qx, qy, innenX, innenY, wert, ax, ay, f, pf, knotenUfer)
+        farbe(f)
+        local ox, oy = -innenX, -innenY
+        -- Textseite: weg vom Stueck; laengs zum Stab liegen beide Ufer im selben Spalt, dann steht der
+        -- Wert des Knotenufers auf der anderen Seite des Stabes
+        local sx, sy
+        if ax ~= 0 then sx, sy = 0, (innenY < -0.3) and 1 or -1 else sx, sy = (innenX > 0.3) and -1 or 1, 0 end
+        if knotenUfer == "beide" and math.abs(ax * innenX + ay * innenY) > 0.7 then sx, sy = -sx, -sy end
+        if math.abs(wert) < null then
+            -- Kraft null: kurzer Strich mit Kringel in den Spalt hinein
+            local zx, zy = ax, ay
+            local dp = zx * ox + zy * oy
+            if dp < -0.3 or (math.abs(dp) <= 0.3 and ay ~= 0) then zx, zy = -zx, -zy end
+            local ex, ey = qx + zx * 6, qy + zy * 6
+            gc:drawLine(qx, qy, ex, ey)
+            gc:drawArc(ex + zx * 2 - 2, ey + zy * 2 - 2, 4, 4, 0, 360)
+            return
+        end
+        local dx, dy = ax * (wert > 0 and 1 or -1), ay * (wert > 0 and 1 or -1)
+        local tx, ty, hx, hy
+        local zieht = dx * ox + dy * oy > 0.3
+        if zieht then tx, ty, hx, hy = qx, qy, qx + dx * pf, qy + dy * pf
+        else tx, ty, hx, hy = qx - dx * pf, qy - dy * pf, qx, qy end
+        pfeil(tx, ty, hx, hy)
+        if showExplosionLabels ~= false then
+            local s = formatLabel(math.abs(wert))
+            if math.abs(ax * innenX + ay * innenY) < 0.3 then
+                -- quer zum Arm: Wert hinter dem freien Pfeilende, damit er nicht auf dem Wert laengs liegt
+                local fx, fy, ux, uy
+                if zieht then fx, fy, ux, uy = hx, hy, dx, dy else fx, fy, ux, uy = tx, ty, -dx, -dy end
+                local w = gc:getStringWidth(s)
+                gc:drawString(s, fx + ux * (w / 2 + 3) - w / 2, fy + uy * 8 - 5)
+            else
+                text(s, (tx + hx) / 2, (ty + hy) / 2, sx, sy)
+            end
+        end
+    end
+    gc:setPen("thin", "smooth")
+    for _, sn in ipairs(d.schnitte) do
+        if not sn.teil.frei then
+            local m = mass[sn.teil]
+            local x, y = px(sn.teil.x, sn.teil.y)
+            local ex, ey = x + sn.dx * m.off, y + sn.dy * m.off      -- Ende des Stabstuecks
+            local nx, ny = x + sn.dx * m.arm, y + sn.dy * m.arm      -- Ende des Arms (Schnittkreis)
+            -- Stabstueck: Kraft F, Knotenstueck: -F
+            -- Knotenstueck: Kraft -F; das Stabufer (Kraft F) nur bei einem gezeichneten Stueck
+            local beide = gezeichnet[sn.stueck]
+            if beide then
+                komponente(ex, ey, sn.dx, sn.dy, sn.fx, 1, 0, EXPL_FARBE.H, m.pf, false)
+                komponente(ex, ey, sn.dx, sn.dy, sn.fy, 0, 1, EXPL_FARBE.V, m.pf, false)
+            end
+            komponente(nx, ny, -sn.dx, -sn.dy, -sn.fx, 1, 0, EXPL_FARBE.H, m.pf, beide and "beide")
+            komponente(nx, ny, -sn.dx, -sn.dy, -sn.fy, 0, 1, EXPL_FARBE.V, m.pf, beide and "beide")
+            if sn.gelenk == "M" then
+                gc:setColorRGB(255, 255, 255); gc:fillArc(nx - 2.5, ny - 2.5, 5, 5, 0, 360)
+                gc:setColorRGB(0, 0, 0); gc:drawArc(nx - 2.5, ny - 2.5, 5, 5, 0, 360)
+            end
+        end
+    end
+
+    -- 4. Lasten und Lagerkraefte am Knotenstueck: Seite mit den wenigsten Stummeln
+    local function aussen(t, dx, dy, laenge, f, wert, kennung)
+        local x, y = px(t.x, t.y)
+        local function belegt(sx, sy)
+            local m = -1
+            for _, sm in ipairs(t.stummel) do m = math.max(m, sm.dx * sx + sm.dy * sy) end
+            return m
+        end
+        farbe(f)
+        local tx, ty, hx, hy, fx, fy
+        if belegt(-dx, -dy) <= belegt(dx, dy) + 0.2 then
+            tx, ty, hx, hy = x - dx * laenge, y - dy * laenge, x, y; fx, fy = tx, ty
+        else
+            tx, ty, hx, hy = x, y, x + dx * laenge, y + dy * laenge; fx, fy = hx, hy
+        end
+        pfeil(tx, ty, hx, hy)
+        if showExplosionLabels ~= false then
+            local w = gc:getStringWidth(kennung .. formatLabel(wert))
+            local sx = (fx < x - 1) and -1 or ((fx > x + 1) and 1 or 0)
+            local sy = (fy < y - 1) and -1 or ((fy > y + 1) and 1 or 0)
+            gc:drawString(kennung .. formatLabel(wert), fx - w / 2 + sx * (w / 2 + 3), fy - 5 + sy * 8)
+        end
+    end
+    for _, t in ipairs(d.teile) do
+        if not t.frei then
+            local lp = begrenzt(0.3 * skala, 14, 36)
+            if t.last then aussen(t, t.last.fx / t.last.wert, t.last.fy / t.last.wert, lp + 2, EXPL_FARBE.last, t.last.wert, (t.art == "resultierende") and "R=" or "") end
+            for _, r in ipairs(t.lager or {}) do
+                if r.wert > null then aussen(t, r.fx / r.wert, r.fy / r.wert, lp, EXPL_FARBE.lager, r.wert, "") end
+            end
+            local x, y = px(t.x, t.y)
+            if t.moment then
+                farbe(EXPL_FARBE.last); drawMoment(gc, x, y, 9, t.moment < 0)
+                gc:drawString("M=" .. formatLabel(math.abs(t.moment)), x + 10, y - 18)
+            end
+            if t.lagerMoment then
+                farbe(EXPL_FARBE.lager); drawMoment(gc, x, y, 12, t.lagerMoment < 0)
+                gc:drawString("M=" .. formatLabel(math.abs(t.lagerMoment)), x + 12, y + 6)
+            end
+        end
+    end
+    -- Last auf einem Bogen: Resultierende am Bogenstueck (nur die Kraftsumme ist massgebend)
+    for _, st in ipairs(d.stuecke) do
+        if st.last then
+            local x, y = px(st.last.x, st.last.y)
+            local ux, uy = st.last.fx / st.last.wert, st.last.fy / st.last.wert
+            farbe(EXPL_FARBE.last)
+            pfeil(x - ux * 16, y - uy * 16, x, y)
+            gc:drawString("R=" .. formatLabel(st.last.wert), x - ux * 16 + 3, y - uy * 16 - 12)
+        end
+    end
+end
+
 function on.timer() 
+    if ladeBalken then ladeJobSchritt(); return end
     if ansichtsModus == "V" then
         kinematic_anim_timer = kinematic_anim_timer + 0.1
         platform.window:invalidate()
@@ -5786,18 +6879,4132 @@ end
 -- Stab, an dem Seite 2 die Lasten und Lager eines Knotens zeichnet: der erste Stab mit Gelenk am
 -- Knoten, sonst der erste Stab dort (alle biegesteif verbunden, also dasselbe Teilsystem)
 function lastStabKnoten(k_idx)
-    local erster
+    local k = knoten[k_idx]
+    local erster, ersterGelenk, ersterStarr, nq
     for j, s in ipairs(staebe) do
         if not s.is_cut and (s.k1 == k_idx or s.k2 == k_idx) then
             erster = erster or j
-            if knoten[k_idx].gelenk
-                or (s.k1 == k_idx and (s.gelenk_A or s.n_gelenk_A or s.q_gelenk_A))
-                or (s.k2 == k_idx and (s.gelenk_B or s.n_gelenk_B or s.q_gelenk_B)) then
-                return j
+            local amA = (s.k1 == k_idx)
+            local g = k.gelenk or (amA and (s.gelenk_A or s.n_gelenk_A or s.q_gelenk_A))
+                or ((not amA) and (s.gelenk_B or s.n_gelenk_B or s.q_gelenk_B))
+            if g then ersterGelenk = ersterGelenk or j else ersterStarr = ersterStarr or j end
+            if (amA and (s.n_gelenk_A or s.q_gelenk_A)) or ((not amA) and (s.n_gelenk_B or s.q_gelenk_B)) then nq = true end
+        end
+    end
+    -- N- bzw. Q-Gelenk mit biegesteifem Rest: die freigegebene Richtung traegt nur der Rest, Last und Lager
+    -- gehoeren also zu ihm (so rechnet auch die FEM). Bei Momentengelenken ist es egal (die Kraft geht durchs
+    -- Gelenk), dort bleibt es beim ersten Stab mit Gelenk.
+    if nq and ersterStarr and not k.gelenk then return ersterStarr end
+    return ersterGelenk or erster
+end
+
+-- =====================================================================
+-- LOESUNGSWEG fuer das Gleichgewichts-LGS (lgs_weg)
+-- Wie in der Handrechnung: immer eine Gleichung mit genau einer neuen Unbekannten. Geht das nicht,
+-- der kleinste Block aus 2 oder 3 Gleichungen, geloest durch Einsetzen (eine Gleichung nach einer
+-- Unbekannten aufloesen, in die naechste einsetzen ...). Zur Wahl stehen ausser den Gleichungen je
+-- Teilsystem (Knoten im Fachwerk) auch die des Gesamtsystems, zusammengefasster Teilsysteme (nur
+-- Rahmen, hoechstens lgsMaxGruppen, kein Ritterschnitt), Momente um andere Punkte und Kraefte senkrecht zu einer schraegen
+-- Unbekannten. Alle sind exakte Linearkombinationen der Grundgleichungen:
+--   zusammenfassen: Zeilen addieren (die inneren Gelenkkraefte heben sich auf),
+--   Momentenpunkt Q statt P: M_Q = M_P + (P_y - Q_y) * (Kraefte nach rechts) + (P_x - Q_x) * (Kraefte
+--   nach oben), y nach unten wie im Programm.
+-- Die Auswahl laeuft mit Zahlen (Koeffizienten der Unbekannten haengen nur von der Geometrie ab), die
+-- Texte der Gleichungen und Ergebnisse entstehen erst danach mit dem CAS.
+-- Eine Gleichung: { teile = { {zeile, f, laenge} }, koef = { [var] = Zahl }, name, klasse, basis }
+-- =====================================================================
+lgsWeg = {}
+
+-- Zahlenwerte der Grundzeilen je Koerper aus den Eintraegen der Unbekannten (wie unbekannt())
+function lgsWeg.basisZahlen(M)
+    local B = {}
+    for _, kp in ipairs(M.koerper) do B[kp] = { x = {}, y = {}, m = {} } end
+    for v, u in pairs(M.unbekannte) do
+        for _, e in ipairs(u.eintraege) do
+            local z = B[e.koerper]
+            if z then
+                z.x[v] = (z.x[v] or 0) + e.fx
+                z.y[v] = (z.y[v] or 0) - e.fy
+                z.m[v] = (z.m[v] or 0) + (e.y - e.koerper.py) * e.fx - (e.x - e.koerper.px) * e.fy + e.m
             end
         end
     end
-    return erster
+    return B
+end
+
+-- Gleichung aus Teilen: Zahlenkoeffizienten summieren
+function lgsWeg.gleichung(teile, zahlen, name, klasse)
+    local koef = {}
+    for _, t in ipairs(teile) do
+        for v, c in pairs(zahlen[t.zeile]) do koef[v] = (koef[v] or 0) + t.f * c end
+    end
+    return { teile = teile, koef = koef, name = name, klasse = klasse }
+end
+
+-- Name einer Gleichung ohne den Koerper ("ΣM P2 TS 2+4" -> "ΣM P2", "→ K3" -> "→"): auf den Seiten (Taste L)
+-- steht der Koerper schon im Bild
+function lgsWeg.ohneGruppe(name, gname)
+    name = tostring(name or "")
+    if gname and gname ~= "" then
+        -- das letzte Vorkommen als eigenes Wort (nicht "TS 1" in "TS 12" oder in "S(Pendel TS 1, A_h)")
+        local treffer, ab = nil, 1
+        while true do
+            local i = name:find(" " .. gname, ab, true)
+            if not i then break end
+            local nach = name:sub(i + #gname + 1, i + #gname + 1)
+            if nach == "" or nach == " " then treffer = i end
+            ab = i + 1
+        end
+        if treffer then return name:sub(1, treffer - 1) .. name:sub(treffer + #gname + 1) end
+    end
+    return name
+end
+
+-- Kandidaten: Grundgleichungen, Gesamtsystem, Zusammenfassungen, andere Momentenpunkte, Senkrechte
+function lgsWeg.kandidaten(M, B)
+    local zahlen = {}            -- Zahlenkoeffizienten je Grundzeile
+    for _, kp in ipairs(M.koerper) do
+        for typ, r in pairs(kp.zeile) do zahlen[r] = B[kp][typ] end
+    end
+    local liste = {}
+    -- Koerper je Grundzeile (fuer die Bilder des Knotenwegs: an welchem Koerper gilt die Gleichung)
+    local zeileVon = {}
+    for i, kp in ipairs(M.koerper) do
+        for _, r in pairs(kp.zeile) do zeileVon[r] = i end
+    end
+    -- Grundgleichungen (klasse 0)
+    for r = 1, #M.namen do
+        local g = lgsWeg.gleichung({ { zeile = r, f = 1 } }, zahlen, nil, 0)
+        g.basis = r
+        g.gruppe = { zeileVon[r] }
+        -- Bezugspunkt der Momentensumme (Ring im Bild der Seite)
+        local kp = M.koerper[zeileVon[r]]
+        if kp and kp.zeile.m == r then g.punkt = { x = kp.px, y = kp.py } end
+        g.ort = lgsWeg.ohneGruppe((tostring(M.namen[r] and M.namen[r][1] or ""):gsub("^%(%d+%)%s*", "")), kp and kp.kurz)
+        liste[#liste + 1] = g
+    end
+    -- Gruppen: einzelne Koerper, das Gesamtsystem, im Rahmen alle zusammenhaengenden Gruppen
+    local n = #M.koerper
+    local nachbar = {}
+    for i = 1, n do nachbar[i] = {} end
+    local index = {}
+    for i, kp in ipairs(M.koerper) do index[kp] = i end
+    for _, u in pairs(M.unbekannte) do
+        for a = 1, #u.eintraege do
+            for b2 = a + 1, #u.eintraege do
+                local i, j = index[u.eintraege[a].koerper], index[u.eintraege[b2].koerper]
+                if i and j and i ~= j then nachbar[i][j] = true; nachbar[j][i] = true end
+            end
+        end
+    end
+    local gruppen, gesehen = {}, {}
+    local function merke(menge)
+        local s = {}
+        for i in pairs(menge) do s[#s + 1] = i end
+        table.sort(s)
+        local key = table.concat(s, ",")
+        if gesehen[key] then return false end
+        gesehen[key] = true
+        gruppen[#gruppen + 1] = s
+        return true
+    end
+    for i = 1, n do merke({ [i] = true }) end
+    local alle = {}
+    for i = 1, n do alle[i] = true end
+    merke(alle)
+    -- Zusammenfassungen (nur Rahmen): an jede Gruppe einen Nachbarn haengen, kleine Gruppen zuerst
+    -- (Breitensuche), hoechstens lgsMaxGruppen Stueck (Obermenue Seite 3), damit grosse Systeme den
+    -- Rechner nicht mit hunderten Gruppen lahmlegen. Mitglieder und Nachbarn sortiert: dieselbe Auswahl
+    -- auf jedem Rechner, auch wenn die Grenze mitten in einer Gruppengroesse abschneidet.
+    local maxZusammen = math.max(0, math.floor(tonumber(lgsMaxGruppen) or 30))
+    if not M.fachwerk and maxZusammen > 0 then
+        local nachbarListe = {}
+        for i = 1, n do
+            local l = {}
+            for j in pairs(nachbar[i]) do l[#l + 1] = j end
+            table.sort(l)
+            nachbarListe[i] = l
+        end
+        local zusammen, offen, kopf = 0, {}, 1
+        for i = 1, n do offen[#offen + 1] = { i } end
+        while kopf <= #offen and zusammen < maxZusammen do
+            local g = offen[kopf]; kopf = kopf + 1
+            local drin = {}
+            for _, i in ipairs(g) do drin[i] = true end
+            for _, i in ipairs(g) do
+                for _, j in ipairs(nachbarListe[i]) do
+                    if not drin[j] and zusammen < maxZusammen then
+                        local neu = {}
+                        for k in pairs(drin) do neu[k] = true end
+                        neu[j] = true
+                        if merke(neu) then zusammen = zusammen + 1; offen[#offen + 1] = gruppen[#gruppen] end
+                    end
+                end
+            end
+        end
+    end
+    -- Momentenpunkte: Knoten und Schnittpunkte der Wirkungslinien zweier Unbekannter
+    local punkte = {}
+    local minx, maxx, miny, maxy = math.huge, -math.huge, math.huge, -math.huge
+    for i, k in ipairs(knoten) do
+        punkte[#punkte + 1] = { x = k.x, y = k.y, name = "P" .. i }
+        minx, maxx = math.min(minx, k.x), math.max(maxx, k.x)
+        miny, maxy = math.min(miny, k.y), math.max(maxy, k.y)
+    end
+    local spann = math.max(maxx - minx, maxy - miny, 1e-9)
+    local linien = {}
+    for v, u in pairs(M.unbekannte) do
+        for _, e in ipairs(u.eintraege) do
+            if math.abs(e.fx) + math.abs(e.fy) > 1e-12 then
+                linien[#linien + 1] = { v = v, x = e.x, y = e.y, dx = e.fx, dy = e.fy }
+                break
+            end
+        end
+    end
+    table.sort(linien, function(a, b2) return a.v < b2.v end)
+    for _, l in ipairs(linien) do l.name = M.namen_x[l.v] end
+    local nLinien = #linien
+    -- Pendelstaebe (nur Rahmen): unbelastete Teilsysteme mit genau zwei Anschluessen, an denen nur Kraefte
+    -- wirken. Die Kraft an jedem Ende liegt auf der Verbindungslinie (Achse). Rechnerisch steckt das im
+    -- Momentengleichgewicht des Pendelstabs um ein Ende (rel): es enthaelt nur die Kraefte am anderen Ende.
+    local pendel = {}
+    if not M.fachwerk then
+        for _, kp in ipairs(M.koerper) do
+            if kp.mitMoment and kp.zeile.m then
+                local frei = true
+                for _, typ in ipairs({ "x", "y", "m" }) do
+                    if tostring(M.b[kp.zeile[typ]][1]) ~= "0" then frei = false end
+                end
+                local ende = {}
+                if frei then
+                    for _, u in pairs(M.unbekannte) do
+                        for _, e in ipairs(u.eintraege) do
+                            if e.koerper == kp then
+                                if math.abs(e.m or 0) > 1e-12 or math.abs(e.fx) + math.abs(e.fy) < 1e-12 then frei = false end
+                                local da = false
+                                for _, p in ipairs(ende) do
+                                    if math.abs(p.x - e.x) < 1e-9 * spann and math.abs(p.y - e.y) < 1e-9 * spann then da = true end
+                                end
+                                if not da then ende[#ende + 1] = { x = e.x, y = e.y } end
+                            end
+                        end
+                    end
+                end
+                if frei and #ende == 2 then
+                    local pd = { name = "Pendel " .. kp.kurz, rel = {} }
+                    for _, P in ipairs(ende) do
+                        local teile = { { zeile = kp.zeile.m, f = 1 } }
+                        local dy, dx = kp.py - P.y, kp.px - P.x
+                        if math.abs(dy) > 1e-12 then teile[#teile + 1] = { zeile = kp.zeile.x, f = dy, potenz = 1 } end
+                        if math.abs(dx) > 1e-12 then teile[#teile + 1] = { zeile = kp.zeile.y, f = dx, potenz = 1 } end
+                        local R = lgsWeg.gleichung(teile, zahlen)
+                        R.vars = {}
+                        for v, c in pairs(R.koef) do if math.abs(c) > 1e-9 then R.vars[#R.vars + 1] = v end end
+                        table.sort(R.vars)
+                        -- nur schraege Achsen: bei waagerechter oder senkrechter Achse ist rel schon eine
+                        -- Gleichung mit einer Unbekannten
+                        if #R.vars == 2 then pd.rel[#pd.rel + 1] = R end
+                    end
+                    if #pd.rel > 0 then
+                        pendel[#pendel + 1] = pd
+                        linien[#linien + 1] = { x = ende[1].x, y = ende[1].y, dx = ende[2].x - ende[1].x,
+                            dy = ende[2].y - ende[1].y, name = pd.name, pd = pd }
+                    end
+                end
+            end
+        end
+    end
+    local function vorhanden(x, y)
+        for _, p in ipairs(punkte) do
+            if math.abs(p.x - x) < 1e-9 * spann and math.abs(p.y - y) < 1e-9 * spann then return p end
+        end
+        return nil
+    end
+    -- Schnittpunkt zweier Linien; gehen mehrere Paare durch denselben Punkt, merkt er sich alle (paare),
+    -- damit jede Gruppe ihn nach einem Paar benennen kann, das fuer sie zaehlt
+    local function schnitt(l1, l2)
+        local det = l1.dx * l2.dy - l1.dy * l2.dx
+        if math.abs(det) > 1e-9 then
+            local t = ((l2.x - l1.x) * l2.dy - (l2.y - l1.y) * l2.dx) / det
+            local x, y = l1.x + t * l1.dx, l1.y + t * l1.dy
+            if x > minx - spann and x < maxx + spann and y > miny - spann and y < maxy + spann then
+                local da = vorhanden(x, y)
+                if not da then
+                    punkte[#punkte + 1] = { x = x, y = y, schnitt = true, paare = { { l1, l2 } } }
+                elseif da.schnitt then
+                    da.paare[#da.paare + 1] = { l1, l2 }
+                end
+            end
+        end
+    end
+    -- erst die Unbekannten untereinander, dann die Pendelachsen (Reihenfolge = Vorrang bei Gleichstand)
+    for a = 1, nLinien do
+        for b2 = a + 1, nLinien do schnitt(linien[a], linien[b2]) end
+    end
+    for b2 = nLinien + 1, #linien do
+        for a = 1, b2 - 1 do schnitt(linien[b2], linien[a]) end
+    end
+    -- Linien durch jeden Knoten: ein Knoten taugt fuer eine Gruppe nur, wenn dort eine ihrer aeusseren
+    -- Kraefte herausfaellt (sonst hat er keinen Vorteil vor irgendeinem anderen Punkt)
+    for _, p in ipairs(punkte) do
+        if not p.schnitt then
+            p.durch = {}
+            for _, l in ipairs(linien) do
+                local len = math.sqrt(l.dx * l.dx + l.dy * l.dy)
+                if math.abs((p.x - l.x) * l.dy - (p.y - l.y) * l.dx) < 1e-9 * spann * len then p.durch[#p.durch + 1] = l end
+            end
+        end
+    end
+    -- Pendelkraefte herausrechnen: Sind die Faktoren einer Gleichung vor den Kraeften an einem Pendelende
+    -- proportional zu rel (Bezugspunkt auf der Achse bzw. Kraefte quer zur Achse), faellt das Paar mit
+    -- gl - lam*rel heraus. dim: Laengendimension der Faktoren von gl (Momente 1, Kraefte 0)
+    local function mitPendel(g, dim)
+        local teile, koef, benutzt = g.teile, g.koef, {}
+        for _, pd in ipairs(pendel) do
+            for _, R in ipairs(pd.rel) do
+                local v1, v2 = R.vars[1], R.vars[2]
+                local a1, a2 = koef[v1] or 0, koef[v2] or 0
+                local r1, r2 = R.koef[v1], R.koef[v2]
+                local gross = math.max(math.abs(a1), math.abs(a2))
+                if gross > 1e-9 and math.abs(a1 * r2 - a2 * r1) <= 1e-9 * gross * math.max(math.abs(r1), math.abs(r2)) then
+                    local lam = (math.abs(r1) >= math.abs(r2)) and a1 / r1 or a2 / r2
+                    local neu = {}
+                    for _, t in ipairs(teile) do neu[#neu + 1] = t end
+                    for _, t in ipairs(R.teile) do
+                        neu[#neu + 1] = { zeile = t.zeile, f = -lam * t.f, potenz = (t.potenz or 0) + dim - 1 }
+                    end
+                    teile = neu
+                    koef = lgsWeg.gleichung(teile, zahlen).koef
+                    if not benutzt[pd.name] then benutzt[pd.name] = true; benutzt[#benutzt + 1] = pd.name end
+                end
+            end
+        end
+        if #benutzt == 0 then return nil end
+        return teile, benutzt
+    end
+    -- Kandidat aufnehmen, dazu ggf. dieselbe Gleichung ohne die Pendelkraefte (2 Stufen weiter hinten,
+    -- weil das Momentengleichgewicht des Pendelstabs darin steckt; ans Ende der Liste, damit sich die
+    -- Reihenfolge der uebrigen nicht aendert)
+    local pendelListe = {}
+    local aktGruppe, aktName
+    local function neu(teile, name, klasse, dim, pendelKlasse, punkt)
+        local g = lgsWeg.gleichung(teile, zahlen, name, klasse)
+        g.gruppe, g.punkt = aktGruppe, punkt
+        g.ort = lgsWeg.ohneGruppe(name, aktName)
+        liste[#liste + 1] = g
+        if #pendel > 0 then
+            local t2, benutzt = mitPendel(g, dim)
+            if t2 then
+                local zusatz = {}
+                for _, n in ipairs(benutzt) do if not name:find(n, 1, true) then zusatz[#zusatz + 1] = n end end
+                local gp = lgsWeg.gleichung(t2, zahlen,
+                    name .. (#zusatz > 0 and (" (" .. table.concat(zusatz, ", ") .. ")") or ""), pendelKlasse)
+                gp.gruppe, gp.punkt = aktGruppe, punkt
+                gp.ort = g.ort .. (#zusatz > 0 and (" (" .. table.concat(zusatz, ", ") .. ")") or "")
+                pendelListe[#pendelListe + 1] = gp
+            end
+        end
+    end
+    for _, g in ipairs(gruppen) do
+        aktGruppe = g
+        local ganz = (#g == n)
+        local einzeln = (#g == 1)
+        local gname
+        if ganz and n > 1 then gname = "Ges"   -- Gesamtsystem, kurz
+        else
+            -- kompakt: TS 1+2+3, andere Koerper (Gelenkbolzen G3, Knoten K1) dahinter
+            local nr, rest = {}, {}
+            for _, i in ipairs(g) do
+                local k = M.koerper[i].kurz
+                local z = k:match("^TS (%d+)$")
+                if z then nr[#nr + 1] = z else rest[#rest + 1] = k end
+            end
+            if #nr > 0 then table.insert(rest, 1, "TS " .. table.concat(nr, "+")) end
+            gname = table.concat(rest, "+")
+        end
+        aktName = gname
+        local grund = einzeln and 1 or (ganz and 2 or 3)
+        -- Gleichungen mit Pendelstab ganz hinten; unter gleichen Gleichungen gewinnt das Gesamtsystem
+        -- (Lagerkraft auf der Pendelachse), dann ein einzelnes Teilsystem, dann Zusammenfassungen
+        local pk = 5.5 + (ganz and 0 or (einzeln and 0.5 or 1))
+        -- aeussere Kraefte der Gruppe: nach dem Zusammenfassen nicht weggefallen (innere Gelenkkraefte
+        -- heben sich in den Kraftsummen auf)
+        local aussen = {}
+        for v in pairs(M.unbekannte) do
+            local sx, sy = 0, 0
+            for _, i in ipairs(g) do
+                local kp = M.koerper[i]
+                sx = sx + (zahlen[kp.zeile.x][v] or 0)
+                sy = sy + (zahlen[kp.zeile.y][v] or 0)
+            end
+            if math.abs(sx) + math.abs(sy) > 1e-9 then aussen[v] = true end
+        end
+        local function zaehlt(l)
+            if not l.pd then return aussen[l.v] end
+            for _, R in ipairs(l.pd.rel) do
+                for _, v in ipairs(R.vars) do if aussen[v] then return true end end
+            end
+            return false
+        end
+        if not einzeln then
+            for _, typ in ipairs({ "x", "y" }) do
+                local teile = {}
+                for _, i in ipairs(g) do teile[#teile + 1] = { zeile = M.koerper[i].zeile[typ], f = 1 } end
+                neu(teile, (typ == "x" and "→ " or "↑ ") .. gname, grund, 0, pk + 0.25)
+            end
+        end
+        -- Momente nur, wenn die Gruppe ein Moment aufnehmen kann (im Fachwerk nur das Gesamtsystem)
+        local mitM = ganz or not M.fachwerk
+        if mitM and n > 0 then
+            for _, p in ipairs(punkte) do
+                -- Knoten: nur, wenn eine aeussere Kraft der Gruppe durch ihn geht; Schnittpunkt: nur, wenn
+                -- beide Linien eines Paares aeussere Kraefte sind (benannt nach diesem Paar)
+                local pname
+                if p.schnitt then
+                    for _, pr in ipairs(p.paare) do
+                        if zaehlt(pr[1]) and zaehlt(pr[2]) then pname = "S(" .. pr[1].name .. "," .. pr[2].name .. ")"; break end
+                    end
+                else
+                    for _, l in ipairs(p.durch) do if zaehlt(l) then pname = p.name; break end end
+                end
+                local teile = {}
+                if pname then
+                    for _, i in ipairs(g) do
+                        local kp = M.koerper[i]
+                        if kp.zeile.m then teile[#teile + 1] = { zeile = kp.zeile.m, f = 1 } end
+                        local dy, dx = kp.py - p.y, kp.px - p.x
+                        if math.abs(dy) > 1e-12 then teile[#teile + 1] = { zeile = kp.zeile.x, f = dy, potenz = 1 } end
+                        if math.abs(dx) > 1e-12 then teile[#teile + 1] = { zeile = kp.zeile.y, f = dx, potenz = 1 } end
+                    end
+                end
+                if #teile > 0 then
+                    neu(teile, "ΣM " .. pname .. " " .. gname, grund + (p.schnitt and 2 or 0) + (einzeln and 0.5 or 0), 1, pk,
+                        { x = p.x, y = p.y, name = pname, schnitt = p.schnitt })
+                end
+            end
+        end
+        -- Kraefte senkrecht zu einer schraegen Unbekannten bzw. Pendelachse (im Fachwerk nur mit der
+        -- Option "FW: GGW quer zu Stab", Obermenue Seite 4; sonst wie von Hand mit H und V, notfalls 2er-Block)
+        for _, l in ipairs((M.fachwerk and not lgsFwQuer) and {} or linien) do
+            local len = math.sqrt(l.dx * l.dx + l.dy * l.dy)
+            local a, b2 = l.dy / len, l.dx / len
+            if math.abs(a) > 1e-9 and math.abs(b2) > 1e-9 and zaehlt(l) then
+                local teile = {}
+                for _, i in ipairs(g) do
+                    teile[#teile + 1] = { zeile = M.koerper[i].zeile.x, f = a }
+                    teile[#teile + 1] = { zeile = M.koerper[i].zeile.y, f = b2 }
+                end
+                neu(teile, "ΣF quer zu " .. l.name .. " " .. gname, grund + 1, 0, pk + 0.25)
+            end
+        end
+    end
+    for _, g in ipairs(pendelListe) do liste[#liste + 1] = g end
+    -- doppelte Gleichungen (gleiche Koeffizienten bis auf einen Faktor) nur einmal, die einfachste
+    local besser, ordnung = {}, {}
+    for idx, g in ipairs(liste) do
+        local vars, groesst = {}, 0
+        for v, c in pairs(g.koef) do
+            if math.abs(c) > groesst then groesst = math.abs(c) end
+        end
+        for v, c in pairs(g.koef) do if math.abs(c) > 1e-9 * math.max(1, groesst) then vars[#vars + 1] = v end end
+        table.sort(vars)
+        if #vars > 0 then
+            local erst = g.koef[vars[1]]
+            local t = {}
+            for _, v in ipairs(vars) do t[#t + 1] = v .. ":" .. string.format("%.7g", g.koef[v] / erst) end
+            local key = table.concat(t, ";")
+            g.vars = vars
+            g.groesst = groesst
+            local alt = besser[key]
+            if not alt or g.klasse < alt.klasse then
+                if not alt then ordnung[#ordnung + 1] = key end
+                besser[key] = g
+            end
+        end
+    end
+    local ergebnis = {}
+    for _, key in ipairs(ordnung) do ergebnis[#ergebnis + 1] = besser[key] end
+    return ergebnis
+end
+
+-- Rang einer kleinen Zahlenmatrix (Zeilen = Gleichungen, Spalten = vars)
+function lgsWeg.rang(gl, vars)
+    local A = {}
+    for i, g in ipairs(gl) do
+        A[i] = {}
+        for j, v in ipairs(vars) do A[i][j] = g.koef[v] or 0 end
+    end
+    local r = 0
+    for j = 1, #vars do
+        local p, best = nil, 1e-9
+        for i = r + 1, #A do if math.abs(A[i][j]) > best then p, best = i, math.abs(A[i][j]) end end
+        if p then
+            r = r + 1
+            A[r], A[p] = A[p], A[r]
+            for i = r + 1, #A do
+                local f = A[i][j] / A[r][j]
+                for k = j, #vars do A[i][k] = A[i][k] - f * A[r][k] end
+            end
+        end
+    end
+    return r
+end
+
+-- Option "LGS wie Loesungsweg": jede Gleichung des Weges, die nicht in lgs steht, bekommt den Platz einer
+-- Zeile, die der Weg nicht braucht (am liebsten einer, aus der sie mit entsteht). Eindeutig loesbar bleibt
+-- das, weil die Gleichungen des Weges zusammen schon eindeutig loesbar sind: Schritt fuer Schritt kommt
+-- jeweils eine neue Unbekannte (bzw. ein Block mit vollem Rang) dazu, das ist eine Dreiecksform. Zur
+-- Sicherheit wird der Rang des neuen Systems trotzdem geprueft; faellt er ab, bleibt lgs, wie es ist.
+-- Rueckgabe: platz[g] = Zeile, zeile[r] = g (oder nil)
+function lgsWeg.plaetze(M, schritte, B)
+    local n = #M.namen
+    local zahlen = {}
+    for _, kp in ipairs(M.koerper) do
+        for typ, r in pairs(kp.zeile) do zahlen[r] = B[kp][typ] end
+    end
+    local benutzt, neu = {}, {}
+    for _, sch in ipairs(schritte) do
+        for _, g in ipairs(sch.gl) do
+            if g.basis then benutzt[g.basis] = true else neu[#neu + 1] = g end
+        end
+    end
+    local frei = {}
+    for r = 1, n do if not benutzt[r] then frei[#frei + 1] = r end end
+    if #frei ~= #neu then return nil end
+    local platz, zeile = {}, {}
+    for _, g in ipairs(neu) do
+        local wahl
+        for k, r in ipairs(frei) do
+            if not wahl then
+                for _, t in ipairs(g.teile) do if t.zeile == r and math.abs(t.f) > 1e-12 then wahl = k end end
+            end
+        end
+        local r = table.remove(frei, wahl or 1)
+        platz[g], zeile[r] = r, g
+    end
+    local gl, vars = {}, {}
+    for v = 1, #M.namen_x do vars[v] = v end
+    for r = 1, n do gl[r] = zeile[r] or { koef = zahlen[r] } end
+    if lgsWeg.rang(gl, vars) < n then return nil end
+    return platz, zeile
+end
+
+-- Lagergroessen (Lager und Federn, keine Gelenk- und Stabkraefte): Menge der Spalten
+function lgsWeg.lager(M)
+    local lager = {}
+    for v, u in pairs(M.unbekannte) do
+        local q = u.quelle
+        if q and not q.stab and q.komp ~= "S" then lager[v] = true end
+    end
+    return lager
+end
+
+-- Reihenfolge suchen: Liste von Schritten { gl = {Gleichungen}, vars = {neue Unbekannte} }
+-- Vorrang: erst die Einfachheit (Einzelschritt vor 2er- vor 3er-Block), innerhalb derselben Stufe die
+-- Lagergroessen. So stehen die Lagerkraefte so weit oben wie moeglich (Klausur: oft nur nach ihnen
+-- gefragt), ohne dass dafuer ein groesserer Block entsteht.
+function lgsWeg.suche(M, kand)
+    local nvar = #M.namen_x
+    local bekannt, anzahl = {}, 0
+    local schritte = {}
+    local lager = lgsWeg.lager(M)
+    local lagerOffen = 0
+    for _ in pairs(lager) do lagerOffen = lagerOffen + 1 end
+    local function offen(g)
+        local o = {}
+        for _, v in ipairs(g.vars) do
+            if not bekannt[v] and math.abs(g.koef[v]) > 1e-6 * g.groesst then o[#o + 1] = v end
+        end
+        return o
+    end
+    local function besser(a, b2)
+        if a.klasse ~= b2.klasse then return a.klasse < b2.klasse end
+        return #a.vars < #b2.vars
+    end
+    local function nLager(vars)
+        local n = 0
+        for _, v in ipairs(vars) do if lager[v] then n = n + 1 end end
+        return n
+    end
+    -- erst mehr Lagergroessen, dann kleinere Klassensumme
+    local function vorn(l1, p1, l2, p2)
+        if l1 ~= l2 then return l1 > l2 end
+        return p1 < p2
+    end
+    -- Gaebe es nach v einen Einzelschritt fuer eine Lagergroesse? (ein Schritt vorausschauen)
+    local function oeffnetLager(v)
+        bekannt[v] = true
+        local ja = false
+        for _, g in ipairs(kand) do
+            local n, w = 0, nil
+            for _, u in ipairs(g.vars) do
+                if not bekannt[u] and math.abs(g.koef[u]) > 1e-6 * g.groesst then
+                    n = n + 1; w = u
+                    if n > 1 then break end
+                end
+            end
+            if n == 1 and lager[w] then ja = true; break end
+        end
+        bekannt[v] = nil
+        return ja
+    end
+    -- Seiten (Taste L): moeglichst am selben Koerper weiterrechnen (Knoten im Fachwerk, Teilsystem im Rahmen),
+    -- sonst im Fachwerk am Knoten mit den wenigsten offenen Groessen, im Rahmen an der Gruppe, deren
+    -- Gleichungen allein die meisten Unbekannten liefern (drei Gleichungen, drei Unbekannte). Bloecke am
+    -- liebsten aus Gleichungen eines Koerpers.
+    local function gKey(g) return g.gruppe and table.concat(g.gruppe, ",") or "" end
+    local letzte
+    local besucht, proGruppe, zeilenZahl = {}, {}, {}
+    for _, g in ipairs(kand) do
+        local k = gKey(g)
+        if not proGruppe[k] then
+            proGruppe[k] = {}
+            local mitM = false
+            for _, i in ipairs(g.gruppe or {}) do if M.koerper[i] and M.koerper[i].zeile.m then mitM = true end end
+            zeilenZahl[k] = mitM and 3 or 2
+        end
+        table.insert(proGruppe[k], g)
+    end
+    -- Wie viele Unbekannte (davon Lagergroessen) liefern die Gleichungen der Gruppe allein, eine nach der
+    -- anderen? Gleichungen mit Pendelstab (klasse >= 5) nur mit mitPendel.
+    local function ertrag(key, mitPendel)
+        local neu, n, nl = {}, 0, 0
+        while true do
+            local w
+            for _, g in ipairs(proGruppe[key] or {}) do
+                if mitPendel or g.klasse < 5 then
+                    local o, u = 0, nil
+                    for _, v in ipairs(g.vars) do
+                        if not bekannt[v] and not neu[v] and math.abs(g.koef[v]) > 1e-6 * g.groesst then
+                            o = o + 1; u = v
+                            if o > 1 then break end
+                        end
+                    end
+                    if o == 1 then w = u; break end
+                end
+            end
+            if not w then break end
+            neu[w] = true; n = n + 1
+            if lager[w] then nl = nl + 1 end
+        end
+        return n, nl
+    end
+    -- Rahmen, seitenweise wie von Hand: am selben Koerper (Teilsystem, Gruppe, Gesamtsystem) weiter, solange
+    -- er eine Unbekannte liefert. Sonst der Koerper, dessen Gleichungen allein die meisten Lagergroessen, dann
+    -- die meisten Unbekannten liefern (drei Gleichungen, drei Unbekannte); bei Gleichstand einer, der schon
+    -- eine Seite hat (seine Gleichung steht dort und wird spaeter ausgewertet, statt einer neuen Seite mit
+    -- einer einzigen Gleichung). Am Koerper erst die Lagergroessen, dann die einfachste Gleichung. Gleichungen
+    -- mit Pendelstab nur, wenn es ohne sie nicht weitergeht.
+    local function rahmenWahl(einzel, momentVor)
+        local function inGruppe(key, mitPendel)
+            local w
+            for _, e in ipairs(einzel) do
+                if gKey(e.g) == key and (mitPendel or e.g.klasse < 5) then
+                    local l1, l2 = lager[e.v] and true or false, w and (lager[w.v] and true or false)
+                    if not w or (l1 and not l2) or (l1 == l2 and momentVor(e.g, w.g)) then w = e end
+                end
+            end
+            return w
+        end
+        -- 1) Lagergroesse am selben Koerper, 2) Lagergroesse aus einem Koerper, der schon eine Seite hat (keine
+        -- neue Seite), 3) sonst am selben Koerper weiter
+        local hier = letzte and inGruppe(letzte, false)
+        if hier and lager[hier.v] then return hier.g, hier.v end
+        local wl
+        for _, e in ipairs(einzel) do
+            if lager[e.v] and e.g.klasse < 5 and besucht[gKey(e.g)] and (not wl or momentVor(e.g, wl.g)) then wl = e end
+        end
+        if wl then return wl.g, wl.v end
+        if hier then return hier.g, hier.v end
+        -- nurEinzeln: nur einzelne Teilsysteme (bzw. Gelenkbolzen) und das Gesamtsystem, keine
+        -- Zusammenfassungen (von Hand selten); die kommen erst, wenn es sonst nur mit Block weiterginge.
+        -- pendel: "nein", "ges" (Gleichungen mit Pendelstab nur am Gesamtsystem) oder "alle"
+        local function ganz(key) local g = proGruppe[key] and proGruppe[key][1]; return g and g.gruppe and #g.gruppe == #M.koerper end
+        local function pendelErlaubt(pendel, key) return pendel == "alle" or (pendel == "ges" and ganz(key)) end
+        local function waehle(pendel, nurEinzeln)
+            local best, bs, merk = nil, nil, {}
+            for _, e in ipairs(einzel) do
+                local key = gKey(e.g)
+                local anzahl = e.g.gruppe and #e.g.gruppe or 0
+                local erlaubt = not nurEinzeln or anzahl <= 1 or anzahl == #M.koerper
+                local mitP = pendelErlaubt(pendel, key)
+                if (mitP or e.g.klasse < 5) and erlaubt and not merk[key] then
+                    merk[key] = true
+                    local n, nl = ertrag(key, mitP)
+                    local s = { n = n, nl = nl, alt = besucht[key] and 1 or 0 }
+                    if not bs or s.nl > bs.nl or (s.nl == bs.nl and (s.n > bs.n or (s.n == bs.n and s.alt > bs.alt))) then
+                        best, bs = key, s
+                    end
+                end
+            end
+            return best
+        end
+        -- erst einzelne Teilsysteme und Gesamtsystem ohne Pendelstab, dann Pendelstab am Gesamtsystem, dann
+        -- Zusammenfassungen, zuletzt Pendelstab an Teilsystemen (von Hand schwer nachzuvollziehen); erst danach
+        -- ein Block
+        for _, stufe in ipairs({ { "nein", true }, { "ges", true }, { "nein", false }, { "alle", true }, { "alle", false } }) do
+            local key = waehle(stufe[1], stufe[2])
+            local w = key and inGruppe(key, pendelErlaubt(stufe[1], key))
+            if w then return w.g, w.v end
+        end
+        return nil
+    end
+    local function offenAm(key)
+        local menge, n = {}, 0
+        for _, g in ipairs(kand) do
+            if g.basis and gKey(g) == key then
+                for _, v in ipairs(offen(g)) do if not menge[v] then menge[v] = true; n = n + 1 end end
+            end
+        end
+        return n
+    end
+    while anzahl < nvar do
+        local einzel, paare, schluessel, dreier = {}, {}, {}, {}
+        for _, g in ipairs(kand) do
+            local o = offen(g)
+            if #o == 1 then
+                einzel[#einzel + 1] = { g = g, v = o[1] }
+            elseif #o == 2 then
+                local key = o[1] .. "," .. o[2]
+                if not paare[key] then paare[key] = { vars = o, gl = {} }; schluessel[#schluessel + 1] = key end
+                table.insert(paare[key].gl, g)
+            elseif #o == 3 then
+                dreier[#dreier + 1] = { g = g, vars = o }
+            end
+        end
+        -- Einzelschritt im Fachwerk: 1) eine Lagergroesse, 2) sonst am selben Knoten weiter, 3) sonst einer, nach
+        -- dem eine Lagergroesse als Einzelschritt folgt, 4) sonst am Knoten mit den wenigsten offenen Groessen.
+        -- Im Rahmen seitenweise (rahmenWahl).
+        local wahl, wahlVar = nil, nil
+        -- wie von Hand: Lagerkraefte am liebsten am Gesamtsystem aus einer Kraftsumme oder einer Momentensumme
+        -- um ein Lager; am selben Koerper Summe H und V vor einer weiteren Momentensumme (gleiches Ergebnis,
+        -- einfachere Gleichung)
+        local function istKraft(g) return g.punkt == nil end
+        local function momentVor(g1, g2)
+            local function amGanzen(g)
+                if not g.gruppe or #g.gruppe ~= #M.koerper then return false end
+                if istKraft(g) then return true end
+                local i = tonumber((g.name or ""):match("^ΣM P(%d+) ") or "")
+                local k = i and knoten[i]
+                return (k and (k.lager_x or k.lager_y or k.lager_m)) and true or false
+            end
+            local m1, m2 = amGanzen(g1), amGanzen(g2)
+            if m1 ~= m2 then return m1 end
+            if gKey(g1) == gKey(g2) and istKraft(g1) ~= istKraft(g2) then return istKraft(g1) end
+            return besser(g1, g2)
+        end
+        if not M.fachwerk then
+            wahl, wahlVar = rahmenWahl(einzel, momentVor)
+        else
+            for _, e in ipairs(einzel) do
+                if lager[e.v] and (not wahl or momentVor(e.g, wahl)) then wahl, wahlVar = e.g, e.v end
+            end
+            if not wahl and letzte then
+                for _, e in ipairs(einzel) do
+                    if gKey(e.g) == letzte and (not wahl or besser(e.g, wahl)) then wahl, wahlVar = e.g, e.v end
+                end
+            end
+            if not wahl and lagerOffen > 0 then
+                local merk = {}
+                for _, e in ipairs(einzel) do
+                    if merk[e.v] == nil then merk[e.v] = oeffnetLager(e.v) end
+                    if merk[e.v] and (not wahl or besser(e.g, wahl)) then wahl, wahlVar = e.g, e.v end
+                end
+            end
+            if not wahl then
+                local wenig, merk = nil, {}
+                for _, e in ipairs(einzel) do
+                    local key = gKey(e.g)
+                    if merk[key] == nil then merk[key] = offenAm(key) end
+                    local o = merk[key]
+                    if not wahl or e.g.klasse < wahl.klasse or (e.g.klasse == wahl.klasse and (o < wenig
+                        or (o == wenig and besser(e.g, wahl)))) then wahl, wahlVar, wenig = e.g, e.v, o end
+                end
+            end
+        end
+        if not wahl then
+            for _, e in ipairs(einzel) do
+                if not wahl or besser(e.g, wahl) then wahl, wahlVar = e.g, e.v end
+            end
+        end
+        if wahl then
+            letzte = gKey(wahl)
+            besucht[letzte] = true
+            schritte[#schritte + 1] = { gl = { wahl }, vars = { wahlVar } }
+            bekannt[wahlVar] = true; anzahl = anzahl + 1
+            if lager[wahlVar] then lagerOffen = lagerOffen - 1 end
+        else
+            -- kleinster Block: zwei Gleichungen mit denselben zwei neuen Unbekannten
+            local block = nil
+            local besteL, bestePunkte = -1, math.huge
+            table.sort(schluessel)   -- feste Reihenfolge bei Gleichstand
+            for _, key in ipairs(schluessel) do
+                local p = paare[key]
+                table.sort(p.gl, besser)
+                local pBest, pPunkte = nil, math.huge
+                for a = 1, #p.gl do
+                    for b2 = a + 1, #p.gl do
+                        local ga, gb = p.gl[a], p.gl[b2]
+                        local grund = ga.klasse + gb.klasse
+                        local punkte = grund + ((gKey(ga) ~= gKey(gb)) and 0.5 or 0)
+                        if punkte < pPunkte and lgsWeg.rang({ ga, gb }, p.vars) == 2 then pBest, pPunkte = { ga, gb }, punkte end
+                        if grund >= pPunkte then break end
+                    end
+                end
+                local l = nLager(p.vars)
+                if pBest and vorn(l, pPunkte, besteL, bestePunkte) then
+                    block, besteL, bestePunkte = { gl = pBest, vars = p.vars }, l, pPunkte
+                end
+            end
+            if not block then
+                -- drei Gleichungen in drei neuen Unbekannten
+                for _, d in ipairs(dreier) do
+                    local menge = {}
+                    for _, v in ipairs(d.vars) do menge[v] = true end
+                    local passend = {}
+                    for _, g in ipairs(kand) do
+                        local o = offen(g)
+                        local drin = #o >= 1
+                        for _, v in ipairs(o) do if not menge[v] then drin = false end end
+                        if drin then passend[#passend + 1] = g end
+                    end
+                    table.sort(passend, besser)
+                    local gew = {}
+                    for _, g in ipairs(passend) do
+                        gew[#gew + 1] = g
+                        if lgsWeg.rang(gew, d.vars) < #gew then table.remove(gew) end
+                        if #gew == 3 then break end
+                    end
+                    if #gew == 3 then
+                        local punkte = gew[1].klasse + gew[2].klasse + gew[3].klasse
+                        local l = nLager(d.vars)
+                        if vorn(l, punkte, besteL, bestePunkte) then block, besteL, bestePunkte = { gl = gew, vars = d.vars }, l, punkte end
+                    end
+                end
+            end
+            if not block then
+                -- Rest: alle uebrigen Unbekannten mit unabhaengigen Grundgleichungen zusammen
+                local rest = {}
+                for v = 1, nvar do if not bekannt[v] then rest[#rest + 1] = v end end
+                local gew = {}
+                for _, g in ipairs(kand) do
+                    if g.basis and #offen(g) > 0 then
+                        gew[#gew + 1] = g
+                        if lgsWeg.rang(gew, rest) < #gew then table.remove(gew) end
+                        if #gew == #rest then break end
+                    end
+                end
+                if #gew < #rest then return nil, "Das LGS ist singulaer (System nicht statisch bestimmt)." end
+                block = { gl = gew, vars = rest }
+            end
+            schritte[#schritte + 1] = block
+            letzte = gKey(block.gl[1])
+            for _, g in ipairs(block.gl) do besucht[gKey(g)] = true end
+            for _, g in ipairs(block.gl) do if gKey(g) ~= letzte then letzte = nil; break end end
+            for _, v in ipairs(block.vars) do
+                bekannt[v] = true; anzahl = anzahl + 1
+                if lager[v] then lagerOffen = lagerOffen - 1 end
+            end
+        end
+    end
+    return schritte
+end
+
+-- Texte: Koeffizient einer Unbekannten bzw. rechte Seite einer Gleichung (CAS vereinfacht)
+function lgsWeg.teilText(M, g, spalte)
+    if g.basis then
+        if spalte then return M.A[g.basis][spalte] end
+        return M.b[g.basis][1]
+    end
+    local summand = {}
+    for _, t in ipairs(g.teile) do
+        local zelle = spalte and M.A[t.zeile][spalte] or M.b[t.zeile][1]
+        if zelle ~= "0" and zelle ~= 0 then
+            -- Faktor mit Laengendimension (Hebelarm: 1, je Laenge: -1) symbolisch als Vielfaches von l
+            local potenz = t.potenz or (t.laenge and 1 or 0)
+            local symb = potenz ~= 0 and symbolischer_modus
+            local f
+            if not symb and math.abs(t.f - 1) < 1e-12 then f = ""
+            elseif not symb and math.abs(t.f + 1) < 1e-12 then f = "-"
+            else f = (symb and pvvLaenge(t.f, potenz) or ("(" .. fN_export(t.f) .. ")")) .. "*" end
+            summand[#summand + 1] = f .. "(" .. zelle .. ")"
+        end
+    end
+    if #summand == 0 then return "0" end
+    return eval_cas_string(table.concat(summand, "+")) or table.concat(summand, "+")
+end
+
+-- Nur fuer die Anzeige: Bruch mit grossen Zahlen (aus Dezimalzahlen geraten) als Dezimalzahl,
+-- schoene Brueche und Wurzeln bleiben; gerechnet wird weiter mit dem exakten Text.
+-- Symbole: der CAS schreibt klein, also die Schreibweise der Eingabe zurueckholen (f -> F)
+function lgsWeg.schoen(t)
+    t = tostring(t)
+    if t:gsub("sqrt", ""):find("%a") then
+        for name in pairs(sym_vars or {}) do
+            local klein = name:lower()
+            if klein ~= name then t = t:gsub("%f[%w_]" .. klein:gsub("%p", "%%%0") .. "%f[^%w_]", name) end
+        end
+        return t
+    end
+    local gross = false
+    for zahl in t:gmatch("%d+") do if #zahl >= 5 then gross = true end end
+    if not gross then return t end
+    local ok, v = pcall(math.eval, "approx(" .. t .. ")")
+    v = ok and casToNumber(v)
+    if not v then return t end
+    return string.format("%.6g", v)
+end
+
+function lgsWeg.klammer(t)
+    t = tostring(t)
+    if t:sub(2):find("[%+%-]") then return "(" .. t .. ")" end
+    return t
+end
+
+-- Linearform als Text: Summe koef*Name (+ Konstante)
+function lgsWeg.formText(terme, konst)
+    local s = ""
+    for _, tm in ipairs(terme) do
+        local c = lgsWeg.schoen(tm.c)
+        if c ~= "0" then
+            local teil
+            if c == "1" then teil = "+" .. tm.name
+            elseif c == "-1" then teil = "-" .. tm.name
+            elseif c:sub(1, 1) == "-" and not c:sub(2):find("[%+%-]") then teil = c .. "*" .. tm.name
+            else teil = "+" .. lgsWeg.klammer(c) .. "*" .. tm.name end
+            s = s .. teil
+        end
+    end
+    if konst and konst ~= "0" then
+        local k = lgsWeg.schoen(konst)
+        if s == "" then s = k
+        elseif k:sub(1, 1) == "-" and not k:sub(2):find("[%+%-]") then s = s .. k
+        else s = s .. "+" .. lgsWeg.klammer(k) end
+    end
+    if s == "" then s = "0" end
+    return (s:gsub("^%+", ""))
+end
+
+function lgsWeg.einheit(M, v)
+    if symbolischer_modus then return "" end
+    local n = M.namen_x[v]
+    if n:match("^M_") or n:match("^Gm_") then return " kNm" end
+    return " kN"
+end
+
+-- Gegenpruefung mit der FEM: Wert einer Unbekannten (quelle aus exportLGSMatrixToTI) aus den
+-- FEM-Ergebnissen, mit Namen und Richtung wie auf Seite 2. nil, wenn nicht vergleichbar.
+function lgsWeg.femWert(q)
+    if q.komp == "S" then
+        local s = staebe[q.stab]
+        return s and s.s_local and -s.s_local[1]
+    end
+    local k = knoten[q.knoten]
+    if not k then return nil end
+    if not q.stab then
+        if q.komp == "h" then return k.R_xi elseif q.komp == "v" then return k.R_eta else return k.R_m end
+    end
+    local s = staebe[q.stab]
+    if not (s and s.s_local) then return nil end
+    local k1, k2 = knoten[s.k1], knoten[s.k2]
+    local L = math.sqrt((k2.x - k1.x) ^ 2 + (k2.y - k1.y) ^ 2)
+    if L < 1e-12 then return nil end
+    local ux, uy = (k2.x - k1.x) / L, (k2.y - k1.y) / L
+    local g = bogenGeometrie(s, 2)
+    if g then
+        -- Bogenende: Stabachse ist die Tangente (LGS und FEM gleich)
+        ux, uy = select(3, bogenPunkt(g, (s.k1 == q.knoten) and 0 or g.alpha))
+    end
+    local N, V, Mo
+    if s.k1 == q.knoten then N, V, Mo = s.s_local[1], s.s_local[2], s.s_local[3]
+    else N, V, Mo = s.s_local[4], s.s_local[5], s.s_local[6] end
+    if not (N and V and Mo) then return nil end
+    local Fx, Fy = N * ux - V * uy, N * uy + V * ux
+    if lastStabKnoten(q.knoten) == q.stab then
+        local r = math.rad(-(k.last_w or 0))
+        local fx = (k.last_x or 0) * math.cos(r) - (k.last_y or 0) * math.sin(r)
+        local fy = (k.last_x or 0) * math.sin(r) + (k.last_y or 0) * math.cos(r)
+        local lager = k.lager_x or k.lager_y or k.lager_m or (k.cx or 0) > 0 or (k.cy or 0) > 0 or (k.cm or 0) > 0
+        Fx = Fx - fx - (lager and (k.Rx_glob or 0) or 0)
+        Fy = Fy - fy - (lager and (k.Ry_glob or 0) or 0)
+        Mo = Mo - (k.last_m or 0) - (lager and (k.Rm_glob or 0) or 0)
+    end
+    local d = gelenkRichtung(q.knoten, q.stab)
+    if q.komp == "x" then return Fx * d elseif q.komp == "y" then return Fy * d
+    elseif q.komp == "n" then return (Fx * ux + Fy * uy) * d
+    elseif q.komp == "q" then return (-Fx * uy + Fy * ux) * d end
+    return Mo * d
+end
+
+-- Zahlenwert eines Ergebnistextes; Symbole mit den Ersatzwerten, mit denen die FEM gerechnet hat
+-- (der CAS schreibt klein, deshalb ohne Gross-/Kleinschreibung)
+function lgsWeg.zahl(t)
+    t = tostring(t or "")
+    local v = tonumber(t)
+    if v then return v end
+    if t == "" or t:find("?", 1, true) then return nil end
+    local werte = {}
+    for name, w in pairs(sym_vars or {}) do werte[name:lower()] = w end
+    if symbLSym then werte[symbLSym:lower()] = symbLDummy or 1 end
+    local text = t:gsub("%a[%w_]*", function(w)
+        local z = werte[w:lower()]
+        if z and not math_funcs[w] then return "(" .. tostring(z) .. ")" end
+    end)
+    local ok, r = pcall(math.eval, "approx(" .. text .. ")")
+    return ok and casToNumber(r) or nil
+end
+
+-- Arbeitssatz gegen die FEM des urspruenglichen (nicht kinematischen) Systems: w_eq2 ist linear in der
+-- freigesetzten Groesse, also mit Bezugsgroesse 1 bei 0 und 1 auswerten und aufloesen. Die FEM-Werte
+-- an Knoten und Staeben stammen noch aus der Rechnung vor dem Loesen der Bindung. Text der Warnung oder nil
+function lgsWeg.pvvVergleich(eq2, ref_var)
+    local b = pvv_released_binding
+    if not (b and systemBerechnet and eq2 and ref_var) then return nil end
+    if symbolischer_modus and symbLSym and sym_vars[symbLSym] and sym_vars[symbLSym] ~= symbLDummy then return nil end
+    -- positive Schnittgroesse am Stabende: Anfang -s_local[i], Ende s_local[i + 3] (i = 1 N, 2 Q, 3 M)
+    local function amEnde(s, amAnfang, i)
+        local sl = s and s.s_local
+        if not (sl and sl[i] and sl[i + 3]) then return nil end
+        if amAnfang then return -sl[i] end
+        return sl[i + 3]
+    end
+    local name, soll
+    if b.type == "lager_x" or b.type == "lager_y" or b.type == "lager_m" then
+        local k = knoten[b.node]
+        if not k then return nil end
+        if b.type == "lager_x" then name, soll = "H", k.R_xi
+        elseif b.type == "lager_y" then name, soll = "V", k.R_eta and -k.R_eta
+        else name, soll = "M_A", k.R_m end
+    elseif b.type == "n_gelenk" or b.type == "q_gelenk" or b.type == "m_gelenk" then
+        local i = (b.type == "n_gelenk") and 1 or (b.type == "q_gelenk") and 2 or 3
+        name, soll = ({ "N", "Q", "M" })[i], amEnde(staebe[b.stab], b.endA, i)
+    elseif b.type == "knoten_gelenk" then
+        -- wie im Export: Moment des ersten Stabes am Knoten
+        for _, s in ipairs(staebe) do
+            if s.k1 == b.node or s.k2 == b.node then name, soll = "M", amEnde(s, s.k1 == b.node, 3); break end
+        end
+    end
+    -- Lastsymbol mit demselben Namen wie die Unbekannte: nicht eindeutig
+    if type(soll) ~= "number" or (sym_vars and sym_vars[name]) then return nil end
+    local basis = eq2:gsub(ref_var:gsub("%p", "%%%0"), "1")
+    local function wert(x) return lgsWeg.zahl((basis:gsub("%f[%w_]" .. name .. "%f[^%w_]", "(" .. x .. ")"))) end
+    local a0, a1 = wert(0), wert(1)
+    if not (a0 and a1) or math.abs(a1 - a0) < 1e-12 then return nil end
+    local ist = -a0 / (a1 - a0)
+    -- Massstab: groesste Kraft- bzw. Momentenzahl im System (sonst waeren Werte nahe null nie gleich)
+    local groesst = math.max(math.abs(soll), math.abs(ist))
+    for _, k in ipairs(knoten) do
+        for _, v in ipairs({ k.R_xi or 0, k.R_eta or 0, k.R_m or 0 }) do groesst = math.max(groesst, math.abs(v)) end
+    end
+    for _, s in ipairs(staebe) do
+        for _, v in ipairs(s.s_local or {}) do groesst = math.max(groesst, math.abs(v)) end
+    end
+    if math.abs(ist - soll) <= 1e-4 * math.max(groesst, 1e-9) then return nil end
+    return string.format("Achtung: Arbeitssatz und FEM weichen ab bei %s (Arbeitssatz %.4g, FEM %.4g). Bitte von Hand nachpruefen.",
+        name, ist, soll)
+end
+
+-- Loesung des LGS (Werte aus dem Loesungsweg) gegen die FEM; Text der Warnung oder nil
+function lgsWeg.femVergleich(M, werte)
+    if not (systemBerechnet and werte) or in_pvv_release or pvvModus then return nil end
+    -- Laengensymbol, das auch als Lastsymbol einen anderen Ersatzwert hat: nicht eindeutig vergleichbar
+    if symbolischer_modus and symbLSym and sym_vars[symbLSym] and sym_vars[symbLSym] ~= symbLDummy then return nil end
+    local liste, groesst = {}, 0
+    for v, u in pairs(M.unbekannte) do
+        if u.quelle then
+            local okF, f = pcall(lgsWeg.femWert, u.quelle)
+            local w = lgsWeg.zahl(werte[v])
+            if okF and type(f) == "number" and w then
+                liste[#liste + 1] = { v = v, f = f, w = w }
+                groesst = math.max(groesst, math.abs(f), math.abs(w))
+            end
+        end
+    end
+    table.sort(liste, function(a, b2) return a.v < b2.v end)
+    local ab = {}
+    for _, e in ipairs(liste) do
+        if math.abs(e.f - e.w) > 1e-4 * math.max(groesst, 1e-9) then
+            ab[#ab + 1] = string.format("%s (LGS %.4g, FEM %.4g)", M.namen_x[e.v], e.w, e.f)
+        end
+    end
+    if #ab == 0 then return nil end
+    return "Achtung: LGS und FEM weichen ab bei " .. table.concat(ab, ", ", 1, math.min(#ab, 3)) ..
+        (#ab > 3 and (" und " .. (#ab - 3) .. " weiteren") or "") .. ". Bitte von Hand nachpruefen."
+end
+
+-- Den ganzen Weg als Textzeilen; dazu die Werte je Unbekannte (Text)
+function lgsWeg.erstelle(M)
+    if #M.namen ~= #M.namen_x then
+        return { "Kein Loesungsweg: " .. #M.namen .. " Gleichungen fuer " .. #M.namen_x .. " Unbekannte (System nicht statisch bestimmt)." }, nil
+    end
+    local B = lgsWeg.basisZahlen(M)
+    local kand = lgsWeg.kandidaten(M, B)
+    local schritte, fehler = lgsWeg.suche(M, kand)
+    if not schritte then return { "Kein Loesungsweg: " .. fehler }, nil end
+    local werte, zeilen = {}, {}
+    local naechste = #M.namen
+    -- Option "LGS wie Loesungsweg": abgeleitete Gleichungen bekommen einen Platz in lgs
+    local platz, ersetzt = {}, nil
+    if M.ersetzen then
+        local p, z = lgsWeg.plaetze(M, schritte, B)
+        if p then platz, ersetzt = p, z end
+    end
+    local function nummer(g)
+        if platz[g] then return "(" .. platz[g] .. ")" end
+        if g.basis then return "(" .. g.basis .. ")" end
+        if not g.nr then naechste = naechste + 1; g.nr = naechste end
+        return "(" .. g.nr .. ")"
+    end
+    -- Gleichung als Linearform: Koeffizienten (Zahl, Text) der neuen Unbekannten, rechte Seite mit
+    -- den schon bekannten Werten eingesetzt
+    local function form(g, neu)
+        local f = { koef = {}, num = {} }
+        local bekanntTeile = {}
+        for _, v in ipairs(g.vars) do
+            local c = lgsWeg.teilText(M, g, v)
+            if neu[v] then f.koef[v] = c; f.num[v] = g.koef[v]
+            elseif c ~= "0" then bekanntTeile[#bekanntTeile + 1] = "(" .. c .. ")*(" .. werte[v] .. ")" end
+        end
+        local r = lgsWeg.teilText(M, g, nil)
+        if #bekanntTeile > 0 then r = eval_cas_string("(" .. r .. ")-(" .. table.concat(bekanntTeile, "+") .. ")") or r end
+        f.rhs = r
+        return f
+    end
+    local lager, lagerFertig = lgsWeg.lager(M), false
+    for iSch, sch in ipairs(schritte) do
+        fortschritt(iSch - 1, #schritte, "Loesungsweg: Schritt " .. iSch .. " von " .. #schritte)
+        local neu = {}
+        for _, v in ipairs(sch.vars) do neu[v] = true end
+        -- abgeleitete Gleichungen ausschreiben (die Grundgleichungen und die ersetzten stehen in lgs);
+        -- fuer die Bilder des Knotenwegs (Taste L im Fachwerk) jede Gleichung des Schritts als Text
+        -- sch.glTexte und sch.erg: dasselbe ohne Nummern, damit die Seiten (Taste L) fortlaufend nummerieren
+        -- sch.glKurz: ohne den Koerper im Namen (die Seite zeigt ihn im Bild)
+        sch.gleichungen, sch.glTexte, sch.glKurz, sch.erg = {}, {}, {}, {}
+        for _, g in ipairs(sch.gl) do
+            local terme = {}
+            for _, v in ipairs(g.vars) do terme[#terme + 1] = { c = lgsWeg.teilText(M, g, v), name = M.namen_x[v] } end
+            local name = g.name
+            if not name and g.basis then name = (tostring(M.namen[g.basis][1] or ""):gsub("^%(%d+%)%s*", "")) end
+            local formel = lgsWeg.formText(terme) .. " = " .. lgsWeg.schoen(lgsWeg.teilText(M, g, nil))
+            local rumpf = (name or "") .. ": " .. formel
+            local text = nummer(g) .. " " .. rumpf
+            sch.gleichungen[#sch.gleichungen + 1] = text
+            sch.glTexte[#sch.glTexte + 1] = rumpf
+            sch.glKurz[#sch.glKurz + 1] = ((g.ort and g.ort ~= "") and g.ort or (name or "")) .. ": " .. formel
+            if not g.basis and not platz[g] then zeilen[#zeilen + 1] = text end
+        end
+        sch.ergVon = #zeilen + 1
+        if #sch.gl == 1 then
+            local g, v = sch.gl[1], sch.vars[1]
+            local f = form(g, neu)
+            werte[v] = eval_cas_string("(" .. f.rhs .. ")/(" .. f.koef[v] .. ")") or "?"
+            local rechts = lgsWeg.schoen(werte[v]) .. lgsWeg.einheit(M, v)
+            zeilen[#zeilen + 1] = nummer(g) .. ": " .. M.namen_x[v] .. " = " .. rechts
+            sch.erg[1] = { g = g, mit = {}, v = v, rechts = rechts }
+        else
+            -- Block durch Einsetzen: Gleichung nach einer Unbekannten aufloesen, in die uebrigen einsetzen
+            local formen = {}
+            for i, g in ipairs(sch.gl) do formen[i] = form(g, neu); formen[i].g = g end
+            local restVars = {}
+            for _, v in ipairs(sch.vars) do restVars[v] = true end
+            local aufgeloest = {}       -- { v, r = Text, d = { [w] = Text }, nr }
+            local benutzt = {}          -- Nummern der schon aufgeloesten Gleichungen
+            local benutztG = {}         -- dieselben Gleichungen (fuer sch.erg)
+            local function kopie(t) local k = {}; for i, x in ipairs(t) do k[i] = x end; return k end
+            while #formen > 0 do
+                -- Gleichung mit den wenigsten Unbekannten, Koeffizient moeglichst +-1
+                local wi, wv, wscore = nil, nil, math.huge
+                for i, f in ipairs(formen) do
+                    local n = 0
+                    for w in pairs(restVars) do if math.abs(f.num[w] or 0) > 1e-9 then n = n + 1 end end
+                    for w in pairs(restVars) do
+                        local c = f.num[w] or 0
+                        if math.abs(c) > 1e-9 then
+                            local s = n * 10 + ((math.abs(math.abs(c) - 1) < 1e-9) and 0 or 1)
+                            if s < wscore then wi, wv, wscore = i, w, s end
+                        end
+                    end
+                end
+                if not wi then break end
+                local f = table.remove(formen, wi)
+                restVars[wv] = nil
+                local cu = f.koef[wv]
+                local mit = (#benutzt > 0) and (" mit " .. table.concat(benutzt, ", ")) or ""
+                if not next(restVars) then
+                    werte[wv] = eval_cas_string("(" .. f.rhs .. ")/(" .. cu .. ")") or "?"
+                    local rechts = lgsWeg.schoen(werte[wv]) .. lgsWeg.einheit(M, wv)
+                    zeilen[#zeilen + 1] = nummer(f.g) .. mit .. ": " .. M.namen_x[wv] .. " = " .. rechts
+                    sch.erg[#sch.erg + 1] = { g = f.g, mit = kopie(benutztG), v = wv, rechts = rechts }
+                else
+                    local a = { v = wv, r = eval_cas_string("(" .. f.rhs .. ")/(" .. cu .. ")") or "?", d = {}, nr = nummer(f.g), g = f.g }
+                    local terme = {}
+                    for w in pairs(restVars) do
+                        if math.abs(f.num[w] or 0) > 1e-9 then
+                            a.d[w] = eval_cas_string("-(" .. f.koef[w] .. ")/(" .. cu .. ")") or "?"
+                            terme[#terme + 1] = { c = a.d[w], name = M.namen_x[w], v = w }
+                        end
+                    end
+                    table.sort(terme, function(x1, x2) return x1.v < x2.v end)
+                    zeilen[#zeilen + 1] = a.nr .. mit .. ": " .. M.namen_x[wv] .. " = " .. lgsWeg.formText(terme, a.r)
+                    sch.erg[#sch.erg + 1] = { g = f.g, mit = kopie(benutztG), v = wv, rechts = lgsWeg.formText(terme, a.r), ausdruck = true }
+                    aufgeloest[#aufgeloest + 1] = a
+                    benutzt[#benutzt + 1] = a.nr
+                    benutztG[#benutztG + 1] = f.g
+                    -- in die uebrigen Gleichungen einsetzen
+                    for _, h in ipairs(formen) do
+                        local hu = h.koef[wv]
+                        if hu and math.abs(h.num[wv] or 0) > 1e-12 then
+                            for w in pairs(restVars) do
+                                local hw = h.koef[w] or "0"
+                                local fw = f.koef[w] or "0"
+                                h.koef[w] = eval_cas_string("(" .. hw .. ")-(" .. hu .. ")*(" .. fw .. ")/(" .. cu .. ")") or "0"
+                                h.num[w] = (h.num[w] or 0) - h.num[wv] * (f.num[w] or 0) / f.num[wv]
+                            end
+                            h.rhs = eval_cas_string("(" .. h.rhs .. ")-(" .. hu .. ")*(" .. f.rhs .. ")/(" .. cu .. ")") or h.rhs
+                        end
+                        h.koef[wv], h.num[wv] = nil, nil
+                    end
+                end
+            end
+            -- zurueckeinsetzen, von hinten
+            for i = #aufgeloest, 1, -1 do
+                local a = aufgeloest[i]
+                local t = { "(" .. a.r .. ")" }
+                for w, d in pairs(a.d) do t[#t + 1] = "(" .. d .. ")*(" .. (werte[w] or "0") .. ")" end
+                werte[a.v] = eval_cas_string(table.concat(t, "+")) or "?"
+                local rechts = lgsWeg.schoen(werte[a.v]) .. lgsWeg.einheit(M, a.v)
+                zeilen[#zeilen + 1] = a.nr .. ": " .. M.namen_x[a.v] .. " = " .. rechts
+                sch.erg[#sch.erg + 1] = { g = a.g, mit = {}, v = a.v, rechts = rechts }
+            end
+        end
+        sch.ergBis = #zeilen
+        -- Marke, sobald alle Lagergroessen bestimmt sind (in Klausuren oft nur nach ihnen gefragt)
+        if not lagerFertig and next(lager) then
+            local alle = true
+            for v in pairs(lager) do if not werte[v] then alle = false end end
+            if alle then
+                lagerFertig = true
+                sch.alleLager = true
+                if sch ~= schritte[#schritte] then zeilen[#zeilen + 1] = "Alle Auflagerkraefte bestimmt." end
+            end
+        end
+    end
+    return zeilen, werte, schritte, ersetzt
+end
+
+-- =====================================================================
+-- LOESUNGSWEG IN SEITEN (Taste L): je Koerper eine Seite (Knoten im Fachwerk, Teilsystem bzw. Gruppe im Rahmen,
+-- Gesamtsystem), in der Reihenfolge, in der der Weg sie zum ersten Mal braucht. Links der Freischnitt, rechts
+-- die Gleichungen des Koerpers, fortlaufend nummeriert, darunter gruen, welche Kraft aus welcher Gleichung folgt.
+-- Eine Gleichung steht immer auf der Seite ihres Koerpers. Hat sie dort noch mehr als eine offene Unbekannte,
+-- wird sie auf der Seite ausgewertet, auf der das moeglich wird, mit Verweis auf ihre Nummer und Seite.
+-- Gleichungen, die der Weg nicht braucht, stehen nirgends. Stabkraefte im Fachwerk als Zug angetragen.
+-- =====================================================================
+-- Seiten aus den Schritten von lgsWeg.erstelle; werte: Ergebnistexte je Unbekannte
+-- seite = { key, gruppe, gruppen = { gruppe }, items = { { art = "gl"|"erg"|"verweis"|"spaeter"|"info", text, ... } },
+--           vorher, neu (Unbekannte vor bzw. auf der Seite bestimmt), punkte (Knoten der Momentensummen), punktListe }
+function lgsWeg.seiten(M, schritte, werte)
+    local function gKey(g) return g.gruppe and table.concat(g.gruppe, ",") or "" end
+    local alle = {}
+    for i = 1, #M.koerper do alle[i] = i end
+    local seiten, seiteVon = {}, {}
+    for _, sch in ipairs(schritte) do
+        for _, g in ipairs(sch.gl) do
+            local k = gKey(g)
+            if not seiteVon[k] then
+                local gr = (g.gruppe and #g.gruppe > 0) and g.gruppe or alle
+                seiten[#seiten + 1] = { key = k, gruppe = gr, gruppen = { gr }, items = {}, vorher = {}, neu = {}, punkte = {}, punktListe = {} }
+                seiteVon[k] = #seiten
+            end
+        end
+    end
+    local glText = {}
+    for _, sch in ipairs(schritte) do
+        for i, g in ipairs(sch.gl) do
+            glText[g] = (sch.glKurz or {})[i] or (sch.glTexte or {})[i]
+                or tostring((sch.gleichungen or {})[i] or g.name or ""):gsub("^%(%d+%)%s*", "")
+        end
+    end
+    local nr, glSeite, zaehler = {}, {}, 0
+    local bekannt, fertig = {}, {}
+    local lager, lagerFertig = lgsWeg.lager(M), false
+    local nLager = 0
+    for _ in pairs(lager) do nLager = nLager + 1 end
+    local function nrText(g) return "(" .. tostring(nr[g] or "?") .. ")" end
+    local function bereit(sch)
+        local neu = {}
+        for _, v in ipairs(sch.vars) do neu[v] = true end
+        for _, g in ipairs(sch.gl) do
+            if not nr[g] then return false end
+            for _, v in ipairs(g.vars) do
+                if not neu[v] and not bekannt[v] and math.abs(g.koef[v]) > 1e-6 * (g.groesst or 1) then return false end
+            end
+        end
+        return true
+    end
+    -- Schritt auswerten: Verweis auf Gleichungen frueherer Seiten, dann die Ergebnisse
+    local function auswerten(p, s, iSch, sch)
+        fertig[iSch] = true
+        local refs = {}
+        for _, g in ipairs(sch.gl) do
+            if glSeite[g] and glSeite[g] < p then refs[#refs + 1] = { g = g, nr = nr[g], seite = glSeite[g] } end
+        end
+        if #refs > 0 then
+            local t = {}
+            for _, r in ipairs(refs) do
+                t[#t + 1] = "(" .. r.nr .. ") von Seite " .. r.seite
+                -- Hinweis auf der Seite der Gleichung, je Zielseite eine Zeile
+                local fr = seiten[r.seite].items
+                local h = fr[#fr]
+                if not (h and h.art == "spaeter" and h.seite == p) then
+                    h = { art = "spaeter", nrs = {}, seite = p }
+                    fr[#fr + 1] = h
+                end
+                h.nrs[#h.nrs + 1] = r.nr
+                h.text = "(" .. table.concat(h.nrs, "), (") .. ((#h.nrs == 1) and ") wird" or ") werden") .. " auf Seite " .. p .. " ausgewertet."
+            end
+            s.items[#s.items + 1] = { art = "verweis", refs = refs, text = ((#refs == 1) and "Gleichung " or "Gleichungen ") .. table.concat(t, ", ") .. ":" }
+        end
+        for _, e in ipairs(sch.erg or {}) do
+            local m = {}
+            for _, h in ipairs(e.mit or {}) do m[#m + 1] = nrText(h) end
+            s.items[#s.items + 1] = { art = "erg", e = e,
+                text = nrText(e.g) .. ((#m > 0) and (" mit " .. table.concat(m, ", ")) or "") .. ": " .. M.namen_x[e.v] .. " = " .. e.rechts }
+        end
+        for _, v in ipairs(sch.vars) do bekannt[v] = true; s.neu[v] = true end
+        if not lagerFertig and nLager > 0 then
+            local alleDa = true
+            for v in pairs(lager) do if not bekannt[v] then alleDa = false end end
+            if alleDa then
+                lagerFertig = true
+                local n = 0
+                for _ in pairs(bekannt) do n = n + 1 end
+                if n < #M.namen_x then s.items[#s.items + 1] = { art = "info", text = "Alle Auflagerkraefte bestimmt." } end
+            end
+        end
+    end
+    for p, s in ipairs(seiten) do
+        for v in pairs(bekannt) do s.vorher[v] = true end
+        -- die Gleichungen dieses Koerpers in der Reihenfolge des Weges
+        for _, sch in ipairs(schritte) do
+            for _, g in ipairs(sch.gl) do
+                if gKey(g) == s.key and not nr[g] then
+                    zaehler = zaehler + 1
+                    nr[g], glSeite[g] = zaehler, p
+                    s.items[#s.items + 1] = { art = "gl", g = g, nr = zaehler, text = "(" .. zaehler .. ") " .. glText[g] }
+                    if g.punkt then s.punktListe[#s.punktListe + 1] = g.punkt end
+                    local pn = (g.name or glText[g]):match("^ΣM P(%d+)")
+                    if pn then s.punkte[tonumber(pn)] = true end
+                end
+            end
+        end
+        -- auswerten, was jetzt geht, immer der erste Schritt des Weges zuerst
+        local weiter = true
+        while weiter do
+            weiter = false
+            for iSch, sch in ipairs(schritte) do
+                if not fertig[iSch] and bereit(sch) then
+                    auswerten(p, s, iSch, sch)
+                    weiter = true
+                    break
+                end
+            end
+        end
+    end
+    -- Sicherheit: was nicht ausgewertet ist (sollte nicht vorkommen), kommt auf die letzte Seite
+    local letzte = seiten[#seiten]
+    if letzte then
+        for iSch, sch in ipairs(schritte) do
+            if not fertig[iSch] then auswerten(#seiten, letzte, iSch, sch) end
+        end
+    end
+    -- kurze Werte fuer die Bilder: exakt, wenn kurz, sonst Dezimalzahl
+    local kurz = {}
+    for v, t in pairs(werte or {}) do
+        local s = lgsWeg.schoen(t)
+        if #s > 8 then
+            local z = lgsWeg.zahl(t)
+            if z then s = string.format("%.4g", z) end
+        end
+        kurz[v] = s
+    end
+    return seiten, kurz
+end
+
+-- Text in Zeilen umbrechen, die hoechstens breite Pixel lang sind (Umbruch vor + - = und an Leerzeichen)
+function lgsWeg.umbruch(gc, t, breite)
+    if gc:getStringWidth(t) <= breite then return { t } end
+    local zeilen, rest = {}, t
+    -- erst vor + und - umbrechen (nicht in "= 0" hinein), nur wenn das nicht geht an Leerzeichen
+    local function stelle(zeichen)
+        local schnitt
+        for i = 3, #rest do
+            -- nur hinter Text schneiden (sonst bleibt eine leere Zeile und der Rest ewig gleich)
+            if zeichen:find(rest:sub(i, i), 1, true) and rest:sub(i - 1, i - 1) ~= "(" and rest:sub(i - 1, i - 1) ~= "*"
+                and rest:sub(1, i - 1):find("%S") then
+                if gc:getStringWidth(rest:sub(1, i - 1)) <= breite then schnitt = i else break end
+            end
+        end
+        return schnitt
+    end
+    while gc:getStringWidth(rest) > breite and #rest > 1 do
+        local schnitt = stelle("+-") or stelle(" ")
+        if not schnitt then break end
+        zeilen[#zeilen + 1] = rest:sub(1, schnitt - 1)
+        rest = "    " .. rest:sub(schnitt):gsub("^ +", "")
+    end
+    zeilen[#zeilen + 1] = rest
+    return zeilen
+end
+
+-- Pfeil von (x1, y1) nach (x2, y2) mit gefuellter Spitze
+function lgsWeg.pfeil(gc, x1, y1, x2, y2)
+    gc:drawLine(x1, y1, x2, y2)
+    local dx, dy = x2 - x1, y2 - y1
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l > 0 then
+        local ux, uy = dx / l, dy / l
+        local bx, by = x2 - 5 * ux, y2 - 5 * uy
+        gc:fillPolygon({ x2, y2, bx - 2.2 * uy, by + 2.2 * ux, bx + 2.2 * uy, by - 2.2 * ux, x2, y2 })
+    end
+end
+
+-- Knotenlast global (y nach unten) wie in exportLGSMatrixToTI, als Zahlen
+function lgsWeg.knotenlast(k)
+    local r = math.rad(-(k.last_w or 0))
+    local c, sn = math.cos(r), math.sin(r)
+    local sx, sy = k.last_x or 0, k.last_y or 0
+    return sx * c - sy * sn, sx * sn + sy * c
+end
+
+-- Freischnitt eines Knotens (Koerper kp) im Kasten (x0, y0, gr): Stabkraefte als Zug, Lagerkraefte orange,
+-- Lasten rot. Bekannte Kraefte grau mit Wert, die auf dieser Seite bestimmten blau.
+function lgsWeg.zeichneKnoten(gc, M, seite, kurz, kp, x0, y0, gr)
+    local cx, cy = x0 + gr / 2, y0 + gr / 2
+    local R = gr / 2 - 2
+    local function label(t, x, y, ux, uy)
+        local w = formelSatz.textBreite(gc, t, 7)
+        local h = zh(10)
+        local lx = math.max(x0 + 1, math.min(x0 + gr - w - 1, x - w / 2 + ux * (w / 2 + 2)))
+        formelSatz.text(gc, t, lx, y - h / 2 + uy * (h / 2 + 1), 7)
+    end
+    local function farbeVon(v, sonst)
+        if seite.vorher[v] then gc:setColorRGB(90, 90, 90)
+        elseif seite.neu[v] then gc:setColorRGB(0, 90, 220)
+        else gc:setColorRGB(sonst[1], sonst[2], sonst[3]) end
+    end
+    local function text(v)
+        if seite.vorher[v] and kurz[v] then return M.namen_x[v] .. "=" .. kurz[v] end
+        return M.namen_x[v]
+    end
+    -- Unbekannte an diesem Knoten: Stabkraefte (Zug) und Lagerkraefte
+    local staebeHier, lagerHier = {}, {}
+    for v, u in pairs(M.unbekannte) do
+        for _, e in ipairs(u.eintraege) do
+            if e.koerper == kp then
+                if u.quelle and u.quelle.komp == "S" then staebeHier[#staebeHier + 1] = { v = v, dx = e.fx, dy = e.fy }
+                else lagerHier[#lagerHier + 1] = { v = v, dx = e.fx, dy = e.fy } end
+            end
+        end
+    end
+    table.sort(staebeHier, function(a, b2) return a.v < b2.v end)
+    table.sort(lagerHier, function(a, b2) return a.v < b2.v end)
+    for _, st in ipairs(staebeHier) do
+        gc:setColorRGB(0, 0, 0); gc:setPen("medium", "smooth")
+        gc:drawLine(cx, cy, cx + st.dx * R * 0.36, cy + st.dy * R * 0.36)
+        gc:setPen("thin", "smooth")
+        farbeVon(st.v, { 150, 150, 150 })
+        lgsWeg.pfeil(gc, cx + st.dx * R * 0.38, cy + st.dy * R * 0.38, cx + st.dx * R * 0.62, cy + st.dy * R * 0.62)
+        label(text(st.v), cx + st.dx * R * 0.64, cy + st.dy * R * 0.64, st.dx, st.dy)
+    end
+    -- Lagerkraefte: auf den Knoten zu, von der Seite gegenueber ihrer positiven Richtung
+    for _, l in ipairs(lagerHier) do
+        farbeVon(l.v, { 230, 120, 0 })
+        local tx, ty = cx - l.dx * R * 0.5, cy - l.dy * R * 0.5
+        lgsWeg.pfeil(gc, tx, ty, cx - l.dx * 5, cy - l.dy * 5)
+        label(text(l.v), tx, ty, -l.dx, -l.dy)
+    end
+    -- Knotenlast in x und y zerlegt
+    local k = knoten[kp.knoten]
+    if k then
+        local fx, fy = lgsWeg.knotenlast(k)
+        local roh = (k.last_w or 0) == 0
+        for _, c in ipairs({ { fx, 1, 0, roh and k.last_x_str }, { fy, 0, 1, roh and k.last_y_str } }) do
+            local f, ax, ay, t = c[1], c[2], c[3], c[4]
+            if math.abs(f) > 1e-12 then
+                local sx, sy = ax * (f > 0 and 1 or -1), ay * (f > 0 and 1 or -1)
+                gc:setColorRGB(220, 0, 0)
+                local tx, ty = cx - sx * R * 0.5, cy - sy * R * 0.5
+                lgsWeg.pfeil(gc, tx, ty, cx - sx * 5, cy - sy * 5)
+                local s = (symbolischer_modus and t and t ~= "") and (tostring(t):gsub("^%-", "")) or formatLabel(math.abs(f))
+                label(s, tx, ty, -sx, -sy)
+            end
+        end
+    end
+    gc:setColorRGB(255, 255, 255); gc:fillArc(cx - 3, cy - 3, 6, 6, 0, 360)
+    gc:setColorRGB(0, 0, 0); gc:drawArc(cx - 3, cy - 3, 6, 6, 0, 360)
+    gc:setColorRGB(110, 110, 110)
+    gc:drawString("Knoten " .. tostring(kp.kurz or "?"), x0 + 2, y0 + 1)
+end
+
+-- Gesamtsystem verkleinert im Kasten: Staebe, Lagerkraefte, Lasten, Momentenpunkte als blauer Ring
+function lgsWeg.zeichneGesamt(gc, M, seite, kurz, x0, y0, gr)
+    local minx, maxx, miny, maxy = math.huge, -math.huge, math.huge, -math.huge
+    for _, k in ipairs(knoten) do
+        minx, maxx, miny, maxy = math.min(minx, k.x), math.max(maxx, k.x), math.min(miny, k.y), math.max(maxy, k.y)
+    end
+    if minx == math.huge then return end
+    local rand = gr * 0.22
+    local sk = (gr - 2 * rand) / math.max(maxx - minx, maxy - miny, 1e-9)
+    local ox = x0 + gr / 2 - (minx + maxx) / 2 * sk
+    local oy = y0 + gr / 2 - (miny + maxy) / 2 * sk
+    local function p(k) return ox + k.x * sk, oy + k.y * sk end
+    gc:setColorRGB(0, 0, 0); gc:setPen("thin", "smooth")
+    for _, s in ipairs(staebe) do
+        local a, b2 = knoten[s.k1], knoten[s.k2]
+        if a and b2 and not s.is_cut then
+            local x1, y1 = p(a)
+            local x2, y2 = p(b2)
+            gc:drawLine(x1, y1, x2, y2)
+        end
+    end
+    local pl = math.max(10, rand * 0.85)
+    for i, k in ipairs(knoten) do
+        local x, y = p(k)
+        gc:setColorRGB(255, 255, 255); gc:fillArc(x - 2, y - 2, 4, 4, 0, 360)
+        gc:setColorRGB(0, 0, 0); gc:drawArc(x - 2, y - 2, 4, 4, 0, 360)
+        if seite.punkte and seite.punkte[i] then
+            gc:setColorRGB(0, 90, 220); gc:drawArc(x - 5, y - 5, 10, 10, 0, 360)
+            gc:drawString("P" .. i, x + 4, y - zh(12))
+        end
+        local fx, fy = lgsWeg.knotenlast(k)
+        local roh = (k.last_w or 0) == 0
+        gc:setColorRGB(220, 0, 0)
+        for _, c in ipairs({ { fx, 1, 0, roh and k.last_x_str }, { fy, 0, 1, roh and k.last_y_str } }) do
+            if math.abs(c[1]) > 1e-12 then
+                local sx, sy = c[2] * (c[1] > 0 and 1 or -1), c[3] * (c[1] > 0 and 1 or -1)
+                lgsWeg.pfeil(gc, x - sx * pl, y - sy * pl, x - sx * 3, y - sy * 3)
+                local t = (symbolischer_modus and c[4] and c[4] ~= "") and (tostring(c[4]):gsub("^%-", "")) or formatLabel(math.abs(c[1]))
+                local w = gc:getStringWidth(t)
+                local lx = math.max(x0 + 1, math.min(x0 + gr - w - 1, x - sx * pl - w / 2 - sx * (w / 2 + 2)))
+                gc:drawString(t, lx, y - sy * pl - zh(10) / 2 - sy * zh(6))
+            end
+        end
+    end
+    -- Lagerkraefte mit Namen (und Wert, wenn schon bekannt)
+    for v, u in pairs(M.unbekannte) do
+        local q = u.quelle
+        local e = u.eintraege[1]
+        if q and q.knoten and not q.stab and q.komp ~= "S" and knoten[q.knoten] and e then
+            local x, y = p(knoten[q.knoten])
+            if seite.vorher[v] then gc:setColorRGB(90, 90, 90)
+            elseif seite.neu[v] then gc:setColorRGB(0, 90, 220)
+            else gc:setColorRGB(230, 120, 0) end
+            local tx, ty = x - e.fx * pl, y - e.fy * pl
+            lgsWeg.pfeil(gc, tx, ty, x - e.fx * 3, y - e.fy * 3)
+            local t = M.namen_x[v] .. ((seite.vorher[v] and kurz[v]) and ("=" .. kurz[v]) or "")
+            local w = formelSatz.textBreite(gc, t, 7)
+            local lx = math.max(x0 + 1, math.min(x0 + gr - w - 1, tx - w / 2 - e.fx * (w / 2 + 2)))
+            formelSatz.text(gc, t, lx, ty - zh(10) / 2 - e.fy * zh(6), 7)
+        end
+    end
+    gc:setColorRGB(110, 110, 110)
+    gc:drawString("Gesamtsystem", x0 + 2, y0 + 1)
+end
+
+-- Name einer Gruppe von Koerpern: Gesamtsystem, TS 2, TS 1+2, Gelenkbolzen G3
+function lgsWeg.gruppenName(M, gruppe)
+    if #gruppe == #M.koerper and #gruppe > 1 then return "Gesamtsystem" end
+    local nr, rest = {}, {}
+    for _, i in ipairs(gruppe) do
+        local k = M.koerper[i] and M.koerper[i].kurz or "?"
+        local z = tostring(k):match("^TS (%d+)$")
+        if z then nr[#nr + 1] = z
+        elseif M.koerper[i] and M.koerper[i].bolzen then rest[#rest + 1] = "Bolzen " .. k
+        else rest[#rest + 1] = k end
+    end
+    if #nr > 0 then table.insert(rest, 1, "TS " .. table.concat(nr, "+")) end
+    return table.concat(rest, "+")
+end
+
+-- Lasten fuer die Bilder im Rahmen: Streckenlasten als Resultierende (wie Seite 3), einmal beim Export
+-- berechnet. kraefte = { x, y, fx, fy (y nach unten), wert, stab }, momente = { stab, M }
+function lgsWeg.lastenBild()
+    local r = { kraefte = {}, momente = {} }
+    local ok, d = pcall(explosionsMethodeDaten)
+    if not ok or type(d) ~= "table" then return r end
+    for _, t in ipairs(d.teile or {}) do
+        if t.art == "resultierende" and t.last and t.stab then
+            r.kraefte[#r.kraefte + 1] = { x = t.x, y = t.y, fx = t.last.fx, fy = t.last.fy, wert = t.last.wert, stab = t.stab }
+        end
+    end
+    for _, st in ipairs(d.stuecke or {}) do
+        local l = st.last
+        if l and l.x and st.stab then
+            r.kraefte[#r.kraefte + 1] = { x = l.x, y = l.y, fx = l.fx, fy = l.fy, wert = l.wert, stab = st.stab }
+        end
+    end
+    for i, m in pairs(d.stabMoment or {}) do
+        if math.abs(m) > 1e-12 then r.momente[#r.momente + 1] = { stab = i, M = m } end
+    end
+    return r
+end
+
+-- Freischnitt einer Gruppe im Rahmen (Teilsystem, zusammengefasste Teilsysteme, Gesamtsystem, Gelenkbolzen) im
+-- Kasten (x0, y0, bw, bh): Staebe, Gelenke, Lasten rot (Streckenlasten als Resultierende), Unbekannte am
+-- Rand der Gruppe in ihrer positiven Richtung (wie auf Seite 2): offen orange, bekannt grau mit Wert, auf
+-- dieser Seite bestimmt blau. Innere Gelenkkraefte (beide Seiten in der Gruppe) heben sich auf und fehlen.
+-- Bezugspunkte der Momentensummen als blauer Ring.
+function lgsWeg.zeichneGruppe(gc, M, seite, kurz, lasten, x0, y0, bw, bh)
+    local idx, drin = {}, {}
+    for i, kp in ipairs(M.koerper) do idx[kp] = i end
+    for _, i in ipairs(seite.gruppe) do drin[i] = true end
+    local ganz = #seite.gruppe == #M.koerper
+    local ts = glob_ts_scheibe or {}
+    local stabDrin, pts = {}, {}
+    for j, s in ipairs(staebe) do
+        local a, b2 = knoten[s.k1], knoten[s.k2]
+        if a and b2 and not s.is_cut and (ganz or (ts[j] and drin[ts[j]])) then
+            stabDrin[j] = true
+            local g = bogenGeometrie(s, 12)
+            if g then for k = 0, g.n do pts[#pts + 1] = g.pts[k] end
+            else pts[#pts + 1] = a; pts[#pts + 1] = b2 end
+        end
+    end
+    for _, i in ipairs(seite.gruppe) do
+        local kp = M.koerper[i]
+        if kp and kp.bolzen then pts[#pts + 1] = { x = kp.px, y = kp.py } end
+    end
+    gc:setColorRGB(110, 110, 110)
+    gc:drawString(lgsWeg.gruppenName(M, seite.gruppe), x0 + 2, y0 + 1)
+    if #pts == 0 then return end
+    local minx, maxx, miny, maxy = math.huge, -math.huge, math.huge, -math.huge
+    for _, q in ipairs(pts) do
+        minx, maxx, miny, maxy = math.min(minx, q.x), math.max(maxx, q.x), math.min(miny, q.y), math.max(maxy, q.y)
+    end
+    local rand = math.min(bw, bh) * 0.28
+    local sk = math.min((bw - 2 * rand) / math.max(maxx - minx, 1e-9), (bh - 2 * rand) / math.max(maxy - miny, 1e-9))
+    if maxx - minx < 1e-9 and maxy - miny < 1e-9 then sk = 1 end
+    local ox = x0 + bw / 2 - (minx + maxx) / 2 * sk
+    local oy = y0 + bh / 2 + zh(4) - (miny + maxy) / 2 * sk
+    local function p(x, y) return ox + x * sk, oy + y * sk end
+    -- Hindernisse fuer die Namen: Namen (Kaesten), Pfeile und Staebe (Strecken), Gelenke und Ringe (Kaesten)
+    local titel = lgsWeg.gruppenName(M, seite.gruppe)
+    local belegt = { { x0 + 2, y0 + 1, gc:getStringWidth(titel), zh(10) } }
+    local pfeilSeg, stabSeg = {}, {}
+    local function treffer(seg, lx, ly, w, h, ohne)
+        local n = 0
+        for _, q in ipairs(seg) do
+            if q ~= ohne then
+                for k = 0, 6 do
+                    local x, y = q[1] + (q[3] - q[1]) * k / 6, q[2] + (q[4] - q[2]) * k / 6
+                    if x > lx - 1 and x < lx + w + 1 and y > ly - 1 and y < ly + h + 1 then n = n + 1 end
+                end
+            end
+        end
+        return n
+    end
+    -- Name t am aeusseren Ende (ex, ey) eines Pfeils, der nach (ux, uy) nach aussen zeigt: die erste freie von
+    -- mehreren Stellen (waagerechter Pfeil: ueber, unter, hinter dem Ende; senkrechter: hinter, neben dem Ende),
+    -- sonst die mit der kleinsten Ueberdeckung
+    local function label(t, ex, ey, ux, uy, eigen)
+        -- mit Formelsatz: Indizes tief, Wurzeln und Brueche gesetzt (Kasten aus dem Zwischenspeicher)
+        local fk = ((formelModus or 1) > 0) and formelSatz.kurz(gc, t, 7) or nil
+        local w = fk and fk.w or gc:getStringWidth(t)
+        local h = fk and math.max(zh(10), fk.o + fk.u) or zh(10)
+        local orte
+        if math.abs(ux) >= math.abs(uy) then
+            local lx = (ux < 0) and (ex - w) or ex
+            local hx = (ux < 0) and (ex - w - 3) or (ex + 3)
+            orte = { { lx, ey - h - 1 }, { lx, ey + 1 }, { hx, ey - h / 2 }, { lx, ey - 2 * h - 1 }, { lx, ey + h + 1 },
+                     { hx, ey - h - 2 }, { hx, ey + 2 } }
+        else
+            local ly = (uy > 0) and (ey + 1) or (ey - h - 1)
+            local sy = (uy > 0) and (ey - h / 2 + 2) or (ey - h / 2 - 2)
+            orte = { { ex - w / 2, ly }, { ex + 3, sy }, { ex - w - 3, sy }, { ex + 3, ly }, { ex - w - 3, ly },
+                     { ex - w / 2, ly + ((uy > 0) and h or -h) } }
+        end
+        local best, bs
+        for i, o in ipairs(orte) do
+            local lx = math.max(x0 + 1, math.min(x0 + bw - w - 1, o[1]))
+            local ly = math.max(y0 + zh(10), math.min(y0 + bh - h, o[2]))
+            local s = (i - 1) * 0.5
+            for _, q in ipairs(belegt) do
+                local ox = math.min(lx + w, q[1] + q[3]) - math.max(lx, q[1])
+                local oy = math.min(ly + h, q[2] + q[4]) - math.max(ly, q[2])
+                if ox > 0 and oy > 0 then s = s + ox * oy end
+            end
+            s = s + 30 * treffer(pfeilSeg, lx, ly, w, h, eigen) + 15 * treffer(stabSeg, lx, ly, w, h)
+            if not bs or s < bs then best, bs = { lx, ly }, s end
+        end
+        belegt[#belegt + 1] = { best[1], best[2], w, h }
+        if fk then
+            fk.zeichne(gc, best[1], best[2] + h - fk.u)
+            schrift(gc, "sansserif", "r", 7)
+        else
+            gc:drawString(t, best[1], best[2])
+        end
+    end
+    -- Richtungen der Staebe der Gruppe an einem Punkt (Programmkoordinaten): an den Enden vom Punkt weg, im
+    -- Inneren eines Stabes beide Richtungen
+    local function richtungenAm(x, y)
+        local r = {}
+        local eps = 1e-6 * math.max(maxx - minx, maxy - miny, 1)
+        for j in pairs(stabDrin) do
+            local s = staebe[j]
+            local a, b2 = knoten[s.k1], knoten[s.k2]
+            local dx, dy = b2.x - a.x, b2.y - a.y
+            local L = math.sqrt(dx * dx + dy * dy)
+            if L > 1e-12 then
+                local ex, ey = dx / L, dy / L
+                local g = bogenGeometrie(s, 2)
+                if math.abs(x - a.x) < eps and math.abs(y - a.y) < eps then
+                    if g then ex, ey = select(3, bogenPunkt(g, 0)) end
+                    r[#r + 1] = { ex, ey }
+                elseif math.abs(x - b2.x) < eps and math.abs(y - b2.y) < eps then
+                    if g then ex, ey = select(3, bogenPunkt(g, g.alpha)) end
+                    r[#r + 1] = { -ex, -ey }
+                elseif not g then
+                    local t = ((x - a.x) * ex + (y - a.y) * ey)
+                    if t > 0 and t < L and math.abs((x - a.x) * ey - (y - a.y) * ex) < eps then
+                        r[#r + 1] = { ex, ey }; r[#r + 1] = { -ex, -ey }
+                    end
+                end
+            end
+        end
+        return r
+    end
+    -- Staebe
+    gc:setColorRGB(0, 0, 0); gc:setPen("medium", "smooth")
+    for j in pairs(stabDrin) do
+        local s = staebe[j]
+        local g = bogenGeometrie(s, 12)
+        if g then
+            local poly = {}
+            for k = 0, g.n do local x, y = p(g.pts[k].x, g.pts[k].y); poly[#poly + 1] = x; poly[#poly + 1] = y end
+            gc:drawPolyLine(poly)
+            for k = 1, g.n do
+                local xa, ya = p(g.pts[k - 1].x, g.pts[k - 1].y)
+                local xb, yb = p(g.pts[k].x, g.pts[k].y)
+                stabSeg[#stabSeg + 1] = { xa, ya, xb, yb }
+            end
+        else
+            local x1, y1 = p(knoten[s.k1].x, knoten[s.k1].y)
+            local x2, y2 = p(knoten[s.k2].x, knoten[s.k2].y)
+            gc:drawLine(x1, y1, x2, y2)
+            stabSeg[#stabSeg + 1] = { x1, y1, x2, y2 }
+        end
+    end
+    gc:setPen("thin", "smooth")
+    -- Gelenke an den Staeben der Gruppe
+    for i, k in ipairs(knoten) do
+        local an, gelenk = false, k.gelenk
+        for j in pairs(stabDrin) do
+            local s = staebe[j]
+            if s.k1 == i then an = true; if s.gelenk_A or s.n_gelenk_A or s.q_gelenk_A then gelenk = true end end
+            if s.k2 == i then an = true; if s.gelenk_B or s.n_gelenk_B or s.q_gelenk_B then gelenk = true end end
+        end
+        if an and gelenk then
+            local x, y = p(k.x, k.y)
+            gc:setColorRGB(255, 255, 255); gc:fillArc(x - 2.5, y - 2.5, 5, 5, 0, 360)
+            gc:setColorRGB(0, 0, 0); gc:drawArc(x - 2.5, y - 2.5, 5, 5, 0, 360)
+        end
+    end
+    for _, i in ipairs(seite.gruppe) do
+        local kp = M.koerper[i]
+        if kp and kp.bolzen then
+            local x, y = p(kp.px, kp.py)
+            gc:setColorRGB(255, 255, 255); gc:fillArc(x - 3, y - 3, 6, 6, 0, 360)
+            gc:setColorRGB(0, 0, 0); gc:drawArc(x - 3, y - 3, 6, 6, 0, 360)
+        end
+    end
+    -- Ringe der Bezugspunkte belegen ihre Stelle
+    for _, q in ipairs(seite.punktListe or {}) do
+        local x, y = p(q.x, q.y)
+        belegt[#belegt + 1] = { x - 5, y - 5, 10, 10 }
+    end
+    local pl = math.max(10, rand * 0.6)
+    -- Kraefte erst sammeln, dann zeichnen: Pfeile am selben Punkt auf derselben Seite (z. B. Lager- und
+    -- Gelenkkraft am selben Knoten, eine zum Punkt hin, eine vom Punkt weg) werden parallel versetzt
+    local pfeile, momente = {}, {}
+    -- Kraft in Richtung (dx, dy) am Punkt (px, py) (Programmkoordinaten): Spitze am Punkt, oder vom Punkt weg,
+    -- wenn der Pfeil sonst auf einem Stab der Gruppe laege. Name am aeusseren Ende.
+    local function kraft(px, py, dx, dy, t, farbe)
+        local l = math.sqrt(dx * dx + dy * dy)
+        if l < 1e-12 then return end
+        local ux, uy = dx / l, dy / l
+        local vorn, hinten = -1, -1
+        for _, d in ipairs(richtungenAm(px, py)) do
+            vorn = math.max(vorn, -(ux * d[1] + uy * d[2]))     -- Schaft hinter der Spitze auf einem Stab
+            hinten = math.max(hinten, ux * d[1] + uy * d[2])    -- Pfeil vom Punkt weg auf einem Stab
+        end
+        local x, y = p(px, py)
+        local weg = vorn > 0.7 and hinten < vorn
+        -- ox, oy: Seite des Punktes, auf der der Pfeil liegt
+        local ox, oy = ux, uy
+        if not weg then ox, oy = -ux, -uy end
+        pfeile[#pfeile + 1] = { x = x, y = y, ux = ux, uy = uy, ox = ox, oy = oy, weg = weg, t = t, farbe = farbe }
+    end
+    local function moment(x, y, uz, t, farbe)
+        momente[#momente + 1] = { x = x, y = y, uz = uz, t = t, farbe = farbe }
+    end
+    -- Lasten: Knotenlasten am Teilsystem von lastStabKnoten (wie das LGS), Streckenlasten als Resultierende
+    local rot = { 220, 0, 0 }
+    for i, k in ipairs(knoten) do
+        local j = lastStabKnoten(i)
+        if j and stabDrin[j] then
+            local x, y = p(k.x, k.y)
+            local fx, fy = lgsWeg.knotenlast(k)
+            local roh = (k.last_w or 0) == 0
+            for _, c in ipairs({ { fx, 1, 0, roh and k.last_x_str }, { fy, 0, 1, roh and k.last_y_str } }) do
+                if math.abs(c[1]) > 1e-12 then
+                    local sx, sy = c[2] * (c[1] > 0 and 1 or -1), c[3] * (c[1] > 0 and 1 or -1)
+                    kraft(k.x, k.y, sx, sy, (symbolischer_modus and c[4] and c[4] ~= "") and (tostring(c[4]):gsub("^%-", "")) or formatLabel(math.abs(c[1])), rot)
+                end
+            end
+            if math.abs(k.last_m or 0) > 1e-12 then
+                local t = (symbolischer_modus and k.last_m_str and k.last_m_str ~= "") and (tostring(k.last_m_str):gsub("^%-", "")) or formatLabel(math.abs(k.last_m))
+                moment(x, y, k.last_m < 0, t, rot)
+            end
+        end
+    end
+    for _, r in ipairs(lasten.kraefte or {}) do
+        if stabDrin[r.stab] then
+            kraft(r.x, r.y, r.fx, r.fy, (not symbolischer_modus) and formatLabel(r.wert) or nil, rot)
+        end
+    end
+    for _, m in ipairs(lasten.momente or {}) do
+        local s = staebe[m.stab]
+        if stabDrin[m.stab] and s then
+            local x, y = p((knoten[s.k1].x + knoten[s.k2].x) / 2, (knoten[s.k1].y + knoten[s.k2].y) / 2)
+            moment(x, y, m.M < 0, (not symbolischer_modus) and formatLabel(math.abs(m.M)) or nil, rot)
+        end
+    end
+    -- Unbekannte am Rand der Gruppe (feste Reihenfolge, damit das Bild auf jedem Rechner gleich ist)
+    local vars = {}
+    for v in pairs(M.unbekannte) do vars[#vars + 1] = v end
+    table.sort(vars)
+    for _, v in ipairs(vars) do
+        local u = M.unbekannte[v]
+        local innen = #u.eintraege >= 2
+        for _, e in ipairs(u.eintraege) do if not drin[idx[e.koerper]] then innen = false end end
+        if not innen then
+            for _, e in ipairs(u.eintraege) do
+                if drin[idx[e.koerper]] then
+                    local farbe
+                    if seite.vorher[v] then farbe = { 90, 90, 90 }
+                    elseif seite.neu[v] then farbe = { 0, 90, 220 }
+                    else farbe = { 230, 120, 0 } end
+                    local t = M.namen_x[v]
+                    if seite.vorher[v] and kurz[v] then t = t .. "=" .. kurz[v] end
+                    local x, y = p(e.x, e.y)
+                    if math.abs(e.fx) + math.abs(e.fy) > 1e-12 then kraft(e.x, e.y, e.fx, e.fy, t, farbe)
+                    elseif math.abs(e.m or 0) > 1e-12 then moment(x, y, e.m < 0, t, farbe) end
+                end
+            end
+        end
+    end
+    -- Pfeile auf derselben Seite desselben Punktes nebeneinander: quer versetzt um 7, -7, 14, ... Pixel
+    local versatz = { 7, -7, 14, -14, 21, -21 }
+    for i, a in ipairs(pfeile) do
+        local k = 0
+        for j = 1, i - 1 do
+            local b2 = pfeile[j]
+            if math.abs(b2.x - a.x) < 1.5 and math.abs(b2.y - a.y) < 1.5 and a.ox * b2.ox + a.oy * b2.oy > 0.9 then k = k + 1 end
+        end
+        local s = (k > 0) and versatz[math.min(k, #versatz)] or 0
+        local x, y = a.x - a.oy * s, a.y + a.ox * s
+        if a.weg then
+            a.seg = { x + a.ux * 3, y + a.uy * 3, x + a.ux * pl, y + a.uy * pl }
+            a.ex, a.ey, a.lx, a.ly = x + a.ux * pl, y + a.uy * pl, a.ux, a.uy
+        else
+            a.seg = { x - a.ux * pl, y - a.uy * pl, x - a.ux * 2, y - a.uy * 2 }
+            a.ex, a.ey, a.lx, a.ly = x - a.ux * pl, y - a.uy * pl, -a.ux, -a.uy
+        end
+        pfeilSeg[#pfeilSeg + 1] = a.seg
+    end
+    for _, a in ipairs(pfeile) do
+        gc:setColorRGB(a.farbe[1], a.farbe[2], a.farbe[3])
+        lgsWeg.pfeil(gc, a.seg[1], a.seg[2], a.seg[3], a.seg[4])
+    end
+    for _, m in ipairs(momente) do
+        gc:setColorRGB(m.farbe[1], m.farbe[2], m.farbe[3])
+        drawMoment(gc, m.x, m.y, 8, m.uz)
+        belegt[#belegt + 1] = { m.x - 9, m.y - 9, 18, 18 }
+    end
+    -- Namen: erst die Momente, dann die Pfeile
+    for _, m in ipairs(momente) do
+        if m.t then
+            gc:setColorRGB(m.farbe[1], m.farbe[2], m.farbe[3])
+            label(m.t, m.x, m.y - 9, 0, -1)
+        end
+    end
+    for _, a in ipairs(pfeile) do
+        if a.t then
+            gc:setColorRGB(a.farbe[1], a.farbe[2], a.farbe[3])
+            label(a.t, a.ex, a.ey, a.lx, a.ly, a.seg)
+        end
+    end
+    -- Bezugspunkte der Momentensummen
+    gc:setColorRGB(0, 90, 220)
+    for _, q in ipairs(seite.punktListe or {}) do
+        local x, y = p(q.x, q.y)
+        if x > x0 and x < x0 + bw and y > y0 and y < y0 + bh then
+            gc:drawArc(x - 5, y - 5, 10, 10, 0, 360)
+            if q.schnitt then gc:drawString("S", x + 4, y - zh(12)) end
+        end
+    end
+end
+
+-- =====================================================================
+-- FORMELSATZ (Ansicht l): Gleichungen zweidimensional wie von Hand, Indizes tiefgestellt (B_h), Brueche
+-- uebereinander, Wurzeln mit Wurzelzeichen, Potenzen hochgestellt. Eingabe sind die CAS-Texte des Weges
+-- ("3*sqrt(5)/2*B_h+Gx_2s3 = -12"), kein LaTeX. Ein Kasten ist { w, o, u, zeichne(gc, x, b) }: Breite, Hoehe
+-- ueber und Tiefe unter der Grundlinie b (Pixel, y nach unten). Kennt der Parser ein Zeichen nicht, kommt nil
+-- zurueck, dann steht der Text wie bisher da. Gesetzt wird einmal je Seite und Schriftstufe (Zwischenspeicher am
+-- Eintrag), beim Scrollen wird nur gezeichnet.
+-- formelModus (Obermenue Seite 5): 0 aus, 1 an, 2 an mit Zeichenzeit in der Kopfzeile
+-- =====================================================================
+formelSatz = {}
+FORMEL_GROESSE, FORMEL_KLEIN = 9, 7
+
+-- Texthoehe je Schriftgroesse (einmal gemessen)
+local fsHoehe = {}
+local function fsMass(gc, gr)
+    local k = gr .. ":" .. schriftFaktor()
+    if not fsHoehe[k] then
+        schrift(gc, "sansserif", "r", gr)
+        local h = gc.getStringHeight and gc:getStringHeight("0") or nil
+        fsHoehe[k] = (type(h) == "number" and h > 0) and h or zh(gr) * 1.4
+    end
+    return fsHoehe[k]
+end
+
+-- Kasten aus Text: oben 3/4, unten 1/4 der Texthoehe
+local function fsText(gc, t, gr)
+    schrift(gc, "sansserif", "r", gr)
+    local w = gc:getStringWidth(t)
+    local h = fsMass(gc, gr)
+    local o = math.floor(h * 0.75 + 0.5)
+    return { w = w, o = o, u = h - o, zeichne = function(g, x, b)
+        schrift(g, "sansserif", "r", gr)
+        g:drawString(t, x, b - o)
+    end }
+end
+
+-- Kaesten nebeneinander (auf gemeinsamer Grundlinie), mit Luecken luecke[i] vor Kasten i
+local function fsReihe(kaesten, luecken)
+    local w, o, u, xs = 0, 0, 0, {}
+    for i, k in ipairs(kaesten) do
+        w = w + ((luecken and luecken[i]) or 0)
+        xs[i] = w
+        w = w + k.w
+        o, u = math.max(o, k.o), math.max(u, k.u)
+    end
+    return { w = w, o = o, u = u, teile = kaesten, zeichne = function(g, x, b)
+        for i, k in ipairs(kaesten) do k.zeichne(g, x + xs[i], b) end
+    end }
+end
+
+-- Zerlegen in Zeichen: Zahl, Name, Operator. nil bei Unbekanntem.
+function formelSatz.zerlege(t)
+    -- Schreibweisen des Rechners (CAS-Ergebnisse) und der Anzeige (fm) auf die CAS-Texte zurueckfuehren:
+    -- √(2), √2, 5·a, a², ᴇ-Exponent, Unicode-Minus
+    t = t:gsub("·", "*"):gsub("²", "^2"):gsub("³", "^3"):gsub("−", "-"):gsub("ᴇ", "e")
+    t = t:gsub("√(%d*%.?%d+)", "sqrt(%1)"):gsub("√([%a_][%w_]*)", "sqrt(%1)"):gsub("√", "sqrt")
+    local tok, i, n = {}, 1, #t
+    while i <= n do
+        local c = t:sub(i, i)
+        if c:match("%s") then i = i + 1
+        elseif c:match("[%d%.]") then
+            local z = t:match("^%d*%.?%d+[eE][%+%-]?%d+", i) or t:match("^%d*%.?%d*", i)
+            if z == "" or z == "." then return nil end
+            tok[#tok + 1] = { k = "zahl", t = z }; i = i + #z
+        elseif c:match("[%a_\128-\255]") then
+            local z = t:match("^[%w_'\128-\255]+", i)
+            tok[#tok + 1] = { k = "name", t = z }; i = i + #z
+        elseif c:match("[%+%-%*/%^%(%),=]") then
+            tok[#tok + 1] = { k = c }; i = i + 1
+        else return nil end
+    end
+    return tok
+end
+
+-- Baum: gleich { teile }, summe { teile = { {op, e} } }, mal/durch/hoch { a, b }, neg { e }, klammer { e },
+-- fn { name, args }, zahl, name
+function formelSatz.lies(t)
+    local tok = formelSatz.zerlege(t)
+    if not tok or #tok == 0 then return nil end
+    local p = 1
+    local function sieh() return tok[p] and tok[p].k end
+    local summe
+    local function primaer()
+        local x = tok[p]
+        if not x then error("Ende") end
+        if x.k == "zahl" then p = p + 1; return { k = "zahl", t = x.t } end
+        if x.k == "name" then
+            p = p + 1
+            if sieh() == "(" then
+                p = p + 1
+                local args = { summe() }
+                while sieh() == "," do p = p + 1; args[#args + 1] = summe() end
+                if sieh() ~= ")" then error("Klammer") end
+                p = p + 1
+                return { k = "fn", name = x.t, args = args }
+            end
+            return { k = "name", t = x.t }
+        end
+        if x.k == "(" then
+            p = p + 1
+            local e = summe()
+            if sieh() ~= ")" then error("Klammer") end
+            p = p + 1
+            return { k = "klammer", e = e }
+        end
+        error("unerwartet " .. x.k)
+    end
+    local faktor
+    local function potenz()
+        local a = primaer()
+        if sieh() == "^" then p = p + 1; return { k = "hoch", a = a, b = faktor() } end
+        return a
+    end
+    faktor = function()
+        if sieh() == "-" then p = p + 1; return { k = "neg", e = faktor() } end
+        if sieh() == "+" then p = p + 1; return faktor() end
+        return potenz()
+    end
+    local function produkt()
+        local a = faktor()
+        while sieh() == "*" or sieh() == "/" do
+            local op = sieh(); p = p + 1
+            a = { k = (op == "*") and "mal" or "durch", a = a, b = faktor() }
+        end
+        return a
+    end
+    summe = function()
+        local teile = {}
+        local op = "+"
+        if sieh() == "-" then op = "-"; p = p + 1 elseif sieh() == "+" then p = p + 1 end
+        teile[1] = { op = op, e = produkt() }
+        while sieh() == "+" or sieh() == "-" do
+            op = sieh(); p = p + 1
+            teile[#teile + 1] = { op = op, e = produkt() }
+        end
+        if #teile == 1 and op == "+" then return teile[1].e end
+        return { k = "summe", teile = teile }
+    end
+    local ok, baum = pcall(function()
+        local teile = { summe() }
+        while sieh() == "=" do p = p + 1; teile[#teile + 1] = summe() end
+        if p <= #tok then error("Rest") end
+        if #teile == 1 then return teile[1] end
+        return { k = "gleich", teile = teile }
+    end)
+    if not ok then return nil end
+    return baum
+end
+
+-- Kasten zu einem Baum in Schriftgroesse gr
+function formelSatz.kasten(gc, e, gr)
+    local klein = (gr > FORMEL_KLEIN) and FORMEL_KLEIN or math.max(6, gr - 2)
+    local luft = math.max(1, math.floor(zh(gr) / 4))
+    local function ohneKlammer(x) while x.k == "klammer" do x = x.e end return x end
+    local K = function(x, g) return formelSatz.kasten(gc, x, g or gr) end
+    if e.k == "zahl" then return fsText(gc, e.t, gr) end
+    if e.k == "name" then
+        -- Index: alles nach dem ersten "_" klein und tiefer
+        local basis, index = e.t:match("^([^_]+)_(.+)$")
+        if not basis then return fsText(gc, e.t, gr) end
+        index = index:gsub("_", ",")
+        local b1, i1 = fsText(gc, basis, gr), fsText(gc, index, klein)
+        local tief = math.floor(b1.o * 0.35 + 0.5)
+        return { w = b1.w + i1.w + 1, o = math.max(b1.o, i1.o - tief), u = math.max(b1.u, i1.u + tief), zeichne = function(g, x, b)
+            b1.zeichne(g, x, b); i1.zeichne(g, x + b1.w + 1, b + tief)
+        end }
+    end
+    if e.k == "klammer" then
+        local c = K(e.e)
+        local h = fsMass(gc, gr)
+        if c.o + c.u <= h * 1.2 then
+            return fsReihe({ fsText(gc, "(", gr), c, fsText(gc, ")", gr) })
+        end
+        -- hohe Klammern gezeichnet (Bogen aus Linien)
+        local bw = math.max(3, math.floor(zh(gr) / 2.5))
+        local o, u = c.o + 1, c.u + 1
+        local function bogen(g, x, b, links)
+            local pts = {}
+            for k = 0, 8 do
+                local t = k / 8
+                local y = b - o + t * (o + u)
+                local d = math.sin(t * math.pi) * (bw - 1)
+                pts[#pts + 1] = links and (x + bw - 1 - d) or (x + d)
+                pts[#pts + 1] = y
+            end
+            g:setPen("thin", "smooth"); g:drawPolyLine(pts)   -- duenn, egal welcher Stift vorher galt (Staebe dick)
+        end
+        return { w = c.w + 2 * bw + 2, o = o, u = u, zeichne = function(g, x, b)
+            bogen(g, x, b, true); c.zeichne(g, x + bw + 1, b); bogen(g, x + bw + 2 + c.w, b, false)
+        end }
+    end
+    if e.k == "neg" then
+        local c = K(e.e)
+        if e.e.k == "summe" then c = K({ k = "klammer", e = e.e }) end
+        return fsReihe({ fsText(gc, "-", gr), c }, { 0, luft / 2 })
+    end
+    if e.k == "hoch" then
+        local hb = (e.b.k == "klammer" and e.b.e.k == "zahl") and e.b or ohneKlammer(e.b)
+        local a, x = K(e.a), K(hb, klein)
+        local hoch = math.floor(a.o * 0.45 + 0.5)
+        return { w = a.w + x.w + 1, o = math.max(a.o, x.o + hoch), u = math.max(a.u, x.u - hoch), zeichne = function(g, xx, b)
+            a.zeichne(g, xx, b); x.zeichne(g, xx + a.w + 1, b - hoch)
+        end }
+    end
+    if e.k == "durch" then
+        -- negativer Zaehler: Minus vor den Bruch
+        if e.a.k == "neg" then return K({ k = "neg", e = { k = "durch", a = e.a.e, b = e.b } }) end
+        local z, n = K(ohneKlammer(e.a)), K(ohneKlammer(e.b))
+        local w = math.max(z.w, n.w) + 2
+        local achse = math.floor(fsMass(gc, gr) * 0.28 + 0.5)    -- Bruchstrich auf Hoehe des Minuszeichens
+        local o = achse + 2 + z.u + z.o
+        local u = n.o + n.u + 2 - achse
+        return { w = w + 2, o = o, u = u, zeichne = function(g, x, b)
+            local y = b - achse
+            z.zeichne(g, x + 1 + (w - z.w) / 2, y - 2 - z.u)
+            n.zeichne(g, x + 1 + (w - n.w) / 2, y + 2 + n.o)
+            g:setPen("thin", "smooth"); g:drawLine(x + 1, y, x + w + 1, y)
+        end }
+    end
+    if e.k == "mal" then
+        local a, b2 = K(e.a), K(e.b)
+        -- Zahl mal Zahl mit Punkt, sonst nebeneinander wie von Hand (3 C_h)
+        local function zahlEnde(x) while x.k == "mal" do x = x.b end return x.k == "zahl" end
+        local function zahlAnfang(x) while x.k == "mal" or x.k == "hoch" do x = x.a end return x.k == "zahl" or x.k == "neg" end
+        if zahlEnde(e.a) and zahlAnfang(e.b) then
+            return fsReihe({ a, fsText(gc, "·", gr), b2 }, { 0, 1, 1 })
+        end
+        return fsReihe({ a, b2 }, { 0, luft })
+    end
+    if e.k == "fn" then
+        if e.name == "sqrt" and #e.args == 1 then
+            local c = K(ohneKlammer(e.args[1]))
+            local hw = math.max(5, math.floor(zh(gr) * 0.6))
+            local o, u = c.o + 3, c.u
+            return { w = hw + c.w + 2, o = o, u = u, zeichne = function(g, x, b)
+                local oben = b - c.o - 2
+                g:setPen("thin", "smooth"); g:drawPolyLine({ x, b - math.floor(c.o * 0.35), x + hw * 0.3, b - math.floor(c.o * 0.45),
+                                 x + hw * 0.55, b + c.u, x + hw, oben, x + hw + c.w + 2, oben })
+                c.zeichne(g, x + hw + 1, b)
+            end }
+        end
+        if e.name == "integral" and (#e.args == 2 or #e.args == 4) then
+            -- Integrand als Summe in Klammern, damit "dx" nicht nur zum letzten Summanden gehoert
+            local fx = e.args[1]
+            local f = K((fx.k == "summe") and { k = "klammer", e = fx } or fx)
+            local dx = fsReihe({ fsText(gc, "d", gr), K(e.args[2]) }, { 0, 0 })
+            local hT = fsMass(gc, gr)
+            local unten = (#e.args == 4) and K(ohneKlammer(e.args[3]), klein) or nil
+            local oben = (#e.args == 4) and K(ohneKlammer(e.args[4]), klein) or nil
+            local o = math.max(f.o + 2, math.floor(hT * 0.9 + 0.5), oben and (oben.o + oben.u + math.floor(hT * 0.3)) or 0)
+            local u = math.max(f.u + 2, math.floor(hT * 0.35 + 0.5), unten and (unten.o + unten.u) or 0)
+            local sw = math.max(5, math.floor(zh(gr) * 0.55))
+            local gw = math.max(oben and oben.w or 0, unten and unten.w or 0)
+            local x1 = sw + ((gw > 0) and (gw + 2) or 1)
+            return { w = x1 + f.w + luft + dx.w, o = o, u = u, zeichne = function(g, x, b)
+                local top, bot = b - o + 1, b + u - 1
+                local H = bot - top
+                g:setPen("thin", "smooth")
+                g:drawPolyLine({ x + sw, top + 2, x + sw * 0.8, top, x + sw * 0.62, top + 2, x + sw * 0.52, top + H * 0.5,
+                                 x + sw * 0.42, bot - 2, x + sw * 0.22, bot, x, bot - 2 })
+                if oben then oben.zeichne(g, x + sw + 1, top + oben.o) end
+                if unten then unten.zeichne(g, x + sw - 1, bot - unten.u) end
+                f.zeichne(g, x + x1, b)
+                dx.zeichne(g, x + x1 + f.w + luft, b)
+            end }
+        end
+        local args = {}
+        for i, a in ipairs(e.args) do
+            if i > 1 then args[#args + 1] = fsText(gc, ",", gr) end
+            args[#args + 1] = K(a)
+        end
+        local innen = fsReihe(args)
+        local klammer = (innen.o + innen.u <= fsMass(gc, gr) * 1.2)
+            and fsReihe({ fsText(gc, "(", gr), innen, fsText(gc, ")", gr) })
+            or K({ k = "klammer", e = { k = "_kasten", kasten = innen } })
+        return fsReihe({ K({ k = "name", t = e.name }), klammer })
+    end
+    if e.k == "_kasten" then return e.kasten end
+    if e.k == "summe" or e.k == "gleich" then
+        local stuecke = formelSatz.stuecke(gc, e, gr)
+        local ks, ls = {}, {}
+        for i, s in ipairs(stuecke) do ks[i] = s; ls[i] = 0 end
+        return fsReihe(ks, ls)
+    end
+    error("Formelsatz: " .. tostring(e.k))
+end
+
+-- Stuecke fuer den Umbruch: Summanden (mit ihrem Vorzeichen) und "= ...", nur auf oberster Ebene
+function formelSatz.stuecke(gc, e, gr)
+    local luft = math.max(1, math.floor(zh(gr) / 3))
+    local liste = {}
+    local function summanden(s, erstesMitGleich)
+        local teile = (s.k == "summe") and s.teile or { { op = "+", e = s } }
+        for i, t in ipairs(teile) do
+            -- Stueck: [=] [Vorzeichen] Summand; Luecke vor dem Stueck (ausser ganz am Anfang), um = und um ein
+            -- Rechenzeichen, ein Vorzeichen (erster Summand) dicht am Summanden
+            local ks, ls = {}, {}
+            local function dazu(k, l) ks[#ks + 1] = k; ls[#ls + 1] = (#ks == 1 and #liste == 0) and 0 or l end
+            if i == 1 and erstesMitGleich then dazu(fsText(gc, "=", gr), luft) end
+            if i > 1 or t.op == "-" then dazu(fsText(gc, (t.op == "-") and "-" or "+", gr), luft) end
+            dazu(formelSatz.kasten(gc, t.e, gr), (#ks == 0) and luft or ((i > 1 or erstesMitGleich and t.op == "+") and luft or 1))
+            liste[#liste + 1] = fsReihe(ks, ls)
+        end
+    end
+    if e.k == "gleich" then
+        for i, s in ipairs(e.teile) do summanden(s, i > 1) end
+    else
+        summanden(e, false)
+    end
+    return liste
+end
+
+-- Formel mit Kopf als Text davor (kopf darf nil sein), umbrochen auf breite; nil, wenn sie sich nicht lesen laesst.
+-- Wie eintrag, aber ohne dessen Kopf-Regeln (Loesungsweg bei statisch unbestimmten Systemen)
+function formelSatz.block(gc, kopf, rest, breite, gr)
+    gr = gr or FORMEL_GROESSE
+    local baum = formelSatz.lies(rest)
+    if not baum then return nil end
+    local ok, stuecke = pcall(formelSatz.stuecke, gc, baum, gr)
+    if not ok or not stuecke or #stuecke == 0 then return nil end
+    local kopfK = (kopf and kopf ~= "") and fsText(gc, kopf, FORMEL_KLEIN) or nil
+    local luft = math.max(2, math.floor(zh(gr) / 2))
+    local einzug = kopfK and math.min(kopfK.w + luft, zh(18)) or zh(10)
+    local zeilen, z = {}, nil
+    local function neueZeile(x0) z = { teile = {}, x = x0, o = 0, u = 0 }; zeilen[#zeilen + 1] = z end
+    neueZeile(0)
+    if kopfK then z.teile[1] = { k = kopfK, x = 0 }; z.x = kopfK.w + luft; z.o, z.u = kopfK.o, kopfK.u end
+    for _, s in ipairs(stuecke) do
+        if z.x + s.w > breite and z.x > einzug + 1 then neueZeile(einzug) end
+        z.teile[#z.teile + 1] = { k = s, x = z.x }
+        z.x = z.x + s.w
+        z.o, z.u = math.max(z.o, s.o), math.max(z.u, s.u)
+    end
+    return { zeilen = zeilen }
+end
+
+-- Gleichung, Pfeil, Ergebnis: "aus (3): 4*c_3_1=-32/3 → c_3_1=-8/3". Der Pfeil mit dem Ergebnis steht
+-- rechts daneben, wenn beides in die Zeile passt, sonst darunter (eingerueckt). nil, wenn ein Teil nicht lesbar ist.
+function formelSatz.pfeil(gc, kopf, links, rechts, breite, gr)
+    gr = gr or FORMEL_GROESSE
+    local f = formelSatz.block(gc, kopf, links, breite, gr)
+    local baum = formelSatz.lies(rechts)
+    if not f or not baum then return nil end
+    local ok, stuecke = pcall(formelSatz.stuecke, gc, baum, gr)
+    if not ok or not stuecke or #stuecke == 0 then return nil end
+    local luft = math.max(2, math.floor(zh(gr) / 2))
+    local pf = fsText(gc, "→", gr)
+    local w = pf.w + luft
+    for _, s in ipairs(stuecke) do w = w + s.w end
+    local z = f.zeilen[#f.zeilen]
+    local x
+    if z.x + luft + w <= breite then
+        x = z.x + luft
+    else
+        local einzug = (#f.zeilen > 1) and f.zeilen[2].teile[1].x or zh(10)
+        z = { teile = {}, x = einzug, o = 0, u = 0 }
+        f.zeilen[#f.zeilen + 1] = z
+        x = einzug
+    end
+    z.teile[#z.teile + 1] = { k = pf, x = x }
+    z.o, z.u = math.max(z.o, pf.o), math.max(z.u, pf.u)
+    x = x + pf.w + luft
+    for _, s in ipairs(stuecke) do
+        if x + s.w > breite and x > zh(20) then
+            z = { teile = {}, x = zh(20), o = 0, u = 0 }
+            f.zeilen[#f.zeilen + 1] = z
+            x = zh(20)
+        end
+        z.teile[#z.teile + 1] = { k = s, x = x }
+        x = x + s.w
+        z.o, z.u = math.max(z.o, s.o), math.max(z.u, s.u)
+    end
+    z.x = x
+    return f
+end
+
+-- Eintrag der Ansicht l als Formel setzen: "(7) ΣM P2: 3*C_h+4*C_v = -12", "(4) mit (1): B_v = 53/10 kN".
+-- Kopf bis zum ersten ": " als Text (Nummern klein), Rest als Formel, Einheit dahinter. Zeilen fuer die Breite.
+-- Rueckgabe { zeilen = { { teile = { {k, x} }, o, u } } } oder nil (dann als Text)
+function formelSatz.eintrag(gc, text, breite)
+    local kopf, rest = tostring(text):match("^(.-:%s)(.+)$")
+    if not kopf then return nil end
+    local einheit = rest:match("%s(kNm)%s*$") or rest:match("%s(kN)%s*$")
+    if einheit then rest = rest:gsub("%s" .. einheit .. "%s*$", "") end
+    local baum = formelSatz.lies(rest)
+    if not baum then return nil end
+    local ok, stuecke = pcall(formelSatz.stuecke, gc, baum, FORMEL_GROESSE)
+    if not ok or not stuecke or #stuecke == 0 then return nil end
+    -- Kopf: "(7)" bzw. "(4) mit (1):" klein, die Art der Gleichung (ΣM P2, →, ↑) normal
+    local nr = kopf:match("^%(%d+%)[ mit%(%)%d,]*") or ""
+    local name = kopf:sub(#nr + 1):gsub("^%s+", ""):gsub("%s+$", "")
+    nr = nr:gsub("%s+$", "")
+    if name == ":" then nr, name = nr .. ":", "" end
+    local kk = {}
+    if nr ~= "" then kk[#kk + 1] = fsText(gc, nr, FORMEL_KLEIN) end
+    if name ~= "" then kk[#kk + 1] = fsText(gc, name, FORMEL_GROESSE) end
+    local kopfK = fsReihe(kk, { 0, 3 })
+    if einheit then
+        stuecke[#stuecke] = fsReihe({ stuecke[#stuecke], fsText(gc, einheit, FORMEL_KLEIN) }, { 0, 3 })
+    end
+    local luft = math.max(2, math.floor(zh(FORMEL_GROESSE) / 2))
+    local einzug = math.min(kopfK.w + luft, zh(18))
+    local zeilen, z = {}, nil
+    local function neueZeile(x0) z = { teile = {}, x = x0, o = 0, u = 0 }; zeilen[#zeilen + 1] = z end
+    neueZeile(0)
+    z.teile[1] = { k = kopfK, x = 0 }; z.x = kopfK.w + luft; z.o, z.u = kopfK.o, kopfK.u
+    for _, s in ipairs(stuecke) do
+        -- umbrechen, wenn es nicht passt und die neue Zeile weiter links anfaengt (auch gleich nach einem langen Kopf)
+        if z.x + s.w > breite and z.x > einzug + 1 then neueZeile(einzug) end
+        z.teile[#z.teile + 1] = { k = s, x = z.x }
+        z.x = z.x + s.w
+        z.o, z.u = math.max(z.o, s.o), math.max(z.u, s.u)
+    end
+    return { zeilen = zeilen }
+end
+
+-- Kurzer Text (Name im Bild, "Gy_3=-4") als ein Kasten in Groesse gr, ohne Umbruch; nil, wenn er sich nicht
+-- lesen laesst. Zwischenspeicher je Text, Groesse und Schriftstufe (die Bilder werden bei jedem Scrollen neu
+-- gezeichnet).
+formelSatz.kurzSpeicher = {}
+function formelSatz.kurz(gc, t, gr)
+    local key = tostring(t) .. "|" .. gr .. "|" .. schriftFaktor()
+    local k = formelSatz.kurzSpeicher[key]
+    if k == nil then
+        local baum = formelSatz.lies(tostring(t))
+        local ok, erg = false, nil
+        if baum then ok, erg = pcall(formelSatz.kasten, gc, baum, gr) end
+        k = (ok and erg) or false
+        formelSatz.kurzSpeicher[key] = k
+    end
+    return k or nil
+end
+
+-- Wie gc:drawString(t, x, y) (y oben), mit Formelsatz, wenn er an ist (und an, sonst immer Text): Indizes
+-- tief, die Grundlinie des Namens bleibt, wo sie als Text waere. gr: Schriftgroesse, die danach wieder gilt.
+function formelSatz.text(gc, t, x, y, gr, an)
+    local k = (an ~= false and (formelModus or 1) > 0) and formelSatz.kurz(gc, t, gr) or nil
+    if not k then gc:drawString(t, x, y); return end
+    k.zeichne(gc, x, y + k.o)
+    schrift(gc, "sansserif", "r", gr)
+end
+-- wie viel hoeher der gesetzte Text ist als eine Textzeile (Bruch): so weit nach oben ruecken, damit ein
+-- Name ueber einem Stab nicht in den Stab waechst
+function formelSatz.ueber(gc, t, gr)
+    local k = ((formelModus or 1) > 0) and formelSatz.kurz(gc, t, gr) or nil
+    if not k then return 0 end
+    local u = math.max(0, k.o + k.u - fsMass(gc, gr))
+    schrift(gc, "sansserif", "r", gr)
+    return u
+end
+function formelSatz.textBreite(gc, t, gr)
+    local k = ((formelModus or 1) > 0) and formelSatz.kurz(gc, t, gr) or nil
+    if k then schrift(gc, "sansserif", "r", gr); return k.w end
+    return gc:getStringWidth(t)
+end
+
+-- Zeichnen: liefert die neue y-Position (oben) nach dem Eintrag
+function formelSatz.zeichne(gc, f, x, y)
+    for _, z in ipairs(f.zeilen) do
+        local b = y + z.o
+        for _, t in ipairs(z.teile) do t.k.zeichne(gc, x + t.x, b) end
+        y = b + z.u + zh(3)
+    end
+    return y
+end
+
+-- =====================================================================
+-- NAMEN AUF SEITE 2 PLATZIEREN (Explosionsansicht, Obermenue Seite 5 "Namen Seite 2"): schlanke Fassung von
+-- platziere() aus dem Konverter. Die Pfeile der Unbekannten und Einzellasten (drawReactionArrow, drawFBDArrow)
+-- werden nicht sofort gezeichnet, sondern gesammelt. Alles andere zeichnet Seite 2 wie bisher; ein Mantel um gc
+-- merkt sich dabei Linien, Kreise und Texte als Hindernisse. Am Ende bekommt jeder Pfeil die erste freie von
+-- 20 Varianten (Spitze am Punkt oder vom Punkt weg, am Punkt, 6 px quer daneben oder 1 Pfeillaenge Abstand,
+-- Name hinter dem Ende, links oder rechts), sonst die mit der kleinsten Strafe. Schneller als im Konverter:
+--   - Raster (16 px): jede Pruefung sieht nur Hindernisse in ihren Zellen
+--   - Varianten nach Vorliebe sortiert, die erste ohne Strafe gewinnt sofort
+--   - Zwischenspeicher: dieselben Pfeile und Hindernisse (relativ zum ersten Pfeil, also auch nach dem
+--     Verschieben) brauchen keine neue Suche
+-- e2PlatzModus: true (an, ab Werk) oder false (Namen fest wie frueher)
+-- =====================================================================
+do   -- Hilfsfunktionen lokal im Block (der Hauptteil hat nur 200 lokale Namen)
+e2Platz = { aktiv = false }
+e2PlatzModus = true
+local E2_ZELLE = 16
+
+-- Abstand Punkt-Strecke, Strecke-Strecke, Strecke schneidet Kasten
+local function e2PktSeg(px, py, s)
+    local dx, dy = s[3] - s[1], s[4] - s[2]
+    local l2 = dx * dx + dy * dy
+    local t = (l2 > 0) and math.max(0, math.min(1, ((px - s[1]) * dx + (py - s[2]) * dy) / l2)) or 0
+    local qx, qy = s[1] + t * dx - px, s[2] + t * dy - py
+    return math.sqrt(qx * qx + qy * qy)
+end
+local function e2Kreuz(ox, oy, ax, ay, bx, by) return (ax - ox) * (by - oy) - (ay - oy) * (bx - ox) end
+local function e2SegDist(a, b)
+    local d1, d2 = e2Kreuz(b[1], b[2], b[3], b[4], a[1], a[2]), e2Kreuz(b[1], b[2], b[3], b[4], a[3], a[4])
+    local d3, d4 = e2Kreuz(a[1], a[2], a[3], a[4], b[1], b[2]), e2Kreuz(a[1], a[2], a[3], a[4], b[3], b[4])
+    if ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0)) then return 0 end
+    return math.min(e2PktSeg(a[1], a[2], b), e2PktSeg(a[3], a[4], b), e2PktSeg(b[1], b[2], a), e2PktSeg(b[3], b[4], a))
+end
+-- Kasten { x0, y0, x1, y1 } gegen Strecke (Liang-Barsky)
+-- ein Schnitt mit einer Kante: neues (t0, t1) oder nil (ohne Tabellen, das war der teuerste Teil der Suche)
+local function e2Clip(p, q, t0, t1)
+    if p == 0 then
+        if q < 0 then return nil end
+        return t0, t1
+    end
+    local t = q / p
+    if p < 0 then
+        if t > t1 then return nil elseif t > t0 then t0 = t end
+    else
+        if t < t0 then return nil elseif t < t1 then t1 = t end
+    end
+    return t0, t1
+end
+local function e2KastenSeg(k, s)
+    local x0, y0 = s[1], s[2]
+    local dx, dy = s[3] - x0, s[4] - y0
+    local t0, t1 = e2Clip(-dx, x0 - k[1], 0, 1)
+    if not t0 then return false end
+    t0, t1 = e2Clip(dx, k[3] - x0, t0, t1)
+    if not t0 then return false end
+    t0, t1 = e2Clip(-dy, y0 - k[2], t0, t1)
+    if not t0 then return false end
+    t0, t1 = e2Clip(dy, k[4] - y0, t0, t1)
+    return t0 ~= nil
+end
+
+-- Raster: Objekte { art = "s" (Strecke) | "k" (Kasten), g = Geometrie, id }
+local function e2Rein(r, obj, x0, y0, x1, y1)
+    for cx = math.floor(math.min(x0, x1) / E2_ZELLE), math.floor(math.max(x0, x1) / E2_ZELLE) do
+        for cy = math.floor(math.min(y0, y1) / E2_ZELLE), math.floor(math.max(y0, y1) / E2_ZELLE) do
+            local key = cx * 100003 + cy
+            local z = r[key]
+            if not z then z = {}; r[key] = z end
+            z[#z + 1] = obj
+        end
+    end
+end
+-- jedes Objekt traegt sein umschliessendes Rechteck (x0, y0, x1, y1): billiger Vorfilter vor der Geometrie
+local function e2Strecke(r, s, pfeil)
+    local obj = { art = "s", g = s, pfeil = pfeil, x0 = math.min(s[1], s[3]), y0 = math.min(s[2], s[4]),
+                  x1 = math.max(s[1], s[3]), y1 = math.max(s[2], s[4]) }
+    -- lange schraege Strecken nur in die Zellen entlang der Linie (nicht das ganze Rechteck)
+    local L = math.sqrt((s[3] - s[1]) ^ 2 + (s[4] - s[2]) ^ 2)
+    local n = math.max(1, math.ceil(L / E2_ZELLE))
+    for k = 0, n - 1 do
+        local xa, ya = s[1] + (s[3] - s[1]) * k / n, s[2] + (s[4] - s[2]) * k / n
+        local xb, yb = s[1] + (s[3] - s[1]) * (k + 1) / n, s[2] + (s[4] - s[2]) * (k + 1) / n
+        e2Rein(r, obj, xa - 2, ya - 2, xb + 2, yb + 2)
+    end
+end
+local function e2Kasten(r, k, name)
+    e2Rein(r, { art = "k", g = k, name = name, x0 = k[1], y0 = k[2], x1 = k[3], y1 = k[4] }, k[1], k[2], k[3], k[4])
+end
+-- alle Objekte in den Zellen eines Bereichs, jedes einmal; f liefert true = abbrechen
+local e2Stempel = 0
+local function e2Nah(r, x0, y0, x1, y1, f)
+    e2Stempel = e2Stempel + 1
+    for cx = math.floor(math.min(x0, x1) / E2_ZELLE), math.floor(math.max(x0, x1) / E2_ZELLE) do
+        for cy = math.floor(math.min(y0, y1) / E2_ZELLE), math.floor(math.max(y0, y1) / E2_ZELLE) do
+            local z = r[cx * 100003 + cy]
+            if z then
+                for _, o in ipairs(z) do
+                    if o.st ~= e2Stempel then
+                        o.st = e2Stempel
+                        if f(o) then return end
+                    end
+                end
+            end
+        end
+    end
+end
+-- Rechteck von Objekt o schneidet das Rechteck (x0, y0, x1, y1), um d erweitert
+local function e2Trifft(o, x0, y0, x1, y1, d)
+    return o.x0 <= x1 + d and x0 - d <= o.x1 and o.y0 <= y1 + d and y0 - d <= o.y1
+end
+
+-- Seite 2 beginnt: gc in den Mantel wickeln (Rueckgabe ist der neue gc)
+function e2Platz.start(gc, an)
+    e2Platz.aktiv = an and true or false
+    if not e2Platz.aktiv then return gc end
+    e2Platz.t0 = (timer and timer.getMilliSecCounter) and timer.getMilliSecCounter() or nil
+    e2Platz.echt = gc
+    e2Platz.pfeile, e2Platz.hind = {}, {}
+    local fam, stil, groesse = "sansserif", "r", 10
+    local h = e2Platz.hind
+    local mantel = {}
+    function mantel:setFont(a, b2, c) fam, stil, groesse = a or fam, b2 or stil, c or groesse; return gc:setFont(a, b2, c) end
+    function mantel:drawLine(x1, y1, x2, y2) h[#h + 1] = { "s", x1, y1, x2, y2 }; return gc:drawLine(x1, y1, x2, y2) end
+    -- Texte nur merken (Breite erst bei einer echten Suche messen, aus dem Zwischenspeicher kostet das nichts)
+    function mantel:drawString(t, x, y, ...)
+        h[#h + 1] = { "t", x, y, t, groesse, fam, stil }
+        return gc:drawString(t, x, y, ...)
+    end
+    function mantel:drawArc(x, y, b2, hh, ...) h[#h + 1] = { "k", x, y, x + b2, y + hh }; return gc:drawArc(x, y, b2, hh, ...) end
+    function mantel:drawPolyLine(p, ...)
+        for k = 3, #p - 1, 2 do h[#h + 1] = { "s", p[k - 2], p[k - 1], p[k], p[k + 1] } end
+        return gc:drawPolyLine(p, ...)
+    end
+    -- alle anderen Methoden durchreichen; die Huelle je Methode nur einmal bauen
+    setmetatable(mantel, { __index = function(m, k)
+        local f = gc[k]
+        if type(f) == "function" then
+            local w = function(_, ...) return f(gc, ...) end
+            rawset(m, k, w)
+            return w
+        end
+        return f
+    end })
+    return mantel
+end
+
+-- Pfeil merken statt zeichnen: Spitze (x, y), Richtung (dx, dy) Einheitsvektor, Laenge L, Farbe, Name,
+-- formel: Name mit Formelsatz (Seite 2) oder als Text (Seite 1 mit Werten)
+function e2Platz.pfeil(x, y, dx, dy, L, farbe, text, abstand, formel)
+    local p = e2Platz.pfeile
+    p[#p + 1] = { x = x, y = y, dx = dx, dy = dy, L = L, farbe = farbe, text = text, ab = abstand or 10, formel = formel ~= false }
+end
+
+-- Varianten nach Vorliebe: { modus (1 Spitze am Punkt, 2 vom Punkt weg), stufe, lage, vorliebe, quer }
+-- Am Stab bleiben geht vor: quer versetzt (6 px neben dem Punkt, wie gleich gerichtete Pfeile in Ansicht l)
+-- vor eine Pfeillaenge abgerueckt. Abgerueckt wird erst bei einer echten Kreuzung, nicht schon bei einer
+-- unklaren Zuordnung (Strafe 3).
+local E2_VARIANTEN = {}
+for _, m in ipairs({ 1, 2 }) do
+    for st = 0, 1 do
+        for _, lage in ipairs({ "ende", "links", "rechts" }) do
+            E2_VARIANTEN[#E2_VARIANTEN + 1] = { m, st, lage, ((m == 2) and 0.4 or 0) + st * 3.5 + ((lage == "ende") and 0 or 0.3), 0 }
+        end
+    end
+    for _, q in ipairs({ 6, -6 }) do
+        for _, lage in ipairs({ "ende", (q > 0) and "links" or "rechts" }) do
+            E2_VARIANTEN[#E2_VARIANTEN + 1] = { m, 0, lage, ((m == 2) and 0.4 or 0) + 1.0 + ((lage == "ende") and 0 or 0.3), q }
+        end
+    end
+end
+table.sort(E2_VARIANTEN, function(a, b2) return a[4] < b2[4] end)
+
+-- Plaene suchen: je Pfeil { tx, ty, hx, hy (Schaft), lx, ly (Name oben links) } relativ zur Spitze
+local function e2Suche(gc, pf, hind)
+    local r = {}
+    for _, o in ipairs(hind) do
+        if o[1] == "s" then e2Strecke(r, { o[2], o[3], o[4], o[5] })
+        elseif o[1] == "t" then   -- Text: erst jetzt messen, in seiner Schrift
+            gc:setFont(o[6], o[7], o[5])
+            e2Kasten(r, { o[2], o[3], o[2] + gc:getStringWidth(o[4]), o[3] + o[5] * 1.25 })
+        else e2Kasten(r, { o[2], o[3], o[4], o[5] }) end
+    end
+    -- engste Stellen zuerst
+    local reihe = {}
+    for i, a in ipairs(pf) do
+        a.eng = 0
+        for _, b2 in ipairs(pf) do
+            if a ~= b2 and math.abs(a.x - b2.x) + math.abs(a.y - b2.y) < 40 then a.eng = a.eng + 1 end
+        end
+        a.nr = i
+        reihe[i] = a
+    end
+    table.sort(reihe, function(a, b2) if a.eng ~= b2.eng then return a.eng > b2.eng end return a.nr < b2.nr end)
+    local plaene = {}
+    local hText = zh(10) * 1.25
+    local W, H = platform.window:width(), platform.window:height()
+    local kopf = { { 0, 0, 16, 16 }, { e2Platz.kopfX or (W - 30), 0, W, symbolischer_modus and 24 or 16 } }
+    if autoKGV and (KGV_Zustand or -1) >= 0 then kopf[3] = { 0, 22, 150, 42 } end
+    -- Werte der gerade geprueften Variante. Die Tabellen werden wiederverwendet und die Pruefung ist eine
+    -- einzige Funktion: auf dem Rechner (Interpreter) kosten neue Tabellen und Funktionen je Variante mehr
+    -- als die Geometrie selbst.
+    local schaft, kasten, pfeilSeg = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+    local cx, cy, eigen, strafe, grenze = 0, 0, 0, 0, nil
+    local sx0, sy0, sx1, sy1, px0, py0, px1, py1 = 0, 0, 0, 0, 0, 0, 0, 0
+    local function pruefe(o)
+        if o.art == "s" then
+            if o.pfeil and e2Trifft(o, cx, cy, cx, cy, eigen + 1) and e2PktSeg(cx, cy, o.g) < eigen + 1 then strafe = strafe + 3 end
+            if e2Trifft(o, sx0, sy0, sx1, sy1, 1.5) and e2SegDist(schaft, o.g) < 1.5 then
+                strafe = strafe + 6
+                -- Schaft liegt auf einem Stab oder Pfeil: sieht aus, als griffe die Kraft woanders an
+                if e2PktSeg(schaft[1], schaft[2], o.g) < 2 and e2PktSeg(schaft[3], schaft[4], o.g) < 2 then strafe = strafe + 10 end
+            end
+            if e2Trifft(o, kasten[1], kasten[2], kasten[3], kasten[4], 0) and e2KastenSeg(kasten, o.g) then strafe = strafe + 6 end
+        else
+            local g = o.g
+            if kasten[1] < g[3] + 1 and g[1] < kasten[3] + 1 and kasten[2] < g[4] + 1 and g[2] < kasten[4] + 1 then strafe = strafe + 6 end
+            if e2Trifft(o, sx0, sy0, sx1, sy1, 0) and e2KastenSeg(g, schaft) then strafe = strafe + 4 end
+            -- ein schon gesetzter Name waere diesem Pfeil naeher als seinem eigenen
+            local nm = o.name
+            if nm and nm[1] >= px0 - nm[3] - 1 and nm[1] <= px1 + nm[3] + 1 and nm[2] >= py0 - nm[3] - 1 and nm[2] <= py1 + nm[3] + 1
+                and e2PktSeg(nm[1], nm[2], pfeilSeg) < nm[3] + 1 then strafe = strafe + 3 end
+        end
+        return grenze and strafe >= grenze
+    end
+    for _, a in ipairs(reihe) do
+        local w, k
+        if a.formel then
+            w = formelSatz.textBreite(gc, a.text or "", 10)
+            k = ((formelModus or 1) > 0) and a.text and formelSatz.kurz(gc, a.text, 10) or nil
+        else
+            schrift(gc, "sansserif", "r", 10)
+            w = gc:getStringWidth(a.text or "")
+        end
+        local hh = k and math.max(hText, k.o + k.u) or hText
+        local bs, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11
+        for _, v in ipairs(E2_VARIANTEN) do
+            -- nach Vorliebe sortiert: kann diese Variante (ohne Strafe) nicht mehr gewinnen, keine der folgenden
+            if bs and v[4] >= bs then break end
+            local ab = v[2] * (a.L + 4)
+            local tx, ty, hx, hy, fx, fy, fdx, fdy
+            if v[1] == 1 then
+                hx, hy = a.x - a.dx * ab, a.y - a.dy * ab
+                tx, ty = hx - a.dx * a.L, hy - a.dy * a.L
+                fx, fy, fdx, fdy = tx, ty, -a.dx, -a.dy
+            else
+                tx, ty = a.x + a.dx * ab, a.y + a.dy * ab
+                hx, hy = tx + a.dx * a.L, ty + a.dy * a.L
+                fx, fy, fdx, fdy = hx, hy, a.dx, a.dy
+            end
+            if v[5] ~= 0 then   -- quer versetzt
+                local qx, qy = -a.dy * v[5], a.dx * v[5]
+                tx, ty, hx, hy, fx, fy = tx + qx, ty + qy, hx + qx, hy + qy, fx + qx, fy + qy
+            end
+            -- Schaft fuer die Pruefung: am Punkt 7 px kuerzer. Dort treffen sich Stab, gestrichelte Faser und
+            -- Gelenkkreis; das allein soll den Pfeil nicht vom Stab wegschieben.
+            schaft[1], schaft[2], schaft[3], schaft[4] = tx, ty, hx, hy
+            if ab == 0 then
+                if v[1] == 1 then schaft[3], schaft[4] = hx - a.dx * 7, hy - a.dy * 7
+                else schaft[1], schaft[2] = tx + a.dx * 7, ty + a.dy * 7 end
+            end
+            if v[3] == "ende" then
+                local d = 3 + math.abs(fdx) * w / 2 + math.abs(fdy) * hh / 2
+                cx, cy = fx + fdx * d, fy + fdy * d
+            else
+                local nx, ny = -a.dy, a.dx
+                if v[3] == "rechts" then nx, ny = a.dy, -a.dx end
+                local d = 3 + math.abs(nx) * w / 2 + math.abs(ny) * hh / 2
+                cx, cy = (tx + hx) / 2 + nx * d, (ty + hy) / 2 + ny * d
+            end
+            kasten[1], kasten[2], kasten[3], kasten[4] = cx - w / 2, cy - hh / 2, cx + w / 2, cy + hh / 2
+            -- Bildschirmrand und die Kopfzeile (kleines E links, Zahl n rechts, Auto-KGV) frei halten
+            strafe = 0
+            pfeilSeg[1], pfeilSeg[2], pfeilSeg[3], pfeilSeg[4] = tx, ty, hx, hy
+            px0, py0, px1, py1 = math.min(tx, hx), math.min(ty, hy), math.max(tx, hx), math.max(ty, hy)
+            if kasten[1] < 2 or kasten[3] > W - 2 or kasten[2] < 2 or kasten[4] > H - 2 then strafe = strafe + 14 end   -- abgeschnittener Name: schlimmer als jede Ueberlappung
+            if px0 < 2 or px1 > W - 2 or py0 < 2 or py1 > H - 2 then strafe = strafe + 6 end
+            for _, kk in ipairs(kopf) do
+                if kasten[1] < kk[3] and kk[1] < kasten[3] and kasten[2] < kk[4] and kk[2] < kasten[4] then strafe = strafe + 6 end
+                if px0 <= kk[3] and kk[1] <= px1 and py0 <= kk[4] and kk[2] <= py1 and e2KastenSeg(kk, pfeilSeg) then strafe = strafe + 6 end
+            end
+            -- Zuordnung: kein anderer Pfeil naeher am Namen als der eigene (Suchbereich um den Namen erweitert)
+            eigen = e2PktSeg(cx, cy, pfeilSeg)
+            local ex = math.min(eigen, 2 * E2_ZELLE)
+            sx0, sy0 = math.min(schaft[1], schaft[3]), math.min(schaft[2], schaft[4])
+            sx1, sy1 = math.max(schaft[1], schaft[3]), math.max(schaft[2], schaft[4])
+            grenze = bs and (bs - v[4]) or nil   -- ab dieser Strafe kann die Variante nicht mehr gewinnen
+            if not grenze or strafe < grenze then
+                e2Nah(r, math.min(kasten[1] - 2, px0 - 2, cx - ex), math.min(kasten[2] - 2, py0 - 2, cy - ex),
+                         math.max(kasten[3] + 2, px1 + 2, cx + ex), math.max(kasten[4] + 2, py1 + 2, cy + ex), pruefe)
+            end
+            if not bs or strafe + v[4] < bs then
+                bs = strafe + v[4]
+                b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11 = tx, ty, hx, hy, cx, cy, eigen, schaft[1], schaft[2], schaft[3], schaft[4]
+            end
+            if strafe == 0 then break end   -- nach Vorliebe sortiert: die erste freie ist die beste
+        end
+        local best = { tx = b1 - a.x, ty = b2 - a.y, hx = b3 - a.x, hy = b4 - a.y, lx = b5 - w / 2 - a.x, ly = b6 - hh / 2 - a.y,
+                       schaft = { b8, b9, b10, b11 }, kasten = { b5 - w / 2, b6 - hh / 2, b5 + w / 2, b6 + hh / 2 }, name = { b5, b6, b7 } }
+        plaene[a.nr] = best
+        e2Strecke(r, best.schaft, true)
+        e2Kasten(r, best.kasten, best.name)
+    end
+    return plaene
+end
+
+-- Seite 2 fertig: platzieren (oder aus dem Zwischenspeicher), Pfeile und Namen zeichnen, echten gc zurueck
+function e2Platz.ende(gc)
+    if not e2Platz.aktiv then return gc end
+    local echt = e2Platz.echt
+    local pf, hind = e2Platz.pfeile, e2Platz.hind
+    e2Platz.aktiv = false
+    if #pf > 0 then
+        -- Schluessel: Pfeile und Hindernisse relativ zur ersten Spitze, gerundet (Verschieben aendert nichts)
+        local x0, y0 = pf[1].x, pf[1].y
+        local t = { schriftStufe, formelModus or 1, #hind }
+        local function r(v) return math.floor(v + 0.5) end
+        for _, a in ipairs(pf) do t[#t + 1] = r(a.x - x0) .. "," .. r(a.y - y0) .. "," .. r(a.dx * 100) .. "," .. r(a.dy * 100) .. tostring(a.text) end
+        local summe = 0
+        for _, o in ipairs(hind) do
+            if o[1] == "t" then summe = summe + r(o[2] - x0) * 3 + r(o[3] - y0) * 7 + #o[4] * 11 + o[5] * 13
+            else summe = summe + r(o[2] - x0) * 3 + r(o[3] - y0) * 7 + r(o[4] - x0) * 11 + r(o[5] - y0) * 13 end
+        end
+        t[#t + 1] = summe
+        local key = table.concat(t, ";")
+        -- Zwischenspeicher fuer die letzten 12 Zustaende (Hovern ueber ein Teilsystem zeigt nur dieses, das
+        -- sind andere Pfeile; hin und her bewegt sucht so jeder Zustand nur einmal)
+        local sp = e2Platz.speicher
+        if not sp then sp = { liste = {} }; e2Platz.speicher = sp end
+        if e2Platz.key ~= key then
+            e2Platz.key = key
+            if not sp[key] then
+                sp[key] = e2Suche(echt, pf, hind)
+                sp.liste[#sp.liste + 1] = key
+                if #sp.liste > 12 then sp[table.remove(sp.liste, 1)] = nil end
+            end
+            e2Platz.plaene = sp[key]
+        end
+        local plaene = e2Platz.plaene
+        for i, a in ipairs(pf) do
+            local p = plaene[i]
+            if p then
+                echt:setColorRGB(a.farbe[1], a.farbe[2], a.farbe[3])
+                echt:setPen("thin", "smooth")
+                local x1, y1, x2, y2 = a.x + p.tx, a.y + p.ty, a.x + p.hx, a.y + p.hy
+                echt:drawLine(x1, y1, x2, y2)
+                local dx, dy = x2 - x1, y2 - y1
+                local L = math.sqrt(dx * dx + dy * dy)
+                if L > 0 then
+                    local ux, uy = dx / L, dy / L
+                    local nx, ny = -uy, ux
+                    local bx, by = x2 - 6 * ux, y2 - 6 * uy
+                    echt:fillPolygon({ x2, y2, bx + 2 * nx, by + 2 * ny, bx - 2 * nx, by - 2 * ny })
+                end
+                if a.text and a.text ~= "" then
+                    schrift(echt, "sansserif", "r", 10)
+                    formelSatz.text(echt, a.text, a.x + p.lx, a.y + p.ly, 10, a.formel)
+                end
+            end
+        end
+    end
+    if formelModus == 2 and e2Platz.t0 then
+        local t = "[" .. (timer.getMilliSecCounter() - e2Platz.t0) .. " ms]"
+        schrift(echt, "sansserif", "r", 7)
+        echt:setColorRGB(200, 0, 0)
+        echt:drawString(t, platform.window:width() - 6 - echt:getStringWidth(t), platform.window:height() - zh(12))
+    end
+    return echt
+end
+end
+
+-- Ansicht zeichnen; false, wenn es nichts zu zeigen gibt (dann die gewohnte LGS-Liste)
+function zeichneKnotenweg(gc)
+    local erg = lgs_weg_ergebnis
+    local seiten = lgs_fw_seiten
+    if not (erg and erg.M and seiten and #seiten > 0) then return false end
+    local M = erg.M
+    lgsSeite = math.max(1, math.min(#seiten, lgsSeite or 1))
+    local seite = seiten[lgsSeite]
+    local b = platform.window:width()
+    local t0 = (formelModus == 2 and timer and timer.getMilliSecCounter) and timer.getMilliSecCounter() or nil
+    schrift(gc, "sansserif", "r", 7)
+    local y = 10 + (lgs_scroll_y or 0)
+    local kopfY = y
+    gc:setColorRGB(0, 0, 0)
+    gc:drawString((M.fachwerk and "Knotenweg" or "Loesungsweg") .. ": Seite " .. lgsSeite .. " von " .. #seiten .. "  (links/rechts blaettern)", 10, y)
+    y = y + zh(14)
+    if lgs_fem_warnung then
+        gc:setColorRGB(200, 0, 0)
+        for _, z in ipairs(lgsWeg.umbruch(gc, lgs_fem_warnung, b - 20)) do gc:drawString(z, 10, y); y = y + zh(12) end
+    end
+    -- links der Freischnitt des Koerpers der Seite
+    -- im Rahmen groesser (Gleichungen ohne den Namen des Teilsystems lassen rechts genug Platz)
+    local gr = zh(104)
+    local bw, bh = gr, gr
+    if not M.fachwerk then bw, bh = math.max(gr, math.floor(b * 0.46)), zh(124) end
+    local g = seite.gruppe or {}
+    if not M.fachwerk then lgsWeg.zeichneGruppe(gc, M, seite, lgs_fw_kurz or {}, lgs_fw_lasten or {}, 6, y, bw, bh)
+    elseif #g == #M.koerper and #g > 1 then lgsWeg.zeichneGesamt(gc, M, seite, lgs_fw_kurz or {}, 6, y, gr)
+    elseif #g == 1 and M.koerper[g[1]] then lgsWeg.zeichneKnoten(gc, M, seite, lgs_fw_kurz or {}, M.koerper[g[1]], 6, y, gr) end
+    gc:setColorRGB(200, 200, 200); gc:drawRect(6, y, bw, bh)
+    schrift(gc, "sansserif", "r", 7)
+    -- rechts die Gleichungen (schwarz), die Ergebnisse (gruen), Verweise und Hinweise (grau)
+    local xt = bw + 14
+    local breite = b - xt - 6
+    local yt = y
+    local vorher
+    for _, it in ipairs(seite.items or {}) do
+        if vorher and vorher ~= it.art and (vorher == "gl" or it.art == "verweis") then yt = yt + zh(4) end
+        vorher = it.art
+        if it.art == "gl" then gc:setColorRGB(0, 0, 0)
+        elseif it.art == "erg" then gc:setColorRGB(0, 130, 0)
+        else gc:setColorRGB(110, 110, 110) end
+        -- Gleichungen und Ergebnisse als Formel (einmal gesetzt je Schriftstufe und Breite), sonst als Text
+        local f
+        if (formelModus or 1) > 0 and (it.art == "gl" or it.art == "erg") then
+            local key = schriftStufe .. ":" .. breite
+            if not it.formel or it.formel.key ~= key then
+                local ok, erg = pcall(formelSatz.eintrag, gc, it.text, breite)
+                it.formel = { key = key, f = ok and erg or nil }
+            end
+            f = it.formel.f
+        end
+        if f then
+            yt = formelSatz.zeichne(gc, f, xt, yt)
+            schrift(gc, "sansserif", "r", 7)
+        else
+            for _, z in ipairs(lgsWeg.umbruch(gc, tostring(it.text), breite)) do gc:drawString(z, xt, yt); yt = yt + zh(12) end
+        end
+    end
+    gc:setColorRGB(0, 0, 0)
+    if t0 then
+        local t = "[" .. (timer.getMilliSecCounter() - t0) .. " ms]"
+        gc:setColorRGB(200, 0, 0)
+        gc:drawString(t, b - 6 - gc:getStringWidth(t), kopfY)
+        gc:setColorRGB(0, 0, 0)
+    end
+    return true
+end
+
+-- =====================================================================
+-- LOESUNGSWEG BEI STATISCH UNBESTIMMTEN SYSTEMEN (Taste L)
+-- Obermenue Seite 4, Zeile 9 "L Loesungsweg" (lUnbestModus):
+--   0 GGW: wie bisher das Gleichgewichts-LGS (bei statisch unbestimmten Systemen nicht loesbar)
+--   1 Biegelinie (auch bei statisch bestimmten Systemen): Rand-LGS wie im Export (randbed). Oben das System mit Stab- und Knotennummern und
+--     der Richtung von x je Stab, darunter der Ansatz, die Rand- und die Uebergangsbedingungen (bei
+--     entkoppelten Linien nach w und u getrennt wie in randbed), darunter der Loesungsweg in der
+--     Reihenfolge, in der die Konstanten feststehen, und die Ergebnisse (EI*w, M, Q, N, EA*u je Stab).
+--   2 KGV: Hauptsystem wie bei Auto-KGV. Seite 1: System mit den statisch Ueberzaehligen X_i. Dann je
+--     Stab eine Seite: Verlaeufe M (und N) aller Zustaende untereinander, daneben die Funktion, unten
+--     die Anteile des Stabes an den delta-Zahlen mit der Formel der Koppeltafel (Werte eingesetzt).
+--     Letzte Seite: Summen, Elastizitaetsgleichungen, X_i, Ueberlagerung und Kontrolle mit der FEM.
+-- Beides laeuft als Job mit Ladebalken und laesst sich mit ESC abbrechen. Danach wird das System in
+-- jedem Fall so zurueckgesetzt, wie es vorher war (Sicherung aller Felder der Knoten und Staebe).
+-- =====================================================================
+stWeg = { seiten = nil, zeige = false, seite = 1, scroll = 0, hoehe = 0 }
+randWegSammeln, randWegDaten = false, nil
+do   -- Hilfsfunktionen lokal im Block (der Hauptteil hat nur 200 lokale Namen)
+local ST_PUNKTE = 24
+local SCHWARZ, GRUEN, GRAU, ROT = { 0, 0, 0 }, { 0, 130, 0 }, { 110, 110, 110 }, { 200, 0, 0 }
+local FARBE_M, FARBE_N = { 200, 50, 50 }, { 50, 50, 200 }
+
+-- Zahl fuer die Anzeige (Bruch, Wurzel oder Dezimalzahl wie in den Menues)
+local function stZahl(v)
+    if type(v) ~= "number" then return tostring(v) end
+    if v ~= v then return "?" end
+    if math.abs(v) < 1e-12 then return "0" end
+    local t = tostring(formatLabel(v))
+    while t:match("^%b()$") do t = t:sub(2, -2) end
+    return t
+end
+-- als Faktor in einem Produkt: negativ, Bruch oder Produkt in Klammern
+local function stF(v)
+    local t = stZahl(v)
+    if t:find("^%-") or t:find("[/%+%*]") or t:find("%-", 2) then return "(" .. t .. ")" end
+    return t
+end
+-- Summand ohne Vorzeichen: Klammern nur um Summen
+local function stS(v)
+    local t = stZahl(v)
+    if t:find("[%+%-]", 2) then return "(" .. t .. ")" end
+    return t
+end
+-- Summe von Zahlen als Text: "16/3+8-2"
+local function stSumme(werte)
+    local s
+    for _, v in ipairs(werte) do
+        if not s then s = stZahl(v)
+        elseif v < 0 then s = s .. "-" .. stS(-v)
+        else s = s .. "+" .. stS(v) end
+    end
+    return s or "0"
+end
+local function polyWert(c, x) return c[1] + c[2] * x + c[3] * x * x + c[4] * x * x * x end
+-- Polynom c[1] + c[2]*x + c[3]*x^2 + c[4]*x^3 als Text
+local function polyText(c)
+    local skala = 0
+    for i = 1, 4 do skala = math.max(skala, math.abs(c[i])) end
+    local teile = {}
+    for i = 1, 4 do
+        local v = c[i]
+        if math.abs(v) > 1e-9 * skala and math.abs(v) > 1e-12 then
+            local z, t = stZahl(math.abs(v)), nil
+            if i == 1 then t = z
+            elseif z == "1" then t = (i == 2) and "x" or ("x^" .. (i - 1))
+            else
+                if z:find("[%+%-]") then z = "(" .. z .. ")" end
+                t = z .. ((i == 2) and "*x" or ("*x^" .. (i - 1)))
+            end
+            teile[#teile + 1] = { neg = v < 0, t = t }
+        end
+    end
+    if #teile == 0 then return "0" end
+    local s = (teile[1].neg and "-" or "") .. teile[1].t
+    for k = 2, #teile do s = s .. (teile[k].neg and "-" or "+") .. teile[k].t end
+    return s
+end
+
+-- ---------------------------------------------------------------- Sicherung des Systems
+local function kopie(t) local c = {}; for k, v in pairs(t) do c[k] = v end; return c end
+function stWeg.sichern()
+    local s = { X = X_Werte, Z = KGV_Zustand, n = kgv_n, knoten = {}, staebe = {}, objK = {}, objS = {},
+                meldung = meldungText, titel = meldungTitel, berechnet = systemBerechnet }
+    for i, k in ipairs(knoten) do s.objK[i] = k; s.knoten[i] = kopie(k) end
+    for i, st in ipairs(staebe) do s.objS[i] = st; s.staebe[i] = kopie(st) end
+    stWeg.sicherung = s
+end
+-- meldungBehalten: eine Fehlermeldung der Rechnung bleibt stehen, sonst gilt die Meldung von vorher
+function stWeg.zuruecksetzen(meldungBehalten)
+    local s = stWeg.sicherung
+    if not s then return end
+    stWeg.sicherung = nil
+    local function zurueck(t, c)
+        for k in pairs(t) do if c[k] == nil then t[k] = nil end end
+        for k, v in pairs(c) do t[k] = v end
+    end
+    for i = #knoten, #s.objK + 1, -1 do knoten[i] = nil end
+    for i = #staebe, #s.objS + 1, -1 do staebe[i] = nil end
+    for i, c in ipairs(s.knoten) do knoten[i] = s.objK[i]; zurueck(knoten[i], c) end
+    for i, c in ipairs(s.staebe) do staebe[i] = s.objS[i]; zurueck(staebe[i], c) end
+    X_Werte, KGV_Zustand, kgv_n = s.X, s.Z, s.n
+    systemBerechnet = s.berechnet
+    if systemBerechnet then rechneAktuellesSystem() end
+    if not meldungBehalten then meldungText, meldungTitel = s.meldung, s.titel end
+end
+
+-- statisch unbestimmt: mehr Unbekannte als Gleichgewichtsbedingungen (LGS der Ansicht L) oder n > 0
+function stWeg.unbestimmt()
+    if #staebe == 0 then return false end
+    local lm = lgs_modell
+    if lm and lm.x and lm.A and #lm.x > #lm.A then return true end
+    return getTopologicalN() > 0
+end
+
+local function schluessel() return randLGSCacheSchluessel() .. "|" .. tostring(lUnbestModus) .. "|" .. tostring(systemBerechnet) end
+
+-- Taste L (nach buildLGS): Biegelinie bei jedem System, KGV nur bei statisch unbestimmten Systemen den
+-- gewaehlten Weg rechnen (Job) oder aus dem Speicher zeigen. Sonst bleibt alles wie bisher.
+function stWeg.tasteL()
+    stWeg.zeige = false
+    local modus = lUnbestModus or 0
+    if modus == 0 or ladeBalken or #staebe == 0 then return end
+    if modus == 2 and not stWeg.unbestimmt() then return end
+    if stWeg.seiten and stWeg.schluessel == schluessel() then
+        stWeg.zeige, stWeg.seite, stWeg.scroll = true, 1, 0
+        return
+    end
+    stWeg.sichern()
+    stWeg.neu = nil
+    starteLadeJob((modus == 1) and "Loesungsweg Biegelinie" or "Loesungsweg KGV", function()
+        if modus == 1 then stWeg.neu = stWeg.rechneBiegelinie() else stWeg.neu = stWeg.rechneKGV() end
+    end, function(ok, grund)
+        stWeg.zuruecksetzen((not ok) and grund ~= "abbruch")
+        if ok and stWeg.neu then
+            stWeg.seiten, stWeg.art, stWeg.zeige = stWeg.neu, modus, true
+            stWeg.schluessel = schluessel()
+            stWeg.seite, stWeg.scroll = 1, 0
+        else
+            stWeg.zeige = false
+            if grund == "abbruch" then
+                zeigeMeldung("Loesungsweg abgebrochen. Angezeigt wird das Gleichgewichts-LGS.", "Abbruch")
+            end
+        end
+        stWeg.neu = nil
+    end, true)
+end
+
+-- ---------------------------------------------------------------- Bild des Systems
+local function pfeilSpitze(gc, x1, y1, x2, y2, g)
+    local dx, dy = x2 - x1, y2 - y1
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l < 1e-9 then return end
+    local ux, uy = dx / l, dy / l
+    gc:drawLine(x1, y1, x2, y2)
+    gc:fillPolygon({ x2, y2, x2 - g * ux - g * 0.5 * uy, y2 - g * uy + g * 0.5 * ux, x2 - g * ux + g * 0.5 * uy, y2 - g * uy - g * 0.5 * ux })
+end
+
+-- vereinfachtes System in den Kasten (x0, y0, bw, bh): Staebe, Gelenke, Lager, Federn, Lasten,
+-- Stabnummern im Kasten mit Pfeil fuer die Richtung von x, Knotennummern grau.
+-- marken (KGV): { art = "kraft"|"moment"|"gelenk"|"stab", knoten, stab, ende, fx, fy, text }
+-- haupt (KGV): Liste wie X_Werte; diese Bindungen werden nur fuer das Bild geloest (Hauptsystem)
+function stWeg.zeichneSystem(gc, x0, y0, bw, bh, marken, haupt)
+    if haupt then
+        local alt = {}
+        for _, x in ipairs(haupt) do
+            local o, feld, wert = nil, x.typ, true
+            if x.knoten then o, wert = knoten[x.knoten], false
+            elseif x.stab then o = staebe[x.stab]; if x.typ == "pendel_n" then feld = "is_cut" end end
+            if o then alt[#alt + 1] = { o, feld, o[feld] }; o[feld] = wert end
+        end
+        local ok, err = pcall(stWeg.zeichneSystem, gc, x0, y0, bw, bh, marken)
+        for i = #alt, 1, -1 do local a = alt[i]; a[1][a[2]] = a[3] end
+        if not ok then error(err, 0) end
+        return
+    end
+    local minx, maxx, miny, maxy = math.huge, -math.huge, math.huge, -math.huge
+    for _, k in ipairs(knoten) do
+        minx, maxx = math.min(minx, k.x), math.max(maxx, k.x)
+        miny, maxy = math.min(miny, k.y), math.max(maxy, k.y)
+    end
+    if minx == math.huge then return end
+    local rand = zh(22)
+    local wx, wy = maxx - minx, maxy - miny
+    local s = math.min((wx > 1e-9) and (bw - 2 * rand) / wx or math.huge, (wy > 1e-9) and (bh - 2 * rand) / wy or math.huge)
+    if s == math.huge or s <= 0 then s = 1 end
+    local ox = x0 + (bw - wx * s) / 2 - minx * s
+    local oy = y0 + (bh - wy * s) / 2 - miny * s
+    local function P(k) return ox + k.x * s, oy + k.y * s end
+    -- Staebe
+    gc:setColorRGB(0, 0, 0)
+    gc:setPen("medium", "smooth")
+    for _, st in ipairs(staebe) do
+        local k1, k2 = knoten[st.k1], knoten[st.k2]
+        if k1 and k2 and not st.is_virtual then
+            local x1, y1 = P(k1); local x2, y2 = P(k2)
+            if st.is_cut then
+                gc:drawLine(x1, y1, x1 + (x2 - x1) * 0.45, y1 + (y2 - y1) * 0.45)
+                gc:drawLine(x1 + (x2 - x1) * 0.55, y1 + (y2 - y1) * 0.55, x2, y2)
+            else
+                gc:drawLine(x1, y1, x2, y2)
+            end
+        end
+    end
+    gc:setPen("thin", "smooth")
+    -- Lasten (rot): Knotenlasten als Pfeil auf den Knoten, Streckenlasten als kleine Pfeile quer zum Stab
+    gc:setColorRGB(200, 0, 0)
+    for _, k in ipairs(knoten) do
+        local lx, ly = k.last_x or 0, k.last_y or 0
+        if math.abs(lx) + math.abs(ly) > 1e-9 then
+            local rw = math.rad(-(k.last_w or 0))
+            local fx, fy = lx * math.cos(rw) - ly * math.sin(rw), lx * math.sin(rw) + ly * math.cos(rw)
+            local l = math.sqrt(fx * fx + fy * fy)
+            local px, py = P(k)
+            pfeilSpitze(gc, px - 16 * fx / l, py - 16 * fy / l, px - 3 * fx / l, py - 3 * fy / l, 4)
+        end
+        if (k.last_m or 0) ~= 0 then local px, py = P(k); drawMoment(gc, px, py, 9, k.last_m < 0) end
+    end
+    for _, st in ipairs(staebe) do
+        local k1, k2 = knoten[st.k1], knoten[st.k2]
+        local q = (st.q or 0) + 0.5 * ((st.q_A or 0) + (st.q_B or 0))
+        local hatQ = math.abs(q) > 1e-9 or (st.q_str and st.q_str ~= "" and st.q_str ~= "0") or (st.gx or 0) ~= 0 or (st.gy or 0) ~= 0
+        if k1 and k2 and hatQ and not st.is_virtual then
+            local x1, y1 = P(k1); local x2, y2 = P(k2)
+            local L = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+            if L > 1 then
+                local nx, ny = -(y2 - y1) / L, (x2 - x1) / L   -- q positiv in n
+                local sg = (q < 0) and -1 or 1
+                for _, t in ipairs({ 0.2, 0.5, 0.8 }) do
+                    local bx, by = x1 + (x2 - x1) * t, y1 + (y2 - y1) * t
+                    pfeilSpitze(gc, bx - sg * nx * 10, by - sg * ny * 10, bx - sg * nx * 2, by - sg * ny * 2, 3)
+                end
+            end
+        end
+    end
+    -- Lager (schwarz, im Lagerwinkel gedreht): xi = (cos, -sin), eta = (sin, cos), y nach unten
+    gc:setColorRGB(0, 0, 0)
+    for _, k in ipairs(knoten) do
+        local px, py = P(k)
+        local w = math.rad(k.winkel or 0)
+        local ex, ey, hx, hy = math.cos(w), -math.sin(w), math.sin(w), math.cos(w)
+        if k.lager_x and k.lager_y and k.lager_m then
+            gc:setPen("medium", "smooth")
+            gc:drawLine(px - 9 * ex, py - 9 * ey, px + 9 * ex, py + 9 * ey)
+            gc:setPen("thin", "smooth")
+            for t = -8, 8, 4 do
+                gc:drawLine(px + t * ex, py + t * ey, px + t * ex + 4 * hx - 3 * ex, py + t * ey + 4 * hy - 3 * ey)
+            end
+        elseif k.lager_x or k.lager_y then
+            -- Dreieck in Richtung der gehaltenen Kraft; nur eine Richtung: Rolle (Strich darunter)
+            local dx, dy, qx, qy = hx, hy, ex, ey
+            if k.lager_x and not k.lager_y then dx, dy, qx, qy = -ex, -ey, hx, hy end
+            gc:drawPolyLine({ px, py, px + 8 * dx + 5 * qx, py + 8 * dy + 5 * qy, px + 8 * dx - 5 * qx, py + 8 * dy - 5 * qy, px, py })
+            if not (k.lager_x and k.lager_y) then
+                gc:drawLine(px + 11 * dx + 6 * qx, py + 11 * dy + 6 * qy, px + 11 * dx - 6 * qx, py + 11 * dy - 6 * qy)
+            end
+            if k.lager_m then gc:fillRect(px - 2, py - 2, 5, 5) end
+        elseif k.lager_m then
+            gc:drawRect(px - 3, py - 3, 6, 6)
+        end
+        -- Federn als Zickzack (cx in xi, cy in eta), Drehfeder als Text
+        local fw = math.rad(k.f_winkel or 0)
+        local feder = { { (k.cx or 0) ~= 0 or (k.cx_str and k.cx_str ~= ""), math.cos(fw), -math.sin(fw) },
+                        { (k.cy or 0) ~= 0 or (k.cy_str and k.cy_str ~= ""), math.sin(fw), math.cos(fw) } }
+        for _, f in ipairs(feder) do
+            if f[1] then
+                local ux, uy = f[2], f[3]
+                local pts = { px, py }
+                for z = 1, 5 do
+                    local q = (z % 2 == 0) and 3 or -3
+                    pts[#pts + 1] = px + ux * (2.5 * z) - uy * q; pts[#pts + 1] = py + uy * (2.5 * z) + ux * q
+                end
+                pts[#pts + 1] = px + ux * 16; pts[#pts + 1] = py + uy * 16
+                gc:drawPolyLine(pts)
+            end
+        end
+        if (k.cm or 0) ~= 0 or (k.cm_str and k.cm_str ~= "") then
+            schrift(gc, "sansserif", "r", 6); gc:drawString("c" .. string.char(207, 134), px + 4, py + 2)
+        end
+    end
+    -- Gelenke: Knotengelenk am Knoten, Stabgelenk kurz vor dem Stabende
+    local function kreis(x, y)
+        gc:setColorRGB(255, 255, 255); gc:fillArc(x - 3, y - 3, 6, 6, 0, 360)
+        gc:setColorRGB(0, 0, 0); gc:drawArc(x - 3, y - 3, 6, 6, 0, 360)
+    end
+    for _, k in ipairs(knoten) do if k.gelenk then local px, py = P(k); kreis(px, py) end end
+    for _, st in ipairs(staebe) do
+        local k1, k2 = knoten[st.k1], knoten[st.k2]
+        if k1 and k2 and not st.is_virtual then
+            local x1, y1 = P(k1); local x2, y2 = P(k2)
+            local L = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+            if L > 12 then
+                local tx, ty = (x2 - x1) / L, (y2 - y1) / L
+                if st.gelenk_A and not k1.gelenk then kreis(x1 + 5 * tx, y1 + 5 * ty) end
+                if st.gelenk_B and not k2.gelenk then kreis(x2 - 5 * tx, y2 - 5 * ty) end
+            end
+        end
+    end
+    -- Stabnummern mit Pfeil der x-Richtung
+    schrift(gc, "sansserif", "r", 7)
+    for i, st in ipairs(staebe) do
+        local k1, k2 = knoten[st.k1], knoten[st.k2]
+        if k1 and k2 and not st.is_virtual then
+            local x1, y1 = P(k1); local x2, y2 = P(k2)
+            local L = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+            if L > 1 then
+                local tx, ty = (x2 - x1) / L, (y2 - y1) / L
+                local nx, ny = ty, -tx
+                local mx, my = (x1 + x2) / 2, (y1 + y2) / 2
+                gc:setColorRGB(110, 110, 110)
+                pfeilSpitze(gc, mx + nx * 5 - tx * 7, my + ny * 5 - ty * 7, mx + nx * 5 + tx * 7, my + ny * 5 + ty * 7, 3)
+                local t = tostring(i)
+                local w, hh = gc:getStringWidth(t), zh(11)
+                local bx, by = mx + nx * (9 + hh / 2), my + ny * (9 + hh / 2)
+                gc:setColorRGB(255, 255, 255); gc:fillRect(bx - w / 2 - 2, by - hh / 2, w + 4, hh)
+                gc:setColorRGB(0, 0, 160); gc:drawRect(bx - w / 2 - 2, by - hh / 2, w + 4, hh)
+                gc:drawString(t, bx - w / 2, by - hh / 2)
+            end
+        end
+    end
+    -- Knotennummern grau, gegenueber der Staebe am Knoten
+    schrift(gc, "sansserif", "r", 6)
+    gc:setColorRGB(130, 130, 130)
+    for i, k in ipairs(knoten) do
+        local sx, sy, px, py = 0, 0, P(k)
+        for _, st in ipairs(staebe) do
+            local o = (st.k1 == i) and knoten[st.k2] or ((st.k2 == i) and knoten[st.k1] or nil)
+            if o then
+                local dx, dy = o.x - k.x, o.y - k.y
+                local l = math.sqrt(dx * dx + dy * dy)
+                if l > 1e-9 then sx, sy = sx + dx / l, sy + dy / l end
+            end
+        end
+        local l = math.sqrt(sx * sx + sy * sy)
+        local ux, uy = (l > 1e-6) and -sx / l or -0.7, (l > 1e-6) and -sy / l or -0.7
+        local t = tostring(i)
+        gc:drawString(t, px + ux * 10 - gc:getStringWidth(t) / 2, py + uy * 10 - zh(5))
+    end
+    -- Marken der statisch Ueberzaehligen (KGV), magenta
+    schrift(gc, "sansserif", "b", 7)
+    for _, m in ipairs(marken or {}) do
+        gc:setColorRGB(200, 0, 200)
+        if m.art == "kraft" and knoten[m.knoten] then
+            local px, py = P(knoten[m.knoten])
+            pfeilSpitze(gc, px - 20 * m.fx, py - 20 * m.fy, px - 4 * m.fx, py - 4 * m.fy, 4)
+            gc:drawString(m.text, px - 24 * m.fx - gc:getStringWidth(m.text) / 2, py - 24 * m.fy - zh(6))
+        elseif m.art == "moment" and knoten[m.knoten] then
+            local px, py = P(knoten[m.knoten])
+            drawMoment(gc, px, py, 12, false)
+            gc:drawString(m.text, px + 12, py - 12 - zh(8))
+        elseif (m.art == "gelenk" or m.art == "stab") and staebe[m.stab] then
+            local st = staebe[m.stab]
+            local x1, y1 = P(knoten[st.k1]); local x2, y2 = P(knoten[st.k2])
+            local L = math.max(1, math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2))
+            local tx, ty = (x2 - x1) / L, (y2 - y1) / L
+            local px, py
+            if m.art == "stab" then px, py = (x1 + x2) / 2, (y1 + y2) / 2
+            elseif m.ende == "A" then px, py = x1 + 5 * tx, y1 + 5 * ty
+            else px, py = x2 - 5 * tx, y2 - 5 * ty end
+            gc:drawArc(px - 4, py - 4, 8, 8, 0, 360)
+            gc:drawString(m.text, px - ty * 12 - gc:getStringWidth(m.text) / 2, py + tx * 12 - zh(6))
+        end
+    end
+    gc:setColorRGB(0, 0, 0)
+end
+
+-- ---------------------------------------------------------------- Seiten zeichnen
+local function farbe(gc, f) f = f or SCHWARZ; gc:setColorRGB(f[1], f[2], f[3]) end
+
+-- Formel eines Eintrags (einmal gesetzt je Schriftstufe, Breite und Formelmodus), sonst nil
+local function formelVon(gc, it, kopf, text, breite)
+    if (formelModus or 1) == 0 then return nil end
+    local key = schriftStufe .. ":" .. breite
+    it.fs = it.fs or {}
+    if it.fs.key ~= key then
+        local ok, f
+        if it.rechts then ok, f = pcall(formelSatz.pfeil, gc, kopf, text, it.rechts, breite)
+        else ok, f = pcall(formelSatz.block, gc, kopf, text, breite) end
+        it.fs = { key = key, f = ok and f or nil }
+    end
+    return it.fs.f
+end
+local function formelHoehe(f)
+    local h = 0
+    for _, z in ipairs(f.zeilen) do h = h + z.o + z.u + zh(3) end
+    return h
+end
+
+-- ein Eintrag ab y; liefert das neue y. sichtbar: nur zeichnen, wenn er im Fenster liegt
+local function eintrag(gc, it, x, y, breite, fensterH)
+    local sichtbar = function(h) return y + h >= 0 and y <= fensterH end
+    if it.art == "titel" then
+        y = y + zh(it.klein and 2 or 5)
+        schrift(gc, "sansserif", "b", it.klein and 8 or 9)
+        farbe(gc, it.farbe)
+        if sichtbar(zh(14)) then gc:drawString(it.text, x, y) end
+        schrift(gc, "sansserif", "r", 7)
+        return y + zh(it.klein and 12 or 14)
+    elseif it.art == "text" then
+        schrift(gc, "sansserif", "r", 7)
+        farbe(gc, it.farbe or GRAU)
+        for _, z in ipairs(lgsWeg.umbruch(gc, tostring(it.text), breite)) do
+            if sichtbar(zh(11)) then gc:drawString(z, x, y) end
+            y = y + zh(11)
+        end
+        return y + zh(1)
+    elseif it.art == "gl" then
+        local f = formelVon(gc, it, it.kopf, it.text, breite)
+        farbe(gc, it.farbe)
+        if f then
+            local h = formelHoehe(f)
+            if sichtbar(h) then formelSatz.zeichne(gc, f, x, y) end
+            schrift(gc, "sansserif", "r", 7)
+            return y + h + zh(1)
+        end
+        schrift(gc, "sansserif", "r", 7)
+        local t = ((it.kopf and it.kopf ~= "") and (it.kopf .. " ") or "") .. tostring(it.text)
+            .. (it.rechts and ("  →  " .. it.rechts) or "")
+        for _, z in ipairs(lgsWeg.umbruch(gc, t, breite)) do
+            if sichtbar(zh(11)) then gc:drawString(z, x, y) end
+            y = y + zh(11)
+        end
+        return y + zh(2)
+    elseif it.art == "bild" then
+        local bh = math.max(zh(90), math.min(zh(140), math.floor(breite * 0.45)))
+        if sichtbar(bh) then
+            stWeg.zeichneSystem(gc, x, y, breite, bh, it.marken, it.haupt)
+            gc:setColorRGB(200, 200, 200); gc:drawRect(x, y, breite, bh)
+        end
+        return y + bh + zh(4)
+    elseif it.art == "verlauf" then
+        -- Bild des Verlaufs links (positiv nach unten), Funktion rechts daneben
+        local pw = math.min(zh(110), math.floor(breite * 0.4))
+        local ph = zh(30)
+        local f = formelVon(gc, it, nil, it.text, breite - pw - 8)
+        local fh = f and formelHoehe(f) or zh(11)
+        local h = math.max(ph, fh)
+        if sichtbar(h) then
+            local w = it.werte
+            local m = 0
+            for _, v in ipairs(w) do m = math.max(m, math.abs(v)) end
+            local y0 = y + math.floor(ph / 2)
+            local sk = (m > 1e-12) and (ph / 2 - 3) / m or 0
+            local pts = {}
+            gc:setPen("thin", "smooth")
+            gc:setColorRGB(185, 185, 185)
+            for j, v in ipairs(w) do
+                local px = x + pw * (j - 1) / (#w - 1)
+                local py = y0 + v * sk
+                pts[#pts + 1] = px; pts[#pts + 1] = py
+                if j % 2 == 1 then gc:drawLine(px, y0, px, py) end
+            end
+            gc:setColorRGB(0, 0, 0); gc:drawLine(x, y0, x + pw, y0)
+            farbe(gc, it.farbe)
+            if #pts >= 4 then gc:drawPolyLine(pts) end
+            schrift(gc, "sansserif", "r", 6)
+            gc:setColorRGB(90, 90, 90)
+            gc:drawString(it.name or "", x + 1, y - zh(2))
+            schrift(gc, "sansserif", "r", 7)
+            farbe(gc, SCHWARZ)
+            if f then formelSatz.zeichne(gc, f, x + pw + 8, y + math.max(0, math.floor((ph - fh) / 2)))
+            else gc:drawString(tostring(it.text), x + pw + 8, y) end
+            schrift(gc, "sansserif", "r", 7)
+        end
+        return y + h + zh(4)
+    end
+    return y
+end
+
+-- Ansicht L mit dem Weg; false, wenn keiner da ist (dann das gewohnte LGS)
+function stWeg.zeichne(gc)
+    local seiten = stWeg.seiten
+    if not (stWeg.zeige and seiten and #seiten > 0) then return false end
+    stWeg.seite = math.max(1, math.min(#seiten, stWeg.seite or 1))
+    local seite = seiten[stWeg.seite]
+    local b, h = platform.window:width(), platform.window:height()
+    local t0 = (formelModus == 2 and timer and timer.getMilliSecCounter) and timer.getMilliSecCounter() or nil
+    local y = 6 + (stWeg.scroll or 0)
+    schrift(gc, "sansserif", "r", 7)
+    gc:setColorRGB(0, 0, 0)
+    local kopf = (seite.titel or "") .. "  (Seite " .. stWeg.seite .. " von " .. #seiten
+        .. ((#seiten > 1) and ", links/rechts blaettern)" or ", hoch/runter)")
+    gc:drawString(kopf, 6, y)
+    y = y + zh(14)
+    for _, it in ipairs(seite.items or {}) do y = eintrag(gc, it, 6, y, b - 14, h) end
+    stWeg.hoehe = y - (stWeg.scroll or 0)
+    -- Bildlaufleiste rechts
+    if stWeg.hoehe > h then
+        local anteil = h / stWeg.hoehe
+        local lh = math.max(10, math.floor(h * anteil))
+        local ly = math.floor((-(stWeg.scroll or 0) / stWeg.hoehe) * h)
+        gc:setColorRGB(220, 220, 220); gc:fillRect(b - 4, 0, 3, h)
+        gc:setColorRGB(130, 130, 130); gc:fillRect(b - 4, ly, 3, lh)
+    end
+    if t0 then
+        local t = "[" .. (timer.getMilliSecCounter() - t0) .. " ms]"
+        gc:setColorRGB(200, 0, 0)
+        gc:drawString(t, b - 8 - gc:getStringWidth(t), 6)
+    end
+    gc:setColorRGB(0, 0, 0)
+    return true
+end
+
+-- Pfeiltasten in Ansicht L; true, wenn der Weg sie genommen hat
+function stWeg.pfeil(key)
+    if not (stWeg.zeige and stWeg.seiten and #stWeg.seiten > 0) then return false end
+    local h = (platform and platform.window) and platform.window:height() or 212
+    local n = #stWeg.seiten
+    local unten = math.min(0, h - 10 - (stWeg.hoehe or 0))
+    local function scrolle(d) stWeg.scroll = math.max(unten, math.min(0, (stWeg.scroll or 0) + d)) end
+    if key == "up" then scrolle(30)
+    elseif key == "down" then scrolle(-30)
+    elseif key == "left" then
+        if n > 1 then stWeg.seite = math.max(1, stWeg.seite - 1); stWeg.scroll = 0 else scrolle(h - 30) end
+    elseif key == "right" then
+        if n > 1 then stWeg.seite = math.min(n, stWeg.seite + 1); stWeg.scroll = 0 else scrolle(-(h - 30)) end
+    else return false end
+    return true
+end
+
+-- ---------------------------------------------------------------- Biegelinie (Rand-LGS)
+local KONST = { "c_1", "c_2", "c_3", "c_4", "C_1", "C_2" }
+local function konstName(D, j)
+    if j <= #D.bars * 6 then
+        local d = D.bars[math.floor((j - 1) / 6) + 1]
+        return KONST[(j - 1) % 6 + 1] .. "_" .. d.i
+    end
+    local t = (D.extra and D.extra.names and D.extra.names[j]) or ("x" .. j)
+    return (t:gsub("^u([xy])%(K(%d+)%)$", "u_%1K%2"))
+end
+
+-- Block des Rand-LGS durch Einsetzen loesen wie der GGW-Weg (lgsWeg): immer die Gleichung mit den
+-- wenigsten offenen Konstanten (Koeffizient moeglichst +-1) nach einer Konstante aufloesen und in die
+-- uebrigen einsetzen, zum Schluss von hinten zurueckeinsetzen. Eine Zeile r heisst Summe r.c[j]*x_j + r.k = 0.
+-- Liefert die Zeilen { kopf, text, gruen } oder nil (Grenzwert rleps oder Block zu gross: dann simult).
+local BLOCK_MAX = 16
+local function istNull(t) return t == "0" or tonumber(t) == 0 end
+-- Zeile c*x + k = 0 mit einer Unbekannten, beide Seiten zusammengefasst: "4*c_3_1=-32/3"; nil bei rleps
+local function einzelGleichung(c, k, name)
+    c, k = neuExakt(c), neuExakt("-(" .. (k or "0") .. ")")
+    if c:find(RL_EPS, 1, true) or k:find(RL_EPS, 1, true) then return nil end
+    local links
+    if c == "1" then links = name
+    elseif c == "-1" then links = "-" .. name
+    elseif c:find("[%+%-]", 2) then links = "(" .. c .. ")*" .. name
+    else links = c .. "*" .. name end
+    return links .. "=" .. k
+end
+local function blockEinsetzen(D, bl, nummer, wert, weiter)
+    if #bl.unbek > BLOCK_MAX then return nil end
+    local formen = {}
+    for _, r in ipairs(bl.zeilen) do
+        local f = { c = {}, k = neuExakt(r.k or "0"), nr = nummer(r.idx) }
+        if f.k:find(RL_EPS, 1, true) then return nil end
+        for _, j in ipairs(bl.unbek) do
+            if r.c[j] then
+                local c = neuExakt(r.c[j])
+                if c:find(RL_EPS, 1, true) then return nil end
+                if not istNull(c) then f.c[j] = c end
+            end
+        end
+        formen[#formen + 1] = f
+    end
+    local rest = {}
+    for _, j in ipairs(bl.unbek) do rest[#rest + 1] = j end
+    table.sort(rest)
+    local function ohne(liste, j)
+        for i, x in ipairs(liste) do if x == j then table.remove(liste, i); return end end
+    end
+    -- r + Summe d_w*x_w als Text fuer den Formelsatz
+    local function ausdruck(r, d)
+        local s = istNull(r) and "" or r
+        for _, w in ipairs(rest) do
+            local dw = d[w]
+            if dw and not istNull(dw) then
+                local name = konstName(D, w)
+                if dw == "1" then s = s .. "+" .. name
+                elseif dw == "-1" then s = s .. "-" .. name
+                elseif dw:find("[%+%-]", 2) then s = s .. "+(" .. dw .. ")*" .. name
+                elseif dw:sub(1, 1) == "-" then s = s .. "-" .. dw:sub(2) .. "*" .. name
+                else s = s .. "+" .. dw .. "*" .. name end
+            end
+        end
+        s = s:gsub("^%+", "")
+        return (s == "") and "0" or s
+    end
+    local zeilen, aufgeloest, benutzt, fertig = {}, {}, {}, {}
+    while #formen > 0 and #rest > 0 do
+        local wi, wv, wscore = nil, nil, math.huge
+        for i, f in ipairs(formen) do
+            local n = 0
+            for _, w in ipairs(rest) do if f.c[w] then n = n + 1 end end
+            for _, w in ipairs(rest) do
+                local c = f.c[w]
+                if c then
+                    local s = n * 10 + ((c == "1" or c == "-1") and 0 or 1)
+                    if s < wscore then wi, wv, wscore = i, w, s end
+                end
+            end
+        end
+        if not wi then break end
+        weiter("Loesungsweg: " .. konstName(D, wv) .. " durch Einsetzen")
+        local f = table.remove(formen, wi)
+        ohne(rest, wv)
+        local cu = f.c[wv]
+        local mit = (#benutzt > 0) and (" mit " .. table.concat(benutzt, ", ")) or ""
+        local allein = true
+        for _, w in ipairs(rest) do if f.c[w] then allein = false end end
+        if allein then
+            -- nur noch diese Konstante offen: Wert steht direkt fest (kein Zurueckeinsetzen noetig)
+            zeilen[#zeilen + 1] = { kopf = "aus " .. f.nr .. mit .. ":", text = konstName(D, wv) .. "=" .. wert(wv), gruen = true }
+            fertig[wv] = true
+            for _, h in ipairs(formen) do
+                if h.c[wv] then
+                    h.k = neuExakt("(" .. h.k .. ")+(" .. h.c[wv] .. ")*(" .. wert(wv) .. ")")
+                    h.c[wv] = nil
+                end
+            end
+            if #rest > 0 then benutzt[#benutzt + 1] = f.nr end
+        else
+            local a = { v = wv, nr = f.nr, d = {} }
+            local r = istNull(f.k) and "0" or neuExakt("-(" .. f.k .. ")/(" .. cu .. ")")
+            for _, w in ipairs(rest) do
+                if f.c[w] then a.d[w] = neuExakt("-(" .. f.c[w] .. ")/(" .. cu .. ")") end
+            end
+            zeilen[#zeilen + 1] = { kopf = "aus " .. f.nr .. mit .. ":", text = konstName(D, wv) .. "=" .. ausdruck(r, a.d) }
+            aufgeloest[#aufgeloest + 1] = a
+            benutzt[#benutzt + 1] = f.nr
+            -- in die uebrigen Gleichungen einsetzen
+            for _, h in ipairs(formen) do
+                local hu = h.c[wv]
+                if hu then
+                    for _, w in ipairs(rest) do
+                        if f.c[w] then
+                            local t = neuExakt("(" .. (h.c[w] or "0") .. ")-(" .. hu .. ")*(" .. f.c[w] .. ")/(" .. cu .. ")")
+                            h.c[w] = (not istNull(t)) and t or nil
+                        end
+                    end
+                    if not istNull(f.k) then h.k = neuExakt("(" .. h.k .. ")-(" .. hu .. ")*(" .. f.k .. ")/(" .. cu .. ")") end
+                    h.c[wv] = nil
+                end
+            end
+        end
+    end
+    -- zurueckeinsetzen, von hinten (die Werte stehen schon fest)
+    for i = #aufgeloest, 1, -1 do
+        local a = aufgeloest[i]
+        weiter("Loesungsweg: " .. konstName(D, a.v) .. " zurueckeinsetzen")
+        zeilen[#zeilen + 1] = { kopf = "in " .. a.nr .. ":", text = konstName(D, a.v) .. "=" .. wert(a.v), gruen = true }
+        fertig[a.v] = true
+    end
+    for _, j in ipairs(bl.unbek) do if not fertig[j] then return nil end end
+    return zeilen
+end
+
+-- Namen aus randbed fuer den Formelsatz: "EIw1''(x1=l)" -> "EI*w''_1(l)", "ux(K3)" -> "u_xK3"
+function stWeg.formelName(t)
+    t = tostring(t)
+    t = t:gsub("u([xy])%(K(%d+)%)", "u_%1K%2")
+    t = t:gsub("E([IA])([wu])(%d)", "E%1*%2%3")
+    t = t:gsub("(%a)(%d+)('*)(%b())", function(a, n, p, k)
+        local innen = k:sub(2, -2):match("^x%d+=(.*)$")
+        if not innen then return nil end
+        return a .. p .. "_" .. n .. "(" .. innen .. ")"
+    end)
+    return t
+end
+
+function stWeg.rechneBiegelinie()
+    if KGV_Zustand and KGV_Zustand ~= -1 then applyKGVZustand(-1); KGV_Zustand = -1 end
+    randWegSammeln, randWegDaten = true, nil
+    fortschrittBereich(0, 0.55)
+    local ok = neuRandLGS()
+    fortschrittBereichEnde()
+    randWegSammeln = false
+    local D = randWegDaten
+    randWegDaten = nil
+    if not ok or not D then error(tostring(meldungText or "Rand-LGS fehlgeschlagen"), 0) end
+    fortschrittBereich(0.55, 1)
+    local seiten = stWeg.seitenBiegelinie(D)
+    fortschrittBereichEnde()
+    return seiten
+end
+
+function stWeg.seitenBiegelinie(D)
+    local items = {}
+    local function dazu(it) items[#items + 1] = it end
+    local function T(t, f) dazu({ art = "text", text = t, farbe = f }) end
+    local function G(kopf, t, f) dazu({ art = "gl", kopf = kopf, text = t, farbe = f }) end
+    local wertSp = {}
+    local function V(j)
+        if not wertSp[j] then wertSp[j] = neuExakt(D.values[j] or "0") end
+        return wertSp[j]
+    end
+    local nb = #D.bars
+    local nSchritte = 2 * nb + #D.texts + 1 + #D.rows
+    for _, bl in ipairs(D.bloecke or {}) do nSchritte = nSchritte + 2 * #bl.unbek end
+    local schritt = 0
+    local function weiter(text) schritt = schritt + 1; fortschritt(schritt, nSchritte, text) end
+    dazu({ art = "bild" })
+    T("Stabnummern im Kasten, Knotennummern grau. Der Pfeil neben dem Stab zeigt die Richtung von x (Anfang zum Ende).")
+    -- Ansatz
+    dazu({ art = "titel", text = "Ansatz je Stab" })
+    for _, d in ipairs(D.bars) do
+        weiter("Loesungsweg: Ansatz Stab " .. d.i)
+        local i = d.i
+        local w, u
+        if d.starrI and D.direkt then
+            w = "w_" .. i .. "(x)=c_3_" .. i .. "*x+c_4_" .. i .. (d.kTs and ("-(" .. d.kTs .. ")*x^2/2") or "")
+        else
+            local wp = (d.wp ~= "0") and neuExakt(d.wp) or "0"
+            w = "EI*w_" .. i .. "(x)=" .. ((wp ~= "0") and (wp .. "+") or "") .. "c_1_" .. i .. "*x^3/6+c_2_" .. i
+                .. "*x^2/2+c_3_" .. i .. "*x+c_4_" .. i
+        end
+        if d.starr and D.direkt then
+            u = "u_" .. i .. "(x)=C_2_" .. i .. (d.eTs and ("+(" .. d.eTs .. ")*x") or "")
+        else
+            local up = (d.up ~= "0") and neuExakt(d.up) or "0"
+            u = "EA*u_" .. i .. "(x)=" .. ((up ~= "0") and (up .. "+") or "") .. "C_1_" .. i .. "*x+C_2_" .. i
+        end
+        G("Stab " .. i .. ":", w)
+        G(nil, u, GRAU)
+    end
+    T("Daraus: M=-EI*w'', Q=-EI*w''', N=EA*u', Verdrehung = -w'.")
+    -- Bedingungen, gruppiert wie randbed (w und u getrennt, wenn das LGS zerfaellt)
+    local gruppen, gesehen = {}, {}
+    local function gruppe(titel) local g = { titel = titel, liste = {} }; gruppen[#gruppen + 1] = g; return g end
+    local function nimm(g, i, text)
+        if not gesehen[i] then gesehen[i] = true; g.liste[#g.liste + 1] = { i = i, text = text or D.texts[i] } end
+    end
+    if D.durch then
+        local g1 = gruppe("Biegelinie w (diese genuegen)")
+        for _, e in ipairs(D.durch.w) do nimm(g1, e.i, e.text) end
+        local g2 = gruppe("zusaetzlich fuer die Laengslinie u")
+        for _, i in ipairs(D.durch.u) do nimm(g2, i) end
+    elseif D.nurW or D.nurU then
+        local beide = D.nurW and D.nurU
+        local erst = D.nurW and D.wZeilen or D.uZeilen
+        local g1 = gruppe(beide and "nur Biegelinie w" or (D.nurW and "Biegelinie w (diese genuegen)" or "Laengslinie u (diese genuegen)"))
+        local g2 = gruppe(beide and "nur Laengslinie u" or (D.nurW and "zusaetzlich fuer die Laengslinie u" or "zusaetzlich fuer die Biegelinie w"))
+        for i = 1, #D.texts do if erst[i] then nimm(g1, i) end end
+        if beide then for i = 1, #D.texts do if D.uZeilen[i] then nimm(g2, i) end end end
+        for i = 1, #D.texts do nimm(g2, i) end
+    else
+        gruppe(nil)
+    end
+    for i = 1, #D.texts do nimm(gruppen[#gruppen], i) end
+    local nr, zaehler = {}, 0
+    for _, g in ipairs(gruppen) do
+        if g.titel then dazu({ art = "titel", text = g.titel }) end
+        for _, rand in ipairs({ true, false }) do
+            local erste = true
+            for _, e in ipairs(g.liste) do
+                local c = D.conds[e.i]
+                if (c.rand and true or false) == rand then
+                    if erste then
+                        dazu({ art = "titel", text = rand and "Randbedingungen" or "Uebergangsbedingungen", klein = g.titel ~= nil })
+                        erste = false
+                    end
+                    zaehler = zaehler + 1
+                    nr[e.i] = zaehler
+                    weiter("Loesungsweg: Bedingung " .. zaehler)
+                    G("(" .. zaehler .. ") K" .. tostring(c.knoten) .. ":", stWeg.formelName(e.text))
+                end
+            end
+        end
+    end
+    -- Loesungsweg: erst die Konstanten aus Bedingungen mit einer Unbekannten, dann die Bloecke, dann
+    -- die Konstanten, die nur in einer Bedingung stehen (am Schluss aus dieser nachgerechnet)
+    dazu({ art = "titel", text = "Loesungsweg" })
+    local function nummer(idx) return "(" .. tostring(nr[idx] or idx) .. ")" end
+    local einzeln = {}
+    for _, r in ipairs(D.rows) do if r.quelle then einzeln[#einzeln + 1] = r end end
+    table.sort(einzeln, function(a, b) return (a.schritt or 0) < (b.schritt or 0) end)
+    if #einzeln > 0 then
+        T("Bedingungen mit nur einer offenen Konstante (bekannte Werte eingesetzt) liefern sie direkt:")
+        for _, r in ipairs(einzeln) do
+            local j = r.quelle
+            local name, wert = konstName(D, j), V(j)
+            local gl = r.c and r.c[j] and einzelGleichung(r.c[j], r.k, name)
+            if gl and gl ~= name .. "=" .. wert then
+                weiter("Loesungsweg: " .. name)
+                dazu({ art = "gl", kopf = "aus " .. nummer(r.idx) .. ":", text = gl, rechts = name .. "=" .. wert, farbe = GRUEN })
+            else
+                G("aus " .. nummer(r.idx) .. ":", name .. "=" .. wert, GRUEN)
+            end
+        end
+    end
+    for bi, bl in ipairs(D.bloecke or {}) do
+        local nrs = {}
+        for _, r in ipairs(bl.zeilen) do nrs[#nrs + 1] = nummer(r.idx) end
+        local kopf = ((#D.bloecke > 1) and ("Block " .. bi .. ": ") or "") .. "Gleichungssystem aus " .. table.concat(nrs, ", ")
+            .. " fuer " .. #bl.unbek .. " Konstanten"
+        local weg = blockEinsetzen(D, bl, nummer, V, weiter)
+        if weg then
+            T(kopf .. ". Eine Gleichung nach einer Konstante aufloesen, in die uebrigen einsetzen, zum Schluss zurueckeinsetzen:")
+            for _, z in ipairs(weg) do G(z.kopf, z.text, z.gruen and GRUEN or nil) end
+        else
+            T(kopf .. ((#bl.unbek > BLOCK_MAX) and (" (mehr als " .. BLOCK_MAX .. ", daher mit simult):") or " (mit simult):"))
+            for _, j in ipairs(bl.unbek) do G(nil, konstName(D, j) .. "=" .. V(j), GRUEN) end
+        end
+    end
+    if D.vorab and #D.vorab > 0 then
+        T("Zum Schluss jeweils aus der Bedingung, in der die Konstante als einzige noch offen ist:")
+        for k = #D.vorab, 1, -1 do
+            local e = D.vorab[k]
+            G("aus " .. nummer(e.r.idx) .. ":", konstName(D, e.j) .. "=" .. V(e.j), GRUEN)
+        end
+    end
+    -- Ergebnis je Stab
+    dazu({ art = "titel", text = "Ergebnis je Stab" })
+    for _, d in ipairs(D.bars) do
+        weiter("Loesungsweg: Ergebnis Stab " .. d.i)
+        local i, b = d.i, d.base
+        local function v(s) return "(" .. (D.values[b + s] or "0") .. ")" end
+        G("Stab " .. i .. ":", (d.ewStarr and "w_" or "EI*w_") .. i .. "(x)=" .. neuExakt(d.ew or "0"))
+        G(nil, "M_" .. i .. "(x)=" .. neuExakt("-((" .. (d.wp2x or "0") .. ")+" .. v(1) .. "*x+" .. v(2) .. ")"))
+        G(nil, "Q_" .. i .. "(x)=" .. neuExakt("-" .. v(1) .. "-(" .. (d.iqx or "0") .. ")"))
+        G(nil, "N_" .. i .. "(x)=" .. neuExakt(v(5) .. "-(" .. (d.inx or "0") .. ")"))
+        G(nil, (d.euStarr and "u_" or "EA*u_") .. i .. "(x)=" .. neuExakt(d.eu or "0"), GRAU)
+    end
+    T("Exportiert wie beim Rand-LGS: wneu_i(x), uneu_i(x), wv_i(x), uv_i(x), randbed.")
+    return { { titel = "Biegelinie: Rand- und Uebergangsbedingungen", items = items } }
+end
+
+-- ---------------------------------------------------------------- KGV mit Koppeltafeln
+-- Verlauf von M und N eines Stabes im aktuellen FEM-Zustand: Polynom c (bis x^3, x lokal ab Stabanfang)
+-- wie beim Zeichnen; bei Lasten als Formel (CAS-Anteil) zusaetzlich Stuetzwerte pts.
+function stWeg.stabVerlauf(st)
+    local k1, k2 = knoten[st.k1], knoten[st.k2]
+    local dx, dy = k2.x - k1.x, k2.y - k1.y
+    local L = math.sqrt(dx * dx + dy * dy)
+    local v = { L = L }
+    if L <= 1e-12 then return v end
+    if st.is_cut then
+        v.M = { c = { 0, 0, 0, 0 } }
+        v.N = { c = { st.x_nA or 0, 0, 0, 0 } }
+        return v
+    end
+    local c_val, s_val = dx / L, -dy / L
+    local eff_gx = (st.gx or 0) * (st.gx_proj and math.abs(s_val) or 1)
+    local eff_gy = (st.gy or 0) * (st.gy_proj and math.abs(c_val) or 1)
+    local n_add, q_add = eff_gx * c_val - eff_gy * s_val, eff_gx * s_val + eff_gy * c_val
+    local sl = st.s_local or { 0, 0, 0, 0, 0, 0 }
+    local N0, Q0, M0 = -sl[1], -sl[2], -sl[3]
+    local qA, qB = (st.q or 0) + (st.q_A or 0) + q_add, (st.q or 0) + (st.q_B or 0) + q_add
+    local nA, nB = (st.n or 0) + (st.n_A or 0) + n_add, (st.n or 0) + (st.n_B or 0) + n_add
+    if st.q_in_cas then qA, qB = 0, 0 end
+    if st.n_in_cas then nA, nB = 0, 0 end
+    v.M = { c = { M0, Q0 - (st.m or 0), -qA / 2, -(qB - qA) / (6 * L) } }
+    v.N = { c = { N0, -nA, -(nB - nA) / (2 * L), 0 } }
+    local np = ptsBiegelinie or 20
+    if (st.q_in_cas and st.M_cas_pts and #st.M_cas_pts > 0) or (st.m_str and st.m_str:hasx()) then
+        v.M.pts = {}
+        for j = 0, np do v.M.pts[j + 1] = polyWert(v.M.c, L * j / np) - ((st.M_cas_pts and st.M_cas_pts[j + 1]) or 0) end
+    end
+    if st.n_in_cas and st.N_cas_pts and #st.N_cas_pts > 0 then
+        v.N.pts = {}
+        for j = 0, np do v.N.pts[j + 1] = polyWert(v.N.c, L * j / np) - (st.N_cas_pts[j + 1] or 0) end
+    end
+    return v
+end
+
+local function wertBei(f, L, x)
+    if f.pts then
+        local n = #f.pts - 1
+        local t = math.max(0, math.min(n, x / L * n))
+        local j = math.min(n - 1, math.floor(t))
+        local r = t - j
+        return f.pts[j + 1] * (1 - r) + f.pts[j + 2] * r
+    end
+    return polyWert(f.c, x)
+end
+
+-- Form eines Verlaufs fuer die Koppeltafel: null, lin (Trapez a, b), par (Trapez plus quadratische
+-- Parabel mit Stich f), allg (kubisch oder Formel: Integral ausgewertet)
+local function form(f, L)
+    if not f then return { typ = "null" } end
+    if f.pts then
+        local m = 0
+        for _, p in ipairs(f.pts) do m = math.max(m, math.abs(p)) end
+        if m < 1e-9 then return { typ = "null" } end
+        return { typ = "allg", f = f, L = L }
+    end
+    local c = f.c
+    local a, b = c[1], polyWert(c, L)
+    local skala = math.max(math.abs(a), math.abs(b), math.abs(c[2]) * L, math.abs(c[3]) * L * L, math.abs(c[4]) * L ^ 3)
+    if skala < 1e-9 then return { typ = "null" } end
+    local tol = 1e-7 * skala
+    if math.abs(c[4]) * L ^ 3 > tol then return { typ = "allg", f = f, L = L } end
+    local function z(v) return (math.abs(v) <= tol) and 0 or v end
+    local stich = -c[3] * L * L / 4
+    return { typ = (math.abs(stich) > tol) and "par" or "lin", a = z(a), b = z(b), f = z(stich), L = L }
+end
+
+-- Integral A*B ueber den Stab numerisch (Gauss mit 5 Punkten je Teilstueck, Stuetzwerte: 20 Teilstuecke)
+local GX = { 0, -0.5384693101056831, 0.5384693101056831, -0.9061798459386640, 0.9061798459386640 }
+local GW = { 0.5688888888888889, 0.4786286704993665, 0.4786286704993665, 0.2369268850561891, 0.2369268850561891 }
+local function numIntegral(fa, fb, L)
+    local teile = (fa.pts or fb.pts) and math.max(20, (fa.pts and #fa.pts or 0) - 1, (fb.pts and #fb.pts or 0) - 1) or 1
+    local h, s = L / teile, 0
+    for t = 0, teile - 1 do
+        for g = 1, 5 do
+            local x = (t + 0.5) * h + GX[g] * h / 2
+            s = s + GW[g] * h / 2 * wertBei(fa, L, x) * wertBei(fb, L, x)
+        end
+    end
+    return s
+end
+
+-- Trapez (a, b) mal Trapez (c, d) nach der Koppeltafel: Text mit eingesetzten Werten und Wert
+local function linArt(a, b, tol)
+    if math.abs(a) <= tol and math.abs(b) <= tol then return "0" end
+    if math.abs(a - b) <= tol then return "R" end
+    if math.abs(b) <= tol then return "DA" end
+    if math.abs(a) <= tol then return "DB" end
+    return "T"
+end
+local RANG = { R = 1, DA = 2, DB = 2, T = 3 }
+function stWeg.linKoppel(L, a, b, c, d)
+    local tol = 1e-7 * math.max(math.abs(a), math.abs(b), math.abs(c), math.abs(d))
+    local A, B = linArt(a, b, tol), linArt(c, d, tol)
+    if A == "0" or B == "0" then return nil end
+    if RANG[A] > RANG[B] then a, b, c, d, A, B = c, d, a, b, B, A end
+    local Ls = stF(L)
+    local wert = L / 6 * (a * (2 * c + d) + b * (c + 2 * d))
+    local t
+    if A == "R" and B == "R" then t = Ls .. "*" .. stF(a) .. "*" .. stF(c)
+    elseif A == "R" and B ~= "T" then t = Ls .. "/2*" .. stF(a) .. "*" .. stF((B == "DA") and c or d)
+    elseif A == "R" then t = Ls .. "/2*" .. stF(a) .. "*(" .. stF(c) .. "+" .. stF(d) .. ")"
+    elseif B ~= "T" then
+        local va, vc = (A == "DA") and a or b, (B == "DA") and c or d
+        t = Ls .. ((A == B) and "/3*" or "/6*") .. stF(va) .. "*" .. stF(vc)
+    elseif A == "DA" then t = Ls .. "/6*" .. stF(a) .. "*(2*" .. stF(c) .. "+" .. stF(d) .. ")"
+    elseif A == "DB" then t = Ls .. "/6*" .. stF(b) .. "*(" .. stF(c) .. "+2*" .. stF(d) .. ")"
+    else t = Ls .. "/6*(" .. stF(a) .. "*(2*" .. stF(c) .. "+" .. stF(d) .. ")+" .. stF(b) .. "*(" .. stF(c) .. "+2*" .. stF(d) .. "))" end
+    return t, wert
+end
+-- Trapez (a, b) mal quadratische Parabel mit Stich f
+function stWeg.parKoppel(L, a, b, f)
+    local tol = 1e-7 * math.max(math.abs(a), math.abs(b))
+    local A = linArt(a, b, tol)
+    if A == "0" or math.abs(f) < 1e-14 then return nil end
+    local Ls = stF(L)
+    local wert = L / 3 * f * (a + b)
+    if A == "R" then return "2/3*" .. Ls .. "*" .. stF(a) .. "*" .. stF(f), wert end
+    if A ~= "T" then return Ls .. "/3*" .. stF((A == "DA") and a or b) .. "*" .. stF(f), wert end
+    return Ls .. "/3*" .. stF(f) .. "*(" .. stF(a) .. "+" .. stF(b) .. ")", wert
+end
+-- Integral ueber den Stab: { text (Koppeltafel mit Werten, nil bei numerisch), wert } oder nil (ein Faktor 0)
+local function koppel(fa, fb, L)
+    local A, B = form(fa, L), form(fb, L)
+    if A.typ == "null" or B.typ == "null" then return nil end
+    if A.typ == "par" and B.typ ~= "par" then A, B = B, A end
+    if A.typ == "lin" and (B.typ == "lin" or B.typ == "par") then
+        local t1, w1 = stWeg.linKoppel(L, A.a, A.b, B.a, B.b)
+        local t2, w2
+        if B.typ == "par" then t2, w2 = stWeg.parKoppel(L, A.a, A.b, B.f) end
+        if not t1 and not t2 then return nil end
+        local text = (t1 and t2) and (t1 .. "+" .. t2) or (t1 or t2)
+        return { text = text, wert = (w1 or 0) + (w2 or 0), teile = (t1 and t2) and 2 or 1 }
+    end
+    return { wert = numIntegral(fa, fb, L) }
+end
+
+-- Gauss-Elimination; nil bei singulaerer Matrix
+local function loese(D, r)
+    local n = #D
+    local M = {}
+    for i = 1, n do
+        M[i] = {}
+        for j = 1, n do M[i][j] = D[i][j] end
+        M[i][n + 1] = r[i]
+    end
+    for k = 1, n do
+        local p, best = k, math.abs(M[k][k])
+        for i = k + 1, n do if math.abs(M[i][k]) > best then p, best = i, math.abs(M[i][k]) end end
+        if best < 1e-300 then return nil end
+        M[k], M[p] = M[p], M[k]
+        for i = k + 1, n do
+            local f = M[i][k] / M[k][k]
+            for j = k, n + 1 do M[i][j] = M[i][j] - f * M[k][j] end
+        end
+    end
+    local x = {}
+    for i = n, 1, -1 do
+        local s = M[i][n + 1]
+        for j = i + 1, n do s = s - M[i][j] * x[j] end
+        x[i] = s / M[i][i]
+    end
+    return x
+end
+
+-- Beschreibung und Bildmarke eines statisch Ueberzaehligen
+local function xBeschreibung(x, i)
+    local name = "X" .. i
+    if x.typ == "lager_x" or x.typ == "lager_y" then
+        local k = knoten[x.knoten]
+        local w = math.rad(k.winkel or 0)
+        local fx, fy
+        if x.typ == "lager_x" then fx, fy = math.cos(w), -math.sin(w) else fx, fy = math.sin(w), math.cos(w) end
+        return name .. ": Lagerkraft bei " .. getSuppLetter(x.knoten) .. " (Knoten " .. x.knoten .. "), Richtung wie der Pfeil",
+            { art = "kraft", knoten = x.knoten, fx = fx, fy = fy, text = name }
+    elseif x.typ == "lager_m" then
+        return name .. ": Einspannmoment bei " .. getSuppLetter(x.knoten) .. " (Knoten " .. x.knoten .. "), gegen den Uhrzeigersinn",
+            { art = "moment", knoten = x.knoten, text = name }
+    elseif x.typ == "gelenk_A" or x.typ == "gelenk_B" then
+        local A = x.typ == "gelenk_A"
+        return name .. ": Moment im eingebauten Gelenk am " .. (A and "Anfang" or "Ende") .. " von Stab " .. x.stab,
+            { art = "gelenk", stab = x.stab, ende = A and "A" or "B", text = name }
+    elseif x.typ == "pendel_n" then
+        return name .. ": Normalkraft im geschnittenen Pendelstab " .. x.stab, { art = "stab", stab = x.stab, text = name }
+    end
+    return name, nil
+end
+
+function stWeg.rechneKGV()
+    if symbolischer_modus then error("Der KGV-Weg rechnet mit Zahlen: im symbolischen Modus bitte die Biegelinie waehlen.", 0) end
+    for i, st in ipairs(staebe) do
+        if (st.bogen_r or 0) ~= 0 then error("Stab " .. i .. ": Boegen sind im KGV-Weg nicht moeglich.", 0) end
+    end
+    if not systemBerechnet then
+        fortschrittBereich(0, 0.2)
+        starteBerechnung()
+        fortschrittBereichEnde()
+        if not systemBerechnet then error("Das System liess sich nicht berechnen.", 0) end
+        stWeg.sichern()   -- berechnetes System ist ab jetzt der Stand, auf den zurueckgesetzt wird
+    end
+    if warnungKinematisch then error("Das System ist kinematisch.", 0) end
+    -- Hauptsystem: wie Auto-KGV (das Originalsystem muss dafuer vollstaendig sein)
+    if KGV_Zustand ~= -1 then applyKGVZustand(-1) end
+    KGV_Zustand = -1
+    if not (autoKGV and #X_Werte > 0) then findeAutoHauptsystem() end
+    local n = #X_Werte
+    if n == 0 then error("Kein Hauptsystem gefunden: das System ist statisch bestimmt.", 0) end
+    -- Zustaende 0 (Last) und 1..n (X_i = 1): Verlaeufe je Stab und FEM-Klaffungen
+    local Z, gap = {}, {}
+    fortschrittBereich(0.2, 0.75)
+    for k = 0, n do
+        fortschritt(k, n + 1, "KGV: Zustand " .. k .. " von " .. n)
+        applyKGVZustand(k)
+        rechneAktuellesSystem()
+        if warnungKinematisch then error("Hauptsystem im Zustand " .. k .. " kinematisch.", 0) end
+        local u = berechneSystemGleichungen(false)
+        Z[k] = {}
+        for j, st in ipairs(staebe) do
+            if not st.is_virtual then Z[k][j] = stWeg.stabVerlauf(st) end
+        end
+        gap[k] = {}
+        for i, xv in ipairs(X_Werte) do gap[k][i] = u and kgvKlaffung(xv, u) or 0 end
+    end
+    fortschrittBereichEnde()
+    -- Originalsystem fuer die Kontrolle
+    applyKGVZustand(-1)
+    rechneAktuellesSystem()
+    local orig = {}
+    for j, st in ipairs(staebe) do if not st.is_virtual then orig[j] = stWeg.stabVerlauf(st) end end
+    fortschrittBereich(0.75, 1)
+    local seiten = stWeg.seitenKGV(Z, gap, orig)
+    fortschrittBereichEnde()
+    return seiten
+end
+
+function stWeg.seitenKGV(Z, gap, orig)
+    local n = #X_Werte
+    local seiten = {}
+    local function idx(i, k) return (n >= 10) and (i .. "_" .. k) or (i .. k) end
+    -- Relevanz und Bezugssteifigkeit
+    local relM, relN = {}, {}
+    local refEI, gleichEI, refEA, gleichEA = nil, true, nil, true
+    for j, st in ipairs(staebe) do
+        if Z[0][j] and Z[0][j].L > 1e-12 then
+            local mAn, nAn = false, false
+            for k = 0, n do
+                local v = Z[k][j]
+                if v.M and form(v.M, v.L).typ ~= "null" then mAn = true end
+                if v.N and form(v.N, v.L).typ ~= "null" then nAn = true end
+            end
+            relM[j] = mAn and not st.is_cut and not stabBiegesteif(st) and (st.EI or 0) > 0
+            relN[j] = nAn and not stabDehnsteif(st) and (st.EA or 0) > 0
+            if relM[j] then
+                if not refEI then refEI = st.EI elseif math.abs(st.EI - refEI) > 1e-9 * refEI then gleichEI = false end
+            end
+            if relN[j] then
+                if not refEA then refEA = st.EA elseif math.abs(st.EA - refEA) > 1e-9 * refEA then gleichEA = false end
+            end
+        end
+    end
+    -- Bezug: EI (Biegung vorhanden) sonst EA (Fachwerk)
+    local ref, refName, refGleich = refEI, "EI", gleichEI
+    if not ref then ref, refName, refGleich = (refEA or 1), "EA", gleichEA end
+    local kname = refGleich and refName or (refName .. "_c")
+    -- Seite 1: System und Hauptsystem
+    do
+        local items, marken = {}, {}
+        local beschr = {}
+        for i, x in ipairs(X_Werte) do
+            local t, m = xBeschreibung(x, i)
+            beschr[i] = t
+            if m then marken[#marken + 1] = m end
+        end
+        local haupt = {}
+        for i, x in ipairs(X_Werte) do haupt[i] = { typ = x.typ, knoten = x.knoten, stab = x.stab } end
+        items[#items + 1] = { art = "titel", text = "System", klein = true }
+        items[#items + 1] = { art = "bild" }
+        items[#items + 1] = { art = "titel", text = "Hauptsystem", klein = true }
+        items[#items + 1] = { art = "bild", marken = marken, haupt = haupt }
+        items[#items + 1] = { art = "text", text = "System " .. n .. "-fach statisch unbestimmt. Im Hauptsystem sind diese Bindungen geloest und durch X_i ersetzt (magenta):", farbe = SCHWARZ }
+        for i = 1, n do items[#items + 1] = { art = "text", text = beschr[i], farbe = { 160, 0, 160 } } end
+        items[#items + 1] = { art = "text", text = "Zustand 0: die Lasten am Hauptsystem. Zustand i: nur X_i = 1." }
+        items[#items + 1] = { art = "gl", text = "δ_ik=integral(M_i*M_k/EI,x)+integral(N_i*N_k/EA,x)" }
+        items[#items + 1] = { art = "text", text = "Querkraftverformung vernachlaessigt. Stabnummern im Kasten, Pfeil: Richtung von x."
+            .. " Jede Stabseite zeigt die Verlaeufe aller Zustaende (positiv nach unten) und die Anteile des Stabes, mit "
+            .. kname .. " multipliziert." }
+        if not refGleich then
+            items[#items + 1] = { art = "text", text = kname .. " = " .. stZahl(ref) .. " (Bezug); Staebe mit anderer Steifigkeit bekommen den Faktor "
+                .. kname .. "/" .. refName .. "_j." }
+        end
+        seiten[1] = { titel = "KGV: System und Hauptsystem", items = items }
+    end
+    -- Seiten je Stab
+    local anteile = {}   -- anteile["ik"] = { { j, wert } }, k = 0: Lastglied
+    local function merke(i, k, j, w)
+        local key = i .. ":" .. k
+        anteile[key] = anteile[key] or {}
+        table.insert(anteile[key], { j = j, wert = w })
+    end
+    local stabNr = {}
+    for j in ipairs(staebe) do if relM[j] or relN[j] then stabNr[#stabNr + 1] = j end end
+    for nr, j in ipairs(stabNr) do
+        fortschritt(nr - 1, #stabNr + 1, "KGV: Seite zu Stab " .. j)
+        local st = staebe[j]
+        local L = Z[0][j].L
+        local items = {}
+        local info = "L = " .. stZahl(L)
+        if relM[j] then info = info .. ", EI = " .. stZahl(st.EI) end
+        if relN[j] then info = info .. ", EA = " .. stZahl(st.EA) end
+        if not relN[j] then info = info .. (stabDehnsteif(st) and " (dehnstarr: N ohne Anteil)" or "") end
+        items[#items + 1] = { art = "text", text = info, farbe = SCHWARZ }
+        local function verlauf(feld, k, farbeV)
+            local v = Z[k][j]
+            local f = v[feld]
+            local werte = {}
+            for p = 0, ST_PUNKTE do werte[p + 1] = wertBei(f, L, L * p / ST_PUNKTE) end
+            local name = feld .. "_" .. k
+            local text
+            if form(f, L).typ == "null" then text = name .. "(x)=0"
+            elseif f.pts then
+                -- Last als Formel: Funktion vom CAS (Polynomteil plus Integral der Last)
+                text = name .. "(x)=" .. polyText(f.c)
+                if k == 0 then
+                    local okQ, q = pcall(getEqQ, st, L, fN_export, "(" .. fN_export(L) .. ")")
+                    if okQ and q and feld == "M" then
+                        local ok2, e = pcall(eval_cas_string, polyText(f.c) .. "-integral((" .. q:subx("t") .. ")*(x-t),t,0,x)", true)
+                        if ok2 and e and e ~= "" then text = name .. "(x)=" .. e end
+                    end
+                end
+            else text = name .. "(x)=" .. polyText(f.c) end
+            items[#items + 1] = { art = "verlauf", name = (k == 0) and (feld .. "_0 (Last)") or (feld .. "_" .. k .. " (X" .. k .. "=1)"),
+                werte = werte, text = text, farbe = farbeV }
+        end
+        if relM[j] then
+            items[#items + 1] = { art = "titel", text = "Momente", klein = true }
+            for k = 0, n do verlauf("M", k, FARBE_M) end
+        end
+        if relN[j] then
+            items[#items + 1] = { art = "titel", text = "Normalkraefte", klein = true }
+            for k = 0, n do verlauf("N", k, FARBE_N) end
+        end
+        items[#items + 1] = { art = "titel", text = "Anteile an den δ-Zahlen (mal " .. kname .. ")", klein = true }
+        local fM = relM[j] and ref / st.EI or 0
+        local fN = relN[j] and ref / st.EA or 0
+        local paare = {}
+        for i = 1, n do for k = i, n do paare[#paare + 1] = { i, k } end end
+        for i = 1, n do paare[#paare + 1] = { i, 0 } end
+        local leer = true
+        for _, p in ipairs(paare) do
+            local i, k = p[1], p[2]
+            local kM = relM[j] and koppel(Z[i][j].M, Z[k][j].M, L) or nil
+            local kN = relN[j] and koppel(Z[i][j].N, Z[k][j].N, L) or nil
+            if kM or kN then
+                leer = false
+                local links, mitte, wert = {}, {}, 0
+                local function teil(kp, fak, feld)
+                    local fakT = (math.abs(fak - 1) > 1e-9) and (stF(fak) .. "*") or ""
+                    links[#links + 1] = fakT .. "integral(" .. feld .. "_" .. i .. "*" .. feld .. "_" .. k .. ",x,0," .. stZahl(L) .. ")"
+                    local innen = kp.text or stZahl(kp.wert)
+                    local klammer = (fakT ~= "" and (kp.teile or 1) > 1) or (fakT ~= "" and innen:find("[%+%-]", 2))
+                    mitte[#mitte + 1] = fakT .. (klammer and ("(" .. innen .. ")") or innen)
+                    wert = wert + fak * kp.wert
+                end
+                if kM then teil(kM, fM, "M") end
+                if kN then teil(kN, fN, "N") end
+                local text = kname .. "*δ_" .. idx(i, k) .. "^(" .. j .. ")=" .. table.concat(links, "+")
+                local exakt = (not kM or kM.text) and (not kN or kN.text)
+                if exakt then text = text .. "=" .. table.concat(mitte, "+") end
+                text = text .. "=" .. stZahl(wert)
+                items[#items + 1] = { art = "gl", text = text }
+                if not exakt then
+                    items[#items + 1] = { art = "text", text = "(Verlauf nicht nur Trapez und quadratische Parabel: Integral ausgewertet)" }
+                end
+                merke(i, k, j, wert)
+            end
+        end
+        if leer then items[#items + 1] = { art = "text", text = "Dieser Stab traegt zu keiner δ-Zahl bei." } end
+        seiten[#seiten + 1] = { titel = "KGV: Stab " .. j, items = items }
+    end
+    -- letzte Seite: Summen, Elastizitaetsgleichungen, X, Ueberlagerung, Kontrolle
+    fortschritt(#stabNr, #stabNr + 1, "KGV: Elastizitaetsgleichungen")
+    local items = {}
+    local function dazu(it) items[#items + 1] = it end
+    local hatFeder, hatTemp = false, false
+    for _, k in ipairs(knoten) do if (k.cx or 0) ~= 0 or (k.cy or 0) ~= 0 or (k.cm or 0) ~= 0 then hatFeder = true end end
+    for _, st in ipairs(staebe) do if (st.To or 0) ~= 0 or (st.Tu or 0) ~= 0 then hatTemp = true end end
+    -- FEM-Werte (mit ref multipliziert) zum Vergleich: delta_ik = Klaffung i im Zustand k
+    local fem = function(i, k)
+        if k == 0 then return ref * gap[0][i] end
+        return ref * (gap[k][i] + ((i == k) and kgvEigen(X_Werte[i]) or 0))
+    end
+    local groesst = 0
+    for i = 1, n do for k = 0, n do groesst = math.max(groesst, math.abs(fem(i, k))) end end
+    local D, D0, abweichung = {}, {}, false
+    dazu({ art = "titel", text = "δ-Zahlen (Summe der Stabanteile, mal " .. kname .. ")" })
+    local function summe(i, k)
+        local liste, werte, s = anteile[i .. ":" .. k] or {}, {}, 0
+        for _, a in ipairs(liste) do
+            if math.abs(a.wert) > 1e-12 * math.max(groesst, 1e-12) then werte[#werte + 1] = a.wert end
+            s = s + a.wert
+        end
+        local f = fem(i, k)
+        local rest = f - s
+        local text = kname .. "*δ_" .. idx(i, k) .. "=" .. ((#werte > 1) and (stSumme(werte) .. "=") or "") .. stZahl(s)
+        local wert = s
+        if math.abs(rest) > 1e-6 * math.max(groesst, 1e-12) then
+            if hatFeder or hatTemp then
+                text = kname .. "*δ_" .. idx(i, k) .. "=" .. stSumme(werte) .. ((rest < 0) and "-" or "+") .. stS(math.abs(rest)) .. "=" .. stZahl(f)
+                wert = f
+                dazu({ art = "gl", text = text })
+                dazu({ art = "text", text = "letzter Summand: " .. (hatFeder and "Federn" or "") .. ((hatFeder and hatTemp) and " und " or "")
+                    .. (hatTemp and "Temperatur" or "") .. " (aus der FEM)" })
+                return wert
+            end
+            abweichung = true
+            dazu({ art = "gl", text = text, farbe = ROT })
+            dazu({ art = "text", text = "FEM: " .. stZahl(f) .. " (Abweichung)", farbe = ROT })
+            return f
+        end
+        dazu({ art = "gl", text = text })
+        return wert
+    end
+    for i = 1, n do
+        D[i] = {}
+        for k = i, n do D[i][k] = summe(i, k) end
+    end
+    for i = 1, n do for k = 1, i - 1 do D[i][k] = D[k][i] end end
+    for i = 1, n do D0[i] = summe(i, 0) end
+    -- Elastizitaetsgleichungen
+    dazu({ art = "titel", text = "Elastizitaetsgleichungen (Klaffung null)" })
+    for i = 1, n do
+        local t = {}
+        for k = 1, n do t[#t + 1] = "δ_" .. idx(i, k) .. "*X_" .. k end
+        dazu({ art = "gl", kopf = "(" .. i .. ")", text = table.concat(t, "+") .. "+δ_" .. idx(i, 0) .. "=0" })
+    end
+    dazu({ art = "text", text = "mit Zahlen (mal " .. kname .. "):" })
+    for i = 1, n do
+        local s
+        for k = 1, n do
+            local v = D[i][k]
+            local term = stS(math.abs(v)) .. "*X_" .. k
+            if not s then s = ((v < 0) and "-" or "") .. term
+            else s = s .. ((v < 0) and "-" or "+") .. term end
+        end
+        local v0 = D0[i]
+        if math.abs(v0) > 1e-12 then s = s .. ((v0 < 0) and "-" or "+") .. stS(math.abs(v0)) end
+        dazu({ art = "gl", kopf = "(" .. i .. ")", text = s .. "=0" })
+    end
+    local r = {}
+    for i = 1, n do r[i] = -D0[i] end
+    local X = loese(D, r)
+    if not X then
+        dazu({ art = "text", text = "Die Matrix der δ-Zahlen ist singulaer: X nicht bestimmbar.", farbe = ROT })
+        seiten[#seiten + 1] = { titel = "KGV: Elastizitaetsgleichungen", items = items }
+        return seiten
+    end
+    dazu({ art = "titel", text = "Statisch Ueberzaehlige" })
+    for i = 1, n do dazu({ art = "gl", text = "X_" .. i .. "=" .. stZahl(X[i]), farbe = GRUEN }) end
+    -- Ueberlagerung je Stab
+    dazu({ art = "titel", text = "Ueberlagerung: M=M_0+X_1*M_1+...+X_n*M_n" })
+    local maxAbw, maxWert = 0, 0
+    for j, st in ipairs(staebe) do
+        local v0 = Z[0][j]
+        if v0 and v0.L > 1e-12 and relM[j] then
+            local L = v0.L
+            local c, mitPts = { 0, 0, 0, 0 }, false
+            for k = 0, n do
+                local f = Z[k][j].M
+                local fak = (k == 0) and 1 or X[k]
+                if f.pts then mitPts = true end
+                for p = 1, 4 do c[p] = c[p] + fak * f.c[p] end
+            end
+            local function ges(x)
+                local s = 0
+                for k = 0, n do s = s + ((k == 0) and 1 or X[k]) * wertBei(Z[k][j].M, L, x) end
+                return s
+            end
+            if mitPts then
+                dazu({ art = "gl", kopf = "Stab " .. j .. ":", text = "M(0)=" .. stZahl(ges(0)) })
+                dazu({ art = "gl", text = "M(" .. stZahl(L) .. ")=" .. stZahl(ges(L)) })
+            else
+                dazu({ art = "gl", kopf = "Stab " .. j .. ":", text = "M(x)=" .. polyText(c) })
+            end
+            for _, x in ipairs({ 0, L / 2, L }) do
+                local o = orig[j] and orig[j].M and wertBei(orig[j].M, L, x) or 0
+                maxAbw = math.max(maxAbw, math.abs(ges(x) - o))
+                maxWert = math.max(maxWert, math.abs(o))
+            end
+        end
+    end
+    for j, st in ipairs(staebe) do
+        local v0 = Z[0][j]
+        if v0 and v0.L > 1e-12 then
+            local L = v0.L
+            local function ges(x)
+                local s = 0
+                for k = 0, n do s = s + ((k == 0) and 1 or X[k]) * wertBei(Z[k][j].N, L, x) end
+                return s
+            end
+            for _, x in ipairs({ 0, L }) do
+                local o = orig[j] and orig[j].N and wertBei(orig[j].N, L, x) or 0
+                maxAbw = math.max(maxAbw, math.abs(ges(x) - o))
+                maxWert = math.max(maxWert, math.abs(o))
+            end
+            if st.is_cut or (relN[j] and not relM[j]) then
+                dazu({ art = "gl", kopf = "Stab " .. j .. ":", text = "N=" .. stZahl(ges(0)) })
+            end
+        end
+    end
+    if abweichung or maxAbw > 1e-4 * math.max(maxWert, 1e-9) then
+        dazu({ art = "text", text = "Kontrolle mit der FEM: Abweichung bis " .. stZahl(maxAbw) .. ". Bitte das Ergebnis pruefen.", farbe = ROT })
+    else
+        dazu({ art = "text", text = "Kontrolle: stimmt mit der FEM des Originalsystems ueberein." })
+    end
+    seiten[#seiten + 1] = { titel = "KGV: Elastizitaetsgleichungen", items = items }
+    return seiten
+end
 end
 
 -- Gleichgewichts-LGS zur Explosionszeichnung, Seite 2: die Handrechnung zu genau den dort
@@ -6010,7 +11217,7 @@ function exportLGSMatrixToTI(only_build)
     if fachwerkModus then
         -- Knotenschnittverfahren: Stabkraefte S_j (Zug positiv, am Knoten vom Knoten weg)
         local knotenKp = {}
-        for i, k in ipairs(knoten) do knotenKp[i] = neuerKoerper(k.x, k.y, false, { "→ K" .. i, "↑ K" .. i }) end
+        for i, k in ipairs(knoten) do knotenKp[i] = neuerKoerper(k.x, k.y, false, { "→ K" .. i, "↑ K" .. i }); knotenKp[i].kurz = "K" .. i; knotenKp[i].knoten = i end
         local sVar = {}
         for j, s in ipairs(staebe) do if not s.is_cut then sVar[j] = addVar("S_" .. j); unbekannte[sVar[j]].quelle = { stab = j, komp = "S" } end end
         lagerVariablen()
@@ -6033,7 +11240,8 @@ function exportLGSMatrixToTI(only_build)
         for d = 1, glob_num_disks do
             local c = glob_disk_centers[d]
             ts[d] = neuerKoerper(c.x, c.y, true, { "→ TS " .. d, "↑ TS " .. d,
-                c.node_id and ("ΣM P" .. c.node_id) or ("ΣM TS " .. d) })
+                c.node_id and ("ΣM P" .. c.node_id .. " TS " .. d) or ("ΣM TS " .. d) })
+            ts[d].kurz = "TS " .. d
         end
         local function tsVonStab(j) return j and ts_von[j] and ts[ts_von[j]] or nil end
 
@@ -6074,6 +11282,10 @@ function exportLGSMatrixToTI(only_build)
                     local ka, kb = knoten[s.k1], knoten[s.k2]
                     local L = math.sqrt((kb.x - ka.x)^2 + (kb.y - ka.y)^2)
                     local tx, ty = (kb.x - ka.x) / L, (kb.y - ka.y) / L
+                    -- Bogenende: Stabachse ist die Tangente am Bogen (wie in der FEM, deren erstes bzw.
+                    -- letztes Teilstueck tangential liegt), nicht die Sehne
+                    local bg = bogenGeometrie(s, 2)
+                    if bg then tx, ty = select(3, bogenPunkt(bg, (s.k1 == i) and 0 or bg.alpha)) end
                     if g.x then unbekannt(kp, g.x, k.x, k.y, d, 0, 0) end
                     if g.y then unbekannt(kp, g.y, k.x, k.y, 0, d, 0) end
                     if g.n then unbekannt(kp, g.n, k.x, k.y, d * tx, d * ty, 0) end
@@ -6092,7 +11304,7 @@ function exportLGSMatrixToTI(only_build)
                         for _, j in ipairs(info.H) do if not freigabe(j) then mitMoment = true end end
                         local namen = { "→ G" .. nr, "↑ G" .. nr }
                         if mitMoment then namen[3] = "ΣM G" .. nr end
-                        pin = { px = k.x, py = k.y, mitMoment = mitMoment, namen = namen, bolzen = true, rx = {}, ry = {}, rm = {},
+                        pin = { px = k.x, py = k.y, mitMoment = mitMoment, namen = namen, bolzen = true, kurz = "G" .. nr, rx = {}, ry = {}, rm = {},
                                 bx = zelle(), by = zelle(), bm = zelle() }
                         bolzen[#bolzen + 1] = pin
                     end
@@ -6134,12 +11346,15 @@ function exportLGSMatrixToTI(only_build)
     for _, kp in ipairs(koerper) do
         local zeilen = { { kp.rx, kp.bx }, { kp.ry, kp.by } }
         if kp.mitMoment then zeilen[3] = { kp.rm, kp.bm } end
+        kp.zeile = {}
         for z, zl in ipairs(zeilen) do
             local row = {}
             for c = 1, #x_labels do row[c] = zellText(zl[1][c]) end
             table.insert(A, row)
             table.insert(b, { zellText(zl[2]) })
-            table.insert(eq_strings, { kp.namen[z] })
+            -- durchnummeriert: (1) → TS 1, (2) ↑ TS 1, ... ; lgs_weg verweist auf diese Nummern
+            table.insert(eq_strings, { "(" .. #A .. ") " .. kp.namen[z] })
+            kp.zeile[({ "x", "y", "m" })[z]] = #A
         end
     end
     lgs_modell = { unbekannte = unbekannte, koerper = koerper, A = A, b = b, x = x_labels }
@@ -6158,6 +11373,51 @@ function exportLGSMatrixToTI(only_build)
             local val = b[r][1] or 0
             if type(val) == 'number' and math.abs(val) < 1e-9 then val = 0 end
             b[r][1] = fN_export(val)
+        end
+        -- Loesungsweg (lgsWeg): Reihenfolge wie von Hand, Werte je Schritt
+        do
+            local namen_x = {}
+            for c = 1, #x_labels do namen_x[c] = x_labels[c][1] end
+            local Mweg = { koerper = koerper, unbekannte = unbekannte, A = A, b = b,
+                namen = eq_strings, namen_x = namen_x, fachwerk = fachwerkModus, ersetzen = lgsAusWeg and #A == #x_labels }
+            local ok, zeilen, werte, schritte, ersetzt = ladePcall(lgsWeg.erstelle, Mweg)
+            lgs_fem_warnung = nil
+            lgs_ersetzt = nil
+            lgs_fw_seiten, lgs_fw_kurz, lgs_fw_lasten = nil, nil, nil
+            if ok then
+                lgs_weg_zeilen = zeilen
+                lgs_weg_ergebnis = { zeilen = zeilen, werte = werte, schritte = schritte, M = Mweg }
+                -- Loesungsweg in Seiten mit Bildern fuer die Ansicht L (Fachwerk: Knoten, Rahmen: Teilsysteme)
+                if schritte then
+                    local okS, sei, kurz = pcall(lgsWeg.seiten, Mweg, schritte, werte)
+                    if okS then lgs_fw_seiten, lgs_fw_kurz = sei, kurz end
+                    if not fachwerkModus then lgs_fw_lasten = lgsWeg.lastenBild() end
+                end
+                -- Option "LGS wie Loesungsweg": Zeilen, die der Weg nicht braucht, durch seine abgeleiteten
+                -- Gleichungen ersetzen (Kopien, lgs_modell.A/b bleiben die Handrechnung zu Seite 2)
+                if ersetzt then
+                    local A2, b2, e2 = {}, {}, {}
+                    for r = 1, #A do A2[r], b2[r], e2[r] = A[r], b[r], eq_strings[r] end
+                    local anzahl = 0
+                    for r, g in pairs(ersetzt) do
+                        local row = {}
+                        for c = 1, #x_labels do
+                            row[c] = (math.abs(g.koef[c] or 0) > 1e-9 * (g.groesst or 1)) and lgsWeg.teilText(Mweg, g, c) or "0"
+                        end
+                        A2[r], b2[r], e2[r] = row, { lgsWeg.teilText(Mweg, g, nil) }, { "(" .. r .. ") " .. g.name }
+                        anzahl = anzahl + 1
+                    end
+                    A, b, eq_strings = A2, b2, e2
+                    lgs_modell.A_aus, lgs_modell.b_aus = A2, b2
+                    lgs_ersetzt = anzahl
+                end
+                -- Gegenpruefung: Loesung des LGS gegen die FEM (Seite 1 der Explosionsansicht)
+                local okV, text = pcall(lgsWeg.femVergleich, { unbekannte = unbekannte, namen_x = namen_x }, werte)
+                if okV then lgs_fem_warnung = text end
+            else
+                lgs_weg_zeilen = { "Kein Loesungsweg: " .. tostring(zeilen) }
+                lgs_weg_ergebnis = nil
+            end
         end
         
         if only_build then
@@ -6233,6 +11493,13 @@ function exportLGSMatrixToTI(only_build)
                     pcall(function() math.eval("lgs:=" .. lgs_str) end)
                 end
                 build_named_lgs()
+                -- Loesungsweg als Liste von Texten
+                do
+                    local t = {}
+                    for _, z in ipairs(lgs_weg_zeilen or {}) do t[#t + 1] = '"' .. tostring(z):gsub('"', "'") .. '"' end
+                    pcall(function() math.eval("DelVar lgs_weg") end)
+                    if #t > 0 then pcall(function() math.eval("lgs_weg:=[" .. table.concat(t, ";") .. "]") end) end
+                end
                 
                 speichereMatrix("ggw_eqs", eq_strings)
                 
@@ -6240,7 +11507,9 @@ function exportLGSMatrixToTI(only_build)
                     zeigeMeldung("LGS exportiert (ggw_a, ggw_b, ggw_x, lgs). Achtung: LGS nicht quadratisch, " ..
                         #A .. " Gleichungen fuer " .. #x_labels .. " Unbekannte.", "Export")
                 else
-                    zeigeMeldung("LGS exportiert: ggw_a, ggw_b, ggw_x, lgs.", "Export")
+                    zeigeMeldung("LGS exportiert: ggw_a, ggw_b, ggw_x, lgs (nummerierte Gleichungen), lgs_weg (Loesungsweg)." ..
+                        (lgs_ersetzt and (" lgs wie Loesungsweg: " .. lgs_ersetzt .. " Gleichungen ersetzt.") or "") ..
+                        (lgs_fem_warnung and (" " .. lgs_fem_warnung) or ""), "Export")
                 end
             else
                 speichereMatrix("ggw_a", A)
@@ -6258,6 +11527,7 @@ end
 
 
 function on.charIn(char)
+    if ladeBalken then return end
     if char == "-" or char == "?" or char == string.char(226, 136, 146) or char == string.char(226, 129, 187) or char == string.char(173) or char == string.char(226, 128, 147) or char == "–" or char == "—" then char = "-" end
     if char == "×" then char = "*" end
     if eingabeModus then
@@ -6297,11 +11567,13 @@ function on.charIn(char)
             -- nur Start- und Endknoten tauschen, alle anderen Stabwerte bleiben, wie sie eingegeben sind
             local s = staebe[hoverObj]; s.k1, s.k2 = s.k2, s.k1
             systemBerechnet = false; updateAlleLasten(); platform.window:invalidate()
-        elseif char == "b" or char == "B" then if starteBerechnung then starteBerechnung() end; platform.window:invalidate()
+        elseif char == "b" or char == "B" then if starteBerechnung then starteLadeJob("Berechnung", starteBerechnung) end; platform.window:invalidate()
         elseif char == "c" or char == "C" then on.clearKey()
-        elseif char == "l" or char == "L" then 
+        elseif char == "l" or char == "L" then
     ansichtsModus = "L"
+    lgsSeite, lgs_scroll_y, lgs_scroll_x = 1, 0, 0
     buildLGS()
+    stWeg.tasteL()   -- statisch unbestimmt: Biegelinie oder KGV (Obermenue Seite 4), sonst nichts
     platform.window:invalidate()
 elseif char == "s" or char == "S" then 
     if pvvModus or in_pvv_release then pvvRestoreSystem(); pvvModus = false; in_pvv_release = false; pvv_released_binding = nil end
@@ -6314,6 +11586,7 @@ elseif char == "u" or char == "U" then ansichtsModus = "U"; platform.window:inva
 elseif char == "e" or char == "E" then 
     if ansichtsModus == "E" then
         if explosionPage == 1 then explosionPage = 2
+        elseif explosionPage == 2 then explosionPage = 3
         else ansichtsModus = "System"; explosionPage = 1 end
     else ansichtsModus = "E"; explosionPage = 1 end
     platform.window:invalidate()
@@ -6379,13 +11652,226 @@ elseif char == "p" or char == "P" then
     end
 end
 
+-- =====================================================================
+-- OBERMENUE (Taste o): eine Tabelle fuer Zeichnen, Enter, Zeilenzahl und Hoehe.
+-- Je Zeile: text (Beschriftung), wert() (Anzeige rechts) und entweder
+--   eingabe(text): zweites Enter nach der Texteingabe, oder
+--   aktion(): Enter schaltet bzw. fuehrt aus.
+-- Rueckgabe true = System geaendert (sys_changed in on.enterKey).
+-- =====================================================================
+function menueAnAus(w) return w and "An" or "Aus" end
+OBERMENUE = {
+    { -- Seite 1: Einstellungen
+        { text = "Raster (m):", wert = function() return rasterMass_str or tostring(rasterMass) end,
+          eingabe = function(t)
+              local v, s_val = evalInput(t, true)
+              local neu = false
+              if v and v > 0 then rasterMass = v; rasterMass_str = s_val; neu = true end
+              -- nicht selbst rechnen: Kopfzeile wird rot, neu rechnen mit B
+              if neu then systemBerechnet = false end
+              return neu
+          end },
+        { text = "Alle EI setzen:", wert = function() return defEI_str or (string.format("%.3e", defEI):gsub("%.", ",")) end,
+          eingabe = function(t)
+              local v, s_val = evalInput(t, true)
+              local neu = false
+              if v and v > 0 then
+                  defEI = v; defEI_str = s_val; neu = true
+                  for _, s in ipairs(staebe) do s.EI = defEI; s.EI_str = s_val end
+              end
+              if neu then systemBerechnet = false end
+              return neu
+          end },
+        { text = "Alle EA setzen:", wert = function() return defEA_str or (string.format("%.3e", defEA):gsub("%.", ",")) end,
+          eingabe = function(t)
+              local v, s_val = evalInput(t, true)
+              local neu = false
+              if v and v > 0 then
+                  defEA = v; defEA_str = s_val; neu = true
+                  for _, s in ipairs(staebe) do s.EA = defEA; s.EA_str = s_val; s.EA_manuell = nil end
+              end
+              if neu then systemBerechnet = false end
+              return neu
+          end },
+        { text = "Starr-Modus:", wert = function() return "Aktivieren" end,
+          aktion = function()
+              defEA, defEI = 1e8, 1e8; defEA_str, defEI_str = "1e8", "1e8"
+              for _, s in ipairs(staebe) do s.EA = defEA; s.EI = defEI; s.EA_str = defEA_str; s.EI_str = defEI_str; s.EA_manuell = nil end
+              systemBerechnet = false
+              menuOffen = false
+              return true
+          end },
+        { text = "Auto-KGV Solver:", wert = function() return menueAnAus(autoKGV) end,
+          aktion = function()
+              autoKGV = not autoKGV
+              if not autoKGV then KGV_Zustand = -1; applyKGVZustand(-1); if #knoten > 0 then rechneAktuellesSystem() end end
+          end },
+        { text = "Fachwerk-Modus:", wert = function() return menueAnAus(fachwerkModus) end,
+          aktion = function()
+              fachwerkModus = not fachwerkModus
+              if fachwerkModus then for _, k in ipairs(knoten) do k.gelenk = true end end
+              systemBerechnet = false
+              return true
+          end },
+        { text = "Standard-EA dehnstarr:", wert = function() return menueAnAus(randDehnstarr) end,
+          aktion = function() randDehnstarr = not randDehnstarr; return true end },
+    },
+    { -- Seite 2: Exporte
+        { text = "Alles Exportieren:", export = exportAllToTI },
+        { text = "Nur Biegelinien exp.:", export = function() exportBiegelinienToTI() end },
+        { text = "Nur Längslinien exp.:", export = function() exportULinienToTI() end },
+        { text = "KGV Daten exp.:", export = exportKGVToTI },
+        { text = "Arbeitssatz exp.:", export = function() exportArbeitssatzToTI() end },
+        { text = "Nur Schnittgrößen exp.:", export = function() exportSchnittkraefteToTI() end },
+        { text = "LGS Matrix exp.:", export = function() exportLGSMatrixToTI() end },
+        { text = "Neue Biegelinie exp.:", export = function() neuShowMessage("Menue: Biegelinie Rand-LGS"); exportBiegelinienNeuToTI() end },
+        { text = "Neue Längslinie exp.:", export = function() neuShowMessage("Menue: Laengslinie Rand-LGS"); exportULinienNeuToTI() end },
+    },
+    { -- Seite 3: System, Variablen, Rechnung
+        { text = "System speichern als:", wert = function() return letzteSystemNr and ("system" .. letzteSystemNr) or "Nr. eingeben" end,
+          eingabe = function(t) return obermenueSystem(t, speichereSystem) end },
+        { text = "System öffnen:", wert = function() return letzteSystemNr and ("system" .. letzteSystemNr) or "Nr. eingeben" end,
+          eingabe = function(t) return obermenueSystem(t, oeffneSystem) end },
+        { text = "Variablen loeschen:", wert = function(aktiv) return (varLoeschFrage and aktiv) and "Sicher? Enter" or "Loeschen" end,
+          aktion = function()
+              -- erstes Enter fragt nach, das zweite loescht (Pfeiltaste verwirft die Nachfrage)
+              if varLoeschFrage then
+                  varLoeschFrage = false
+                  loescheSkriptVariablen()
+                  menuOffen = false
+                  zeigeMeldung("Alle Variablen des Skripts geloescht (Exporte wie wneu, randbed, lgs, ux_k ...). Gespeicherte Systeme (system<Nr>) und eigene Variablen bleiben.", "Variablen loeschen")
+              else
+                  varLoeschFrage = true
+              end
+          end },
+        { text = "CAS Bruch-Tol. (1E-x):", wert = function() return tostring(casToleranz) end,
+          eingabe = function(t) local v = evalInput(t); if v and v > 0 then casToleranz = math.floor(v) end end },
+        { text = "Bogen-Segmente:", wert = function() return tostring(bogenSegmente) end,
+          eingabe = function(t)
+              local v = evalInput(t)
+              if v and v > 2 and v <= 100 then bogenSegmente = math.floor(v); systemBerechnet = false end
+          end },
+        { text = "Starre Staebe (Export):", wert = function() return randStarrDirekt and "direkt" or "Grenzwert" end,
+          aktion = function() randStarrDirekt = not randStarrDirekt end },
+        { text = "Anzeige N:", wert = function() return menueAnAus(zeigeN) end,
+          aktion = function() zeigeN = not zeigeN end },
+        { text = "LGS wie Lösungsweg:", wert = function() return menueAnAus(lgsAusWeg) end,
+          aktion = function() lgsAusWeg = not lgsAusWeg end },
+        { text = "Max. Teilgruppen:", wert = function() return tostring(lgsMaxGruppen) end,
+          eingabe = function(t)
+              local v = evalInput(t)
+              if v and v >= 0 then lgsMaxGruppen = math.floor(v) end
+          end },
+    },
+    { -- Seite 4: Darstellung der Ergebnisse
+        { text = "Zahlen-Format:", wert = function()
+              if zahlenFormat == 2 then return "Nur Brüche" elseif zahlenFormat == 3 then return "Dezimal" end
+              return "Wurzelbrüche"
+          end,
+          aktion = function()
+              zahlenFormat = (zahlenFormat % 3) + 1
+              -- die symbolischen Beschriftungen stecken in den Stabdaten: neu rechnen mit B
+              if symbolischer_modus then systemBerechnet = false end
+          end },
+        { text = "Schnittgrößen Modus:", wert = function() return (schnittAnzeigeModus == "Hover") and "Hover" or "Start&End" end,
+          aktion = function() schnittAnzeigeModus = (schnittAnzeigeModus == "Hover") and "Start&End" or "Hover" end },
+        { text = "Punkte/Stab (Graph):", wert = function() return tostring(ptsBiegelinie) end,
+          eingabe = function(t)
+              local v = evalInput(t)
+              if v and v > 1 then ptsBiegelinie = math.floor(v); systemBerechnet = false end
+          end },
+        { text = "Maximalwerte an/aus:", wert = function() return menueAnAus(zeigeMaxWerte) end,
+          aktion = function() zeigeMaxWerte = not zeigeMaxWerte end },
+        { text = "Rasterpunkte:", wert = function() return (rasterPunkte == 0) and "Keine" or ((rasterPunkte == 2) and "Dick" or "Normal") end,
+          aktion = function() rasterPunkte = ((rasterPunkte or 1) + 1) % 3 end },
+        { text = "Verlauf-Skalierung:", wert = function() return string.format("%.2f", verlaufSkalierung or 1) end,
+          eingabe = function(t) local v = evalInput(t); if v and v > 0 then verlaufSkalierung = v end end },
+        { text = "Polstrahlen zeichnen:", wert = function()
+              local pm = polstrahlModus or 1
+              return (pm == 0) and "Keine" or ((pm == 2) and "Alle" or "Notwendige")
+          end,
+          aktion = function() polstrahlModus = ((polstrahlModus or 1) + 1) % 3 end },
+        { text = "FW: GGW quer zu Stab:", wert = function() return menueAnAus(lgsFwQuer) end,
+          aktion = function() lgsFwQuer = not lgsFwQuer end },
+        { text = "L Loesungsweg:", wert = function()
+              return ({ [0] = "GGW", [1] = "Biegelinie", [2] = "KGV" })[lUnbestModus or 0] or "GGW"
+          end,
+          aktion = function() lUnbestModus = ((lUnbestModus or 0) + 1) % 3 end },
+    },
+    { -- Seite 5: Ansicht
+        { text = "Schriftgroesse:", wert = function() return (SCHRIFT_STUFEN[schriftStufe] or SCHRIFT_STUFEN[1])[2] end,
+          aktion = function() schriftStufe = (schriftStufe % #SCHRIFT_STUFEN) + 1 end },
+        { text = "Zoom-Schritt Normal:", wert = function() return tostring(zoomNormal) end,
+          eingabe = function(t) local v = evalInput(t); if v and v > 0 then zoomNormal = v end end },
+        { text = "Zoom-Schritt Expl.:", wert = function() return tostring(zoomExplosion) end,
+          eingabe = function(t) local v = evalInput(t); if v and v > 0 then zoomExplosion = v end end },
+        { text = "Bemaßung zeigen:", wert = function() return menueAnAus(zeigeBemassung) end,
+          aktion = function() zeigeBemassung = not zeigeBemassung end },
+        { text = "Formeln (Ansicht l):", wert = function()
+              return ({ [0] = "Text", [1] = "Formel", [2] = "Formel+Zeit" })[formelModus or 1] or "Formel"
+          end,
+          aktion = function() formelModus = ((formelModus or 1) + 1) % 3 end },
+        { text = "Namen Seite 2:", wert = function() return e2PlatzModus and "Platzieren" or "Fest" end,
+          aktion = function() e2PlatzModus = not e2PlatzModus end },
+    },
+}
+
+-- System speichern als / oeffnen: Nummer eingeben, Variable system<Nr>
+function obermenueSystem(t, f)
+    local nr = tonumber(t)
+    if nr and nr >= 0 and nr == math.floor(nr) and nr < 1e6 then
+        menuOffen = false
+        f(nr)
+    else
+        zeigeMeldung("Bitte eine ganze Zahl eingeben (z. B. 3 fuer system3).", "System")
+    end
+end
+
+-- Enter im Obermenue; true = System geaendert
+function obermenueEnter()
+    local zeile = (OBERMENUE[menuSeite] or {})[menuZeile]
+    if not zeile then return false end
+    if zeile.export then
+        menuOffen = false
+        starteLadeJob("Export", zeile.export)
+        return false
+    elseif zeile.eingabe then
+        if eingabeModus then
+            eingabeModus = false
+            return zeile.eingabe(eingabeText) == true
+        end
+        eingabeModus, eingabeText = true, ""
+        return false
+    end
+    return zeile.aktion() == true
+end
+
+-- Zeilen der aktuellen Seite zeichnen: Beschriftung schwarz, Wert blau, gewaehlte Zeile rot, in der
+-- Eingabe der getippte Text
+function obermenueZeichnen(gc, b)
+    for z, zeile in ipairs(OBERMENUE[menuSeite] or {}) do
+        local y = 20 + 20 * z
+        gc:setColorRGB(0, 0, 0)
+        gc:drawString(zeile.text, b - 200, y)
+        if menuZeile == z and eingabeModus and zeile.eingabe then
+            gc:setColorRGB(0, 0, 255)
+            gc:drawString(eingabeText .. "_", b - 80, y)
+        else
+            if menuZeile == z then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
+            if zeile.export then gc:drawString("Export", b - 70, y)
+            else gc:drawString(zeile.wert(menuZeile == z), b - 80, y) end
+        end
+    end
+    gc:setColorRGB(0, 0, 0)
+end
+
 local function getMenuMaxZeile()
     if menuTyp == "knoten" then
         if menuSeite == 1 then return 6 elseif menuSeite == 2 then return 5 elseif menuSeite == 3 then return 4 elseif menuSeite == 4 then return 9 else return 6 end
     elseif menuTyp == "stab" then
         if menuSeite == 1 then return 8 elseif menuSeite == 2 then return 4 elseif menuSeite == 3 then return 8 elseif menuSeite == 6 then return 6 elseif menuSeite == 7 then return 7 else return 6 end
     elseif menuTyp == "obermenue" then
-        if menuSeite == 1 then return 8 elseif menuSeite == 2 then return 9 elseif menuSeite == 3 then return 9 elseif menuSeite == 4 then return 7 else return 3 end
+        return #(OBERMENUE[menuSeite] or {})
     elseif menuTyp == "pvv_knoten" then
         return 4
     elseif menuTyp == "pvv_stab" then
@@ -6395,6 +11881,7 @@ local function getMenuMaxZeile()
 end
 
 function on.enterKey()
+    if ladeBalken then return end
     if loeschFrage then loescheAlles(); return end
     if pvvPrompt then
         pvvPrompt = false
@@ -6524,103 +12011,9 @@ function on.enterKey()
             pvvPrepareCAS()
             platform.window:invalidate()
         elseif menuTyp == "obermenue" then
-            if menuSeite == 1 then
-                if menuZeile == 1 or menuZeile == 2 or menuZeile == 3 then
-                    if eingabeModus then
-                        eingabeModus = false
-                        if menuZeile == 1 then local v, s_val = evalInput(eingabeText, true); if v and v > 0 then rasterMass = v; sys_changed = true; rasterMass_str = s_val end
-                        elseif menuZeile == 2 then local v, s_val = evalInput(eingabeText, true); if v and v > 0 then defEA = v; sys_changed = true; defEA_str = s_val; for _, s in ipairs(staebe) do s.EA = defEA; s.EA_str = s_val; s.EA_manuell = nil end end
-                        elseif menuZeile == 3 then local v, s_val = evalInput(eingabeText, true); if v and v > 0 then defEI = v; sys_changed = true; defEI_str = s_val; for _, s in ipairs(staebe) do s.EI = defEI; s.EI_str = s_val end end
-                        end
-                        if starteBerechnung then starteBerechnung() end
-                    else eingabeModus, eingabeText = true, "" end
-                else
-                    if menuZeile == 4 then defEA, defEI = 1e8, 1e8; sys_changed = true; defEA_str, defEI_str = "1e8", "1e8"; for _, s in ipairs(staebe) do s.EA = defEA; s.EI = defEI; s.EA_str = defEA_str; s.EI_str = defEI_str; s.EA_manuell = nil end; menuOffen = false
-                    elseif menuZeile == 5 then autoKGV = not autoKGV; if not autoKGV then KGV_Zustand = -1; applyKGVZustand(-1); if #knoten > 0 then rechneAktuellesSystem() end end; platform.window:invalidate()
-                    elseif menuZeile == 6 then zeigeN = not zeigeN; platform.window:invalidate()
-                    elseif menuZeile == 7 then schnittAnzeigeModus = (schnittAnzeigeModus == "Hover") and "Start&End" or "Hover"; platform.window:invalidate()
-                    elseif menuZeile == 8 then 
-                        fachwerkModus = not fachwerkModus; sys_changed = true; 
-                        if fachwerkModus then for _, k in ipairs(knoten) do k.gelenk = true end end
-                        if starteBerechnung then starteBerechnung() end; 
-                        platform.window:invalidate()
-                    elseif menuZeile == 9 then zeigeMaxWerte = not zeigeMaxWerte; platform.window:invalidate()
-                    end
-
-                end
-            elseif menuSeite == 2 then
-                if menuZeile >= 1 and menuZeile <= 9 then
-                    if menuZeile == 1 then exportAllToTI()
-                    elseif menuZeile == 2 then exportBiegelinienToTI()
-                    elseif menuZeile == 3 then exportULinienToTI()
-                    elseif menuZeile == 4 then exportKGVToTI()
-                    elseif menuZeile == 5 then exportArbeitssatzToTI()
-                    elseif menuZeile == 6 then exportSchnittkraefteToTI()
-                    elseif menuZeile == 7 then exportLGSMatrixToTI()
-                    elseif menuZeile == 8 then neuShowMessage("Menue: Biegelinie Rand-LGS"); exportBiegelinienNeuToTI()
-                    elseif menuZeile == 9 then neuShowMessage("Menue: Laengslinie Rand-LGS"); exportULinienNeuToTI() end
-                    menuOffen = false; platform.window:invalidate()
-                end                
-            elseif menuSeite == 3 then
-                if menuZeile == 5 then zeigeBemassung = not zeigeBemassung; platform.window:invalidate()
-                elseif menuZeile == 7 then
-                    zahlenFormat = (zahlenFormat % 3) + 1
-                    -- die symbolischen Beschriftungen stecken in den Stabdaten: neu rechnen
-                    if symbolischer_modus and systemBerechnet and starteBerechnung then starteBerechnung() end
-                    platform.window:invalidate()
-                elseif menuZeile == 8 then zeigeMaxWerte = not zeigeMaxWerte; platform.window:invalidate()
-                elseif menuZeile == 9 then rasterPunkte = ((rasterPunkte or 1) + 1) % 3; platform.window:invalidate()
-                elseif eingabeModus then
-                    eingabeModus = false
-                    if menuZeile == 1 then local v = evalInput(eingabeText); if v and v > 0 then casToleranz = math.floor(v) end
-                    elseif menuZeile == 2 then local v = evalInput(eingabeText); if v and v > 1 then ptsBiegelinie = math.floor(v); if starteBerechnung then starteBerechnung() end end
-                    elseif menuZeile == 3 then local v = evalInput(eingabeText); if v and v > 0 then zoomNormal = v end
-                    elseif menuZeile == 4 then local v = evalInput(eingabeText); if v and v > 0 then zoomExplosion = v end
-                    elseif menuZeile == 6 then local v = evalInput(eingabeText); if v and v > 2 and v <= 100 then bogenSegmente = math.floor(v); if starteBerechnung then starteBerechnung() end end
-                    end
-                else eingabeModus, eingabeText = true, "" end
-            elseif menuSeite == 4 then
-                if menuZeile == 1 then
-                    polstrahlModus = ((polstrahlModus or 1) + 1) % 3
-                    platform.window:invalidate()
-                elseif menuZeile == 2 and eingabeModus then
-                    eingabeModus = false
-                    local v = evalInput(eingabeText)
-                    if v and v > 0 then verlaufSkalierung = v end
-                elseif menuZeile == 2 then
-                    eingabeModus, eingabeText = true, ""
-                elseif menuZeile == 3 then
-                    randDehnstarr = not randDehnstarr
-                    sys_changed = true
-                    platform.window:invalidate()
-                elseif menuZeile == 4 then
-                    randStarrDirekt = not randStarrDirekt
-                    platform.window:invalidate()
-                elseif menuZeile == 5 or menuZeile == 6 then
-                    -- System speichern als / System oeffnen: Nummer eingeben, Variable system<Nr>
-                    if eingabeModus then
-                        eingabeModus = false
-                        local nr = tonumber(eingabeText)
-                        if nr and nr >= 0 and nr == math.floor(nr) and nr < 1e6 then
-                            menuOffen = false
-                            if menuZeile == 5 then speichereSystem(nr) else oeffneSystem(nr) end
-                        else
-                            zeigeMeldung("Bitte eine ganze Zahl eingeben (z. B. 3 fuer system3).", "System")
-                        end
-                    else eingabeModus, eingabeText = true, "" end
-                elseif menuZeile == 7 then
-                    -- Variablen des Skripts loeschen: erstes Enter fragt nach, das zweite loescht
-                    if varLoeschFrage then
-                        varLoeschFrage = false
-                        loescheSkriptVariablen()
-                        menuOffen = false
-                        zeigeMeldung("Alle Variablen des Skripts geloescht (Exporte wie wneu, randbed, lgs, ux_k ...). Gespeicherte Systeme (system<Nr>) und eigene Variablen bleiben.", "Variablen loeschen")
-                    else
-                        varLoeschFrage = true
-                    end
-                    platform.window:invalidate()
-                end
-            end
+            -- Zeilen, Werte und Aktionen stehen in OBERMENUE
+            if obermenueEnter() then sys_changed = true end
+            platform.window:invalidate()
         end
     end
     if sys_changed then
@@ -6631,6 +12024,7 @@ function on.enterKey()
 end
 
 function on.arrowKey(key)
+    if ladeBalken then return end
     varLoeschFrage = false   -- Zeile verlassen: Nachfrage "Variablen loeschen" verfaellt
     -- zu lange gelbe Box: hoch/runter blaettert zeilenweise durch den Text
     if hinweisBoxScrollbar and not menuOffen and not eingabeModus and (key == "up" or key == "down") then
@@ -6647,7 +12041,7 @@ function on.arrowKey(key)
             if not isKinematic then
                 if key == "left" then if menuSeite > 1 then menuSeite=menuSeite-1; menuZeile=1 else menuSeite=7; menuZeile=1 end elseif key == "right" then if menuSeite < 7 then menuSeite=menuSeite+1; menuZeile=1 else menuSeite=1; menuZeile=1 end end 
             end
-        elseif menuTyp == "obermenue" then if key == "left" then if menuSeite > 1 then menuSeite=menuSeite-1; menuZeile=1 else menuSeite=4; menuZeile=1 end elseif key == "right" then if menuSeite < 4 then menuSeite=menuSeite+1; menuZeile=1 else menuSeite=1; menuZeile=1 end end end
+        elseif menuTyp == "obermenue" then if key == "left" then if menuSeite > 1 then menuSeite=menuSeite-1; menuZeile=1 else menuSeite=#OBERMENUE; menuZeile=1 end elseif key == "right" then if menuSeite < #OBERMENUE then menuSeite=menuSeite+1; menuZeile=1 else menuSeite=1; menuZeile=1 end end end
         
         local maxZ = getMenuMaxZeile()
         if menuZeile < 1 then menuZeile = 1 elseif menuZeile > maxZ then menuZeile = maxZ end
@@ -6657,14 +12051,19 @@ function on.arrowKey(key)
         end
         platform.window:invalidate()
     elseif not menuOffen and not eingabeModus then
-        if ansichtsModus == "L" then
+        if ansichtsModus == "L" and stWeg.pfeil(key) then
+            platform.window:invalidate()
+        elseif ansichtsModus == "L" then
             local p = 30
             if not lgs_scroll_y then lgs_scroll_y = 0 end
             if not lgs_scroll_x then lgs_scroll_x = 0 end
-            if key == "up" then lgs_scroll_y = lgs_scroll_y + p 
-            elseif key == "down" then lgs_scroll_y = lgs_scroll_y - p 
-            elseif key == "left" then lgs_scroll_x = lgs_scroll_x + p 
-            elseif key == "right" then lgs_scroll_x = lgs_scroll_x - p 
+            local blaettern = lgs_fw_seiten and #lgs_fw_seiten > 0
+            if key == "up" then lgs_scroll_y = lgs_scroll_y + p
+            elseif key == "down" then lgs_scroll_y = lgs_scroll_y - p
+            elseif key == "left" and blaettern then lgsSeite = math.max(1, (lgsSeite or 1) - 1); lgs_scroll_y = 0
+            elseif key == "right" and blaettern then lgsSeite = math.min(#lgs_fw_seiten, (lgsSeite or 1) + 1); lgs_scroll_y = 0
+            elseif key == "left" then lgs_scroll_x = lgs_scroll_x + p
+            elseif key == "right" then lgs_scroll_x = lgs_scroll_x - p
             end
             if lgs_scroll_y > 0 then lgs_scroll_y = 0 end
             if lgs_scroll_x > 0 then lgs_scroll_x = 0 end
@@ -6694,14 +12093,27 @@ function loescheAlles()
 end
 
 function on.clearKey()
+    if ladeBalken then return end
     if #knoten == 0 and #staebe == 0 then loescheAlles(); return end
     loeschFrage = true
     platform.window:invalidate()
 end
 
 function on.backspaceKey()
+    if ladeBalken then return end
     if eingabeModus then eingabeText = string.sub(eingabeText, 1, -2)
     else
+        -- im PvV-Modus zeigt die geloeste Bindung auf Knoten- und Stabnummern: dort nichts loeschen
+        if (hoverTyp == "stab" or hoverTyp == "knoten") and (in_pvv_release or pvvModus) then
+            zeigeMeldung("Im PvV-Modus wird nichts geloescht. Erst mit ESC den PvV-Modus beenden.", "Hinweis")
+            platform.window:invalidate()
+            return
+        end
+        -- ein offenes Menue merkt sich sein Objekt: nach dem Loeschen (und Umnummerieren) bleibt es bei
+        -- ihm, ist es selbst geloescht, schliesst es (sonst zeigt es ins Leere und on.paint stuerzt ab)
+        local menuListe = menuOffen and (((menuTyp == "stab" or menuTyp == "pvv_stab") and staebe)
+            or ((menuTyp == "knoten" or menuTyp == "pvv_knoten") and knoten)) or nil
+        local menuObj = menuListe and menuListe[menuIndex]
         if hoverTyp == "stab" then table.remove(staebe, hoverObj); updateHover(); systemBerechnet = false
         elseif hoverTyp == "knoten" then
             for i = #staebe, 1, -1 do if staebe[i].k1 == hoverObj or staebe[i].k2 == hoverObj then table.remove(staebe, i) end end
@@ -6709,11 +12121,20 @@ function on.backspaceKey()
             table.remove(knoten, hoverObj); if auswahl == hoverObj then auswahl = nil end; if auswahl and auswahl > hoverObj then auswahl = auswahl - 1 end; updateHover()
             systemBerechnet = false
         end
+        if menuListe then
+            local neu = nil
+            for i, o in ipairs(menuListe) do if o == menuObj then neu = i end end
+            if neu then menuIndex = neu else menuOffen = false; eingabeModus = false; eingabeText = "" end
+        end
     end
     platform.window:invalidate()
 end
 
 function on.escapeKey()
+    if ladeBalken then
+        if ladeBalken.abbrechbar and not ladeBalken.abbruch then ladeBalken.abbruch = true; platform.window:invalidate() end
+        return
+    end
     varLoeschFrage = false   -- offene Nachfrage "Variablen loeschen" verfaellt
     if loeschFrage then loeschFrage = false; platform.window:invalidate(); return end
     -- Reihenfolge wie auf dem Bildschirm von oben nach unten: Eingabe/Menue, Warnhinweise, dann Modi.
@@ -6746,7 +12167,7 @@ function on.escapeKey()
         pvv_released_binding = nil
         if ansichtsModus == "V" then ansichtsModus = "System" end
         calcKinematicStates()
-        if starteBerechnung then starteBerechnung() end
+        if starteBerechnung then starteLadeJob("Berechnung", starteBerechnung) end
     else auswahl = nil end
     updateHover(); platform.window:invalidate()
 end
@@ -7102,11 +12523,9 @@ buildPolplan = function()
                     if s.k1 == i or s.k2 == i then
                         local s_id = s.scheibe
                         local is_start = (s.k1 == i)
-                        local dx = knoten[s.k2].x - knoten[s.k1].x
-                        local dy = knoten[s.k2].y - knoten[s.k1].y
-                        local len = math.sqrt(dx*dx + dy*dy)
-                        if len > 1e-6 then dx, dy = dx/len, dy/len else dx, dy = 1, 0 end
-                        
+                        -- Stabachse am Gelenk (beim Bogen die Tangente am Bogenende)
+                        local dx, dy = stabEndAchse(s, is_start)
+
                         local has_m = is_start and (s.gelenk_A or k.gelenk) or (not is_start and (s.gelenk_B or k.gelenk))
                         local has_n = is_start and s.n_gelenk_A or (not is_start and s.n_gelenk_B)
                         local has_q = is_start and s.q_gelenk_A or (not is_start and s.q_gelenk_B)
@@ -7697,7 +13116,7 @@ function pvvZeichneKnotenWege(gc, i, px, py, pxm)
             local ax, ay = px - w.ex * u, py - w.ey * u
             gc:setColorRGB(200, 0, 200)
             drawArrow(gc, ax, ay, px, py)
-            gc:setFont("sansserif", "r", 8)
+            schrift(gc, "sansserif", "r", 8)
             gc:drawString(w.name .. " = " .. w.text, ax + 5, ay - 10)
         end
     end
@@ -7712,7 +13131,7 @@ function pvvZeichneGelenkWinkel(gc, pxm)
     local n = b.node or (b.endA and staebe[b.stab].k1 or staebe[b.stab].k2)
     local ux, uy = getKinematicDisp(n)
     local f = pvvAnimFaktor(pxm)
-    gc:setColorRGB(200, 0, 200); gc:setFont("sansserif", "r", 8)
+    gc:setColorRGB(200, 0, 200); schrift(gc, "sansserif", "r", 8)
     gc:drawString(lbl, knoten[n].x * pxm + offsetX + ux * f + 20, knoten[n].y * pxm + offsetY + uy * f + 12)
 end
 
@@ -7725,7 +13144,7 @@ function pvvZeichneVerschiebung(gc, i, pxm)
             local u1x, u1y, u2x, u2y = getKinematicDisp_Stab(j)
             local f = pvvAnimFaktor(pxm)
             local k1, k2 = knoten[s.k1], knoten[s.k2]
-            gc:setColorRGB(0, 0, 255); gc:setFont("sansserif", "r", 10)
+            gc:setColorRGB(0, 0, 255); schrift(gc, "sansserif", "r", 10)
             gc:drawString(pvvScheibenText(i), (k1.x + k2.x) / 2 * pxm + offsetX + (u1x + u2x) / 2 * f + 8,
                 (k1.y + k2.y) / 2 * pxm + offsetY + (u1y + u2y) / 2 * f - 22)
             return
@@ -7872,7 +13291,7 @@ function drawBemassung(gc, custom_pts)
                 local next_px = x_vals[i+1] * pxProMeter + offsetX
                 local val = math.floor(math.abs(x_vals[i+1] - xv) * 100 + 0.5) / 100
                 local text = string.format("%g", val)
-                gc:setFont("sansserif", "r", 9)
+                schrift(gc, "sansserif", "r", 9)
                 local tw = gc:getStringWidth(text)
                 gc:drawString(text, (px + next_px)/2 - tw/2, dim_y - 14)
             end
@@ -7905,7 +13324,7 @@ function drawBemassung(gc, custom_pts)
                 local next_py = y_vals[i+1] * pxProMeter + offsetY
                 local val = math.floor(math.abs(y_vals[i+1] - yv) * 100 + 0.5) / 100
                 local text = string.format("%g", val)
-                gc:setFont("sansserif", "r", 9)
+                schrift(gc, "sansserif", "r", 9)
                 local tw = gc:getStringWidth(text)
                 gc:drawString(text, dim_x - tw - 6, (py + next_py)/2 - 5)
             end
@@ -8013,7 +13432,7 @@ function zeichneBogenPvv(gc, s, i, opx1, opy1, skala)
     local lx, ly = k2.x - k1.x, k2.y - k1.y
     local theta = ((u2x - u1x) * -ly + (u2y - u1y) * lx) / (lx^2 + ly^2)
     local anim_f = (0.5 * skala) / (kinematic_max_disp and kinematic_max_disp > 1e-6 and kinematic_max_disp or 1)
-    gc:setFont("sansserif", "r", 8)
+    schrift(gc, "sansserif", "r", 8)
     if F > 1e-4 then
         local wx, wy = bogenWirkungspunkt(s, Fx, Fy, M)
         local ux = u1x - theta * (wy - k1.y)
@@ -8056,7 +13475,7 @@ function zeichneBogenResultierende(gc, s, opx1, opy1, skala, resPfeil)
         local Fx, Fy, M = res[art][1], res[art][2], res[art][3]
         local F = math.sqrt(Fx^2 + Fy^2)
         if art == "q" or art == "n" then gc:setColorRGB(255, 50, 50) else gc:setColorRGB(255, 150, 0) end
-        gc:setFont("sansserif", "b", 8)
+        schrift(gc, "sansserif", "b", 8)
         if F > 1e-4 then
             local fx, fy = Fx / F, Fy / F
             local px, py = bogenWirkungspunkt(s, Fx, Fy, M)
@@ -8089,6 +13508,7 @@ end
 
 
 function on.paint(gc)
+    if ladeBalken then zeichneLadeBalken(gc); return end
 
     -- A partially entered or cleared model can briefly contain a member whose
     -- endpoint was removed. Drop such dangling members before any draw pass.
@@ -8099,11 +13519,20 @@ function on.paint(gc)
         end
     end
 
+    if ansichtsModus == "L" and stWeg.zeichne(gc) then return end
+    if ansichtsModus == "L" and zeichneKnotenweg(gc) then return end
     if ansichtsModus == "L" then
-        gc:setFont("sansserif", "r", 7)
+        schrift(gc, "sansserif", "r", 7)
         gc:setColorRGB(0, 0, 0)
         gc:drawString("Globales Gleichungssystem (LGS):", 10, 10)
-        local y_pos = 30 + (lgs_scroll_y or 0)
+        local y_pos = 10 + zh(20) + (lgs_scroll_y or 0)
+        -- Gegenpruefung mit der FEM: Warnung rot ueber den Gleichungen
+        if lgs_fem_warnung then
+            gc:setColorRGB(200, 0, 0)
+            if y_pos > 10 and y_pos < platform.window:height() + 10 then gc:drawString(lgs_fem_warnung, 10 + (lgs_scroll_x or 0), y_pos) end
+            gc:setColorRGB(0, 0, 0)
+            y_pos = y_pos + zh(14)
+        end
         local x_pos = 10 + (lgs_scroll_x or 0)
         local w_h = platform.window:height() - 20
         for i, eq in ipairs(lgs_equations or {}) do
@@ -8111,7 +13540,19 @@ function on.paint(gc)
             if y_pos > 10 and y_pos < platform.window:height() + 10 then
                 gc:drawString(eq, x_pos, y_pos)
             end
-            y_pos = y_pos + 12
+            y_pos = y_pos + zh(12)
+        end
+        -- Loesungsweg (lgs_weg): von oben nach unten je Schritt eine Unbekannte bzw. ein Block
+        if lgs_weg_zeilen and #lgs_weg_zeilen > 0 then
+            y_pos = y_pos + zh(6)
+            gc:setColorRGB(0, 100, 0)
+            if y_pos > 10 and y_pos < platform.window:height() + 10 then gc:drawString("Loesungsweg:", x_pos, y_pos) end
+            y_pos = y_pos + zh(12)
+            for _, z in ipairs(lgs_weg_zeilen) do
+                if y_pos > 10 and y_pos < platform.window:height() + 10 then gc:drawString(z, x_pos, y_pos) end
+                y_pos = y_pos + zh(12)
+            end
+            gc:setColorRGB(0, 0, 0)
         end
         return
     end
@@ -8148,9 +13589,11 @@ function on.paint(gc)
 
 
     gc:setColorRGB(0, 0, 0)
-    gc:setFont("sansserif", "b", 12)
+    schrift(gc, "sansserif", "b", 12)
     gc:setColorRGB(180, 180, 180)
-    if rasterPunkte ~= 0 then   -- ohne neue Locals: on.paint ist nah an der Grenze von 200
+    -- ohne neue Locals: on.paint ist nah an der Grenze von 200. Unter 5 Pixel Abstand keine Punkte: dann
+    -- waeren es bei kleinem Rastermass und weit herausgezoomt Hunderttausende (Bildschirm grau, Rechner haengt)
+    if rasterPunkte ~= 0 and stepPx >= 5 then
         for rx = startX, b, stepPx do
             for ry = startY, h, stepPx do gc:fillRect(rx, ry, (rasterPunkte == 2) and 2 or 1, (rasterPunkte == 2) and 2 or 1) end
         end
@@ -8161,10 +13604,11 @@ function on.paint(gc)
     if (pvvModus or in_pvv_release) and isKinematic then modusText = "PvV" end
     -- Rot wenn Stäbe vorhanden aber noch nicht berechnet
     local needsCalc = (#staebe > 0) and not systemBerechnet
-    gc:setFont("sansserif", "b", 12)
+    gc:setFont("sansserif", "b", 12)   -- Kopfzeile in fester Groesse (Schriftgroesse gilt hier nicht)
     if needsCalc then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 100, 200) end
-    gc:drawString("Modus: " .. modusText, 5, 5)
-    
+    -- E-Modus: nur ein kleines E oben links (mehr Platz fuer die Namen auf Seite 2)
+    if modusText == "E" then gc:setFont("sansserif", "b", 9); gc:drawString("E", 4, 2) else gc:drawString("Modus: " .. modusText, 5, 5) end
+
     if pvvModus then
         gc:setFont("sansserif", "r", 10); gc:drawString("Wähle Knoten zum Lösen (ESC abbrechen)", 5, 25)
     elseif in_pvv_release then
@@ -8178,15 +13622,19 @@ function on.paint(gc)
         local n_text = "n = " .. n_val
         if zeigeN and kgv_n ~= nil then n_text = n_text .. " (" .. kgv_n .. ")" end
         gc:setFont("sansserif", "b", 12); gc:setColorRGB(0, 100, 200)
+        -- E-Modus: nur die kleine Zahl aus der Abzaehlformel oben rechts
+        if modusText == "E" then n_text = tostring(n_val); gc:setFont("sansserif", "b", 9) end
         local n_w = gc:getStringWidth(n_text)
-        local n_x = b - n_w - 10
-        gc:drawString(n_text, n_x, 5)
-        
+        local n_x = b - n_w - ((modusText == "E") and 4 or 10)
+        gc:drawString(n_text, n_x, (modusText == "E") and 2 or 5)
+        e2Platz.kopfX = n_x - 3   -- Seite 2: Namen frei von der Zahl halten
+
         -- "symb." als zweite Zeile unter n=...
         if symbolischer_modus then
             gc:setFont("sansserif", "r", 9); gc:setColorRGB(0, 100, 200)
             local s_str = "symb."
-            gc:drawString(s_str, b - gc:getStringWidth(s_str) - 10, 20)
+            if modusText == "E" then gc:setFont("sansserif", "r", 7) end
+            gc:drawString(s_str, b - gc:getStringWidth(s_str) - ((modusText == "E") and 4 or 10), (modusText == "E") and 14 or 20)
         end
         
         -- Hover-Tooltip: r+z-3*p Formel (nur bei Hover berechnen)
@@ -8245,11 +13693,12 @@ function on.paint(gc)
     end
 
     -- Protokoll der Seite 2 (nur fuer Tests: E2_PROTOKOLL = {} setzen): Name und Richtung jedes Pfeils
-    local function e2Pfeil(name, dx, dy)
-        if E2_PROTOKOLL and explosionPage == 2 then table.insert(E2_PROTOKOLL, { name = name, dx = dx, dy = dy }) end
+    -- x, y: Pfeilspitze bzw. Mittelpunkt des Moments in Pixeln (fuer den TikZ-Export)
+    local function e2Pfeil(name, dx, dy, x, y, art)
+        if E2_PROTOKOLL and explosionPage == 2 then table.insert(E2_PROTOKOLL, { name = name, dx = dx, dy = dy, x = x, y = y, art = art }) end
     end
-    local function e2Moment(name, isClockwise)
-        if E2_PROTOKOLL and explosionPage == 2 then table.insert(E2_PROTOKOLL, { name = name, m = isClockwise and -1 or 1 }) end
+    local function e2Moment(name, isClockwise, x, y, r)
+        if E2_PROTOKOLL and explosionPage == 2 then table.insert(E2_PROTOKOLL, { name = name, m = isClockwise and -1 or 1, x = x, y = y, r = r }) end
     end
 
     local function drawReactionArrow(gc, val, dirX, dirY, cx, cy, labelPrefix, symb_label, custom_val_str, forceDraw)
@@ -8258,16 +13707,28 @@ function on.paint(gc)
         local sign = val >= 0 and 1 or -1
         if forceDraw then sign = 1 end
         local mag = math.abs(val)
-        e2Pfeil(symb_label or labelPrefix:gsub(" = ", ""), sign * dirX, sign * dirY)
+        e2Pfeil(symb_label or labelPrefix:gsub(" = ", ""), sign * dirX, sign * dirY, cx, cy, "lager")
 
         local tailX = cx - sign * dirX * arrowLen
         local tailY = cy - sign * dirY * arrowLen
+        if e2Platz.aktiv then
+            -- Seite 2: Name (Formelsatz), Seite 1: Wert als Text wie bisher
+            local name
+            if showExplosionLabels ~= false then
+                if explosionPage == 2 then name = symb_label or (labelPrefix:gsub(" = ", ""))
+                elseif custom_val_str then name = labelPrefix .. custom_val_str
+                else name = labelPrefix .. formatLabel(mag) end
+            end
+            e2Platz.pfeil(cx, cy, sign * dirX, sign * dirY, arrowLen, (autoKGV and KGV_Zustand > 0) and { 200, 0, 200 } or { 0, 0, 255 },
+                name, nil, explosionPage == 2)
+            return
+        end
 
         if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 0, 255) end
         gc:setPen("thin", "smooth")
         drawExplosionArrow(gc, tailX, tailY, cx, cy)
 
-        gc:setFont("sansserif", "r", 10)
+        schrift(gc, "sansserif", "r", 10)
         if showExplosionLabels ~= false then
             local label
             if explosionPage == 2 then
@@ -8277,11 +13738,11 @@ function on.paint(gc)
             else
                 label = labelPrefix .. formatLabel(mag)
             end
-            local tw = gc:getStringWidth(label)
+            local tw = (explosionPage == 2) and formelSatz.textBreite(gc, label, 10) or gc:getStringWidth(label)
 
             local ox, oy = -dirY * sign, dirX * sign
             if oy > 0 or (oy == 0 and ox < 0) then ox = -ox; oy = -oy end
-            gc:drawString(label, (cx + tailX)/2 - tw/2 + ox*12, (cy + tailY)/2 - 5 + oy*12)
+            formelSatz.text(gc, label, (cx + tailX)/2 - tw/2 + ox*12, (cy + tailY)/2 - 5 + oy*12, 10, explosionPage == 2)
         end
     end
 
@@ -8292,16 +13753,27 @@ function on.paint(gc)
         if forceDraw then sign = 1 end
         if forceDraw and flipMultiplier then sign = sign * flipMultiplier end
         local mag = math.abs(val)
-        e2Pfeil(symb_label or labelPrefix:gsub(" = ", ""), sign * dirX, sign * dirY)
+        e2Pfeil(symb_label or labelPrefix:gsub(" = ", ""), sign * dirX, sign * dirY, x, y, "gelenk")
 
         local tailX = x - sign * dirX * arrowLen
         local tailY = y - sign * dirY * arrowLen
+        if e2Platz.aktiv then
+            local name
+            if showExplosionLabels ~= false then
+                if explosionPage == 2 then name = symb_label or (labelPrefix:gsub(" = ", ""))
+                elseif custom_val_str then name = labelPrefix .. custom_val_str
+                else name = labelPrefix .. formatLabel(mag) end
+            end
+            e2Platz.pfeil(x, y, sign * dirX, sign * dirY, arrowLen, (autoKGV and KGV_Zustand > 0) and { 200, 0, 200 } or { 0, 150, 0 },
+                name, nil, explosionPage == 2)
+            return
+        end
 
         if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 150, 0) end
         gc:setPen("thin", "smooth")
         drawExplosionArrow(gc, tailX, tailY, x, y)
 
-        gc:setFont("sansserif", "r", 10)
+        schrift(gc, "sansserif", "r", 10)
         if showExplosionLabels ~= false then
             local label
             if explosionPage == 2 then
@@ -8312,11 +13784,11 @@ function on.paint(gc)
                 label = labelPrefix .. formatLabel(mag)
             end
 
-            local tw = gc:getStringWidth(label)
+            local tw = (explosionPage == 2) and formelSatz.textBreite(gc, label, 10) or gc:getStringWidth(label)
 
             local ox, oy = -dirY * sign, dirX * sign
             if oy > 0 or (oy == 0 and ox < 0) then ox = -ox; oy = -oy end
-            gc:drawString(label, (x + tailX)/2 - tw/2 + ox*10, (y + tailY)/2 - 5 + oy*10)
+            formelSatz.text(gc, label, (x + tailX)/2 - tw/2 + ox*10, (y + tailY)/2 - 5 + oy*10, 10, explosionPage == 2)
         end
     end
 
@@ -8397,6 +13869,7 @@ function on.paint(gc)
 
     local isExplosion = (ansichtsModus == "E")
     glob_resultant_pts = {}
+    gc = e2Platz.start(gc, isExplosion and (explosionPage == 1 or explosionPage == 2) and e2PlatzModus)
     local hovered_ts = nil
     if isExplosion and explosionPage == 2 and not fachwerkModus then
         if hoverTyp == "stab" and hoverObj and glob_ts_scheibe then
@@ -8405,7 +13878,7 @@ function on.paint(gc)
     end
 
     local loadApplied = {}
-    local loadApplied = {}
+    if isExplosion and explosionPage == 3 then zeichneExplosionsmethode(gc, drawPxProMeter) end
 
     if isKinematic then
         gc:setPen("thin", "dotted")
@@ -8420,7 +13893,7 @@ function on.paint(gc)
     end
 
 
-    for i, s in ipairs(staebe) do
+    for i, s in ipairs((isExplosion and explosionPage == 3) and {} or staebe) do
         local px1, py1 = knoten[s.k1].x * drawPxProMeter + offsetX, knoten[s.k1].y * drawPxProMeter + offsetY
         local px2, py2 = knoten[s.k2].x * drawPxProMeter + offsetX, knoten[s.k2].y * drawPxProMeter + offsetY
         if isKinematic then
@@ -8460,6 +13933,10 @@ function on.paint(gc)
         local dx, dy = px2 - px1, py2 - py1
         local ux, uy, nx, ny = 0, 0, 0, 0
         if L > 0 then ux, uy = dx/L, dy/L; nx, ny = -uy, ux end
+        if E2_PROTOKOLL and isExplosion and explosionPage == 2 then
+            E2_STAEBE = E2_STAEBE or {}
+            table.insert(E2_STAEBE, { stab = i, x1 = px1, y1 = py1, x2 = px2, y2 = py2 })
+        end
 
         local skip_diagram = false
         if hoverTyp == "stab" and hoverObj and hoverObj ~= i then skip_diagram = true end
@@ -8517,7 +13994,7 @@ function on.paint(gc)
 
 
         if isPolplan and L > 0 and not s.is_cut and s.scheibe and s.scheibe ~= 0 then
-            gc:setFont("sansserif", "b", 10)
+            schrift(gc, "sansserif", "b", 10)
             if polplan.fixed[s.scheibe] then
                 gc:setColorRGB(100, 100, 100)
                 gc:drawString("S" .. tostring(s.scheibe) .. " (FEST)", (px1+px2)/2 + nx*10, (py1+py2)/2 + ny*10)
@@ -8534,7 +14011,7 @@ function on.paint(gc)
             local cSize = 6
             gc:drawLine(midX - cSize, midY - cSize, midX + cSize, midY + cSize)
             gc:drawLine(midX - cSize, midY + cSize, midX + cSize, midY - cSize)
-            gc:setFont("sansserif", "b", 11)
+            schrift(gc, "sansserif", "b", 11)
             gc:drawString("0", midX + 8, midY - 12)
         end
 
@@ -8549,7 +14026,7 @@ function on.paint(gc)
             local midX, midY = (px1+px2)/2, (py1+py2)/2
             drawArrow(gc, midX + ux*5, midY + uy*5, midX + ux*25, midY + uy*25)
             drawArrow(gc, midX - ux*5, midY - uy*5, midX - ux*25, midY - uy*25)
-            gc:setFont("sansserif", "b", 9); gc:drawString("1.00", midX + ny*10 - 10, midY - nx*10 - 5)
+            schrift(gc, "sansserif", "b", 9); gc:drawString("1.00", midX + ny*10 - 10, midY - nx*10 - 5)
         end
 
         if L > 0 and ansichtsModus ~= "W" and ansichtsModus ~= "U" and not isPolplan then
@@ -8613,7 +14090,8 @@ function on.paint(gc)
         end
 
         if L > 0 then
-            if ansichtsModus ~= "W" and ansichtsModus ~= "U" and not (fachwerkModus and isExplosion) then
+            -- gestrichelte Faser (Vorzeichen von Q): im Fachwerk gibt es kein Q, also keine Faser
+            if ansichtsModus ~= "W" and ansichtsModus ~= "U" and not fachwerkModus then
                 gc:setPen("thin", "dashed")
                 if (menuOffen and menuTyp == "stab" and menuIndex == i) or (not menuOffen and hoverTyp == "stab" and hoverObj == i) then gc:setColorRGB(100, 150, 255) else gc:setColorRGB(150, 150, 150) end
                 if (s.bogen_r or 0) ~= 0 and math.abs(s.bogen_r) >= (L / drawPxProMeter)/2 then
@@ -8664,7 +14142,7 @@ function on.paint(gc)
                             gc:setColorRGB(255, 0, 0)
                             local dir = Rq > 0 and -1 or 1; local h = 25 * dir
                             drawArrow(gc, px - sA*h, py + cA*h, px, py)
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             local Rq_lbl_str, _, _ = processDistLoad_PvV(L_phys, L_phys, s.q_str, s.q_A_str, s.q_B_str, s.R_q_cas_str, s.S_q_cas_str, Rq, Sq, "q", true)
                             local lbl = Rq_lbl_str and ("R = " .. Rq_lbl_str) or string.format("R = %.2f", math.abs(Rq))
                             gc:drawString(lbl, px - sA*h + 5, py + cA*h - 10)
@@ -8691,7 +14169,7 @@ function on.paint(gc)
                             gc:setColorRGB(255, 0, 0)
                             local dir = Rn > 0 and 1 or -1; local len = 25
                             drawArrow(gc, px - cA*len*dir, py - sA*len*dir, px, py)
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             local Rn_lbl_str, _, _ = processDistLoad_PvV(L_phys, L_phys, s.n_str, s.n_A_str, s.n_B_str, s.R_n_cas_str, s.S_n_cas_str, Rn, Sn, "q", true)
                             local lbl = Rn_lbl_str and ("R = " .. Rn_lbl_str) or string.format("R = %.2f", math.abs(Rn))
                             gc:drawString(lbl, px - cA*len*dir + 5, py - sA*len*dir - 10)
@@ -8717,7 +14195,7 @@ function on.paint(gc)
                             gc:setColorRGB(255, 150, 0)
                             local dir = Rgy > 0 and -1 or 1; local h = 25 * dir
                             drawArrow(gc, px, py + h, px, py)
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             local L_eff_gy = s.gy_proj and math.abs(orig_dx_phys) or L_phys
                             local Rgy_lbl_str, _, _ = processDistLoad_PvV(L_phys, L_eff_gy, s.gy_str, nil, nil, s.R_gy_cas_str, s.S_gy_cas_str, Rgy, Sgy, "g", true)
                             local lbl = Rgy_lbl_str and ("R = " .. Rgy_lbl_str) or string.format("R = %.2f", math.abs(Rgy))
@@ -8742,7 +14220,7 @@ function on.paint(gc)
                             gc:setColorRGB(255, 150, 0)
                             local dir = Rgx > 0 and -1 or 1; local h = 25 * dir
                             drawArrow(gc, px + h, py, px, py)
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             local L_eff_gx = s.gx_proj and math.abs(orig_dy_phys) or L_phys
                             local Rgx_lbl_str, _, _ = processDistLoad_PvV(L_phys, L_eff_gx, s.gx_str, nil, nil, s.R_gx_cas_str, s.S_gx_cas_str, Rgx, Sgx, "g", true)
                             local lbl = Rgx_lbl_str and ("R = " .. Rgx_lbl_str) or string.format("R = %.2f", math.abs(Rgx))
@@ -8764,7 +14242,7 @@ function on.paint(gc)
                             local px, py = px1 + dx*0.5, py1 + dy*0.5
                             gc:setColorRGB(255, 150, 0)
                             drawMoment(gc, px, py, 12, Rm < 0)
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             gc:drawString(string.format("M = %.2f", math.abs(Rm)), px + 15, py - 10)
                         end
                     end
@@ -8806,7 +14284,7 @@ function on.paint(gc)
                         gc:setColorRGB(255, 150, 0)
                         local dir = Rgy > 0 and 1 or -1
                         drawArrow(gc, px_res, py_res - resPfeil * dir, px_res, py_res)
-                        gc:setFont("sansserif", "b", 8)
+                        schrift(gc, "sansserif", "b", 8)
                         gc:drawString(resultierendenLabel(L_phys, L_eff, s.gy_str, nil, nil, s.R_gy_cas_str, s.S_gy_cas_str, Rgy, Sgy, "g"),
                             px_res + 5, py_res - (resPfeil + 5) * dir - 10)
                         merkeResultierende(knoten[s.k1].x + ux * x_res, knoten[s.k1].y + uy * x_res)
@@ -8871,7 +14349,7 @@ function on.paint(gc)
                         gc:setColorRGB(255, 150, 0)
                         local dir = Rgx > 0 and -1 or 1
                         drawArrow(gc, px_res + resPfeil * dir, py_res, px_res, py_res)
-                        gc:setFont("sansserif", "b", 8)
+                        schrift(gc, "sansserif", "b", 8)
                         gc:drawString(resultierendenLabel(L_phys, L_eff, s.gx_str, nil, nil, s.R_gx_cas_str, s.S_gx_cas_str, Rgx, Sgx, "g"),
                             px_res + (resPfeil + 5) * dir + 5, py_res - 10)
                         merkeResultierende(knoten[s.k1].x + ux * x_res, knoten[s.k1].y + uy * x_res)
@@ -8935,7 +14413,7 @@ function on.paint(gc)
                         local py_res = orig_py1 + uy * x_res * drawPxProMeter
                         local vz = Rq > 0 and 1 or -1
                         drawArrow(gc, px_res - nx * resPfeil * vz, py_res - ny * resPfeil * vz, px_res, py_res)
-                        gc:setFont("sansserif", "b", 8)
+                        schrift(gc, "sansserif", "b", 8)
                         gc:drawString(resultierendenLabel(L_phys, L_phys, s.q_str, s.q_A_str, s.q_B_str, s.R_q_cas_str, s.S_q_cas_str, Rq, Sq, "q"),
                             px_res - nx * (resPfeil + 5) * vz - 10, py_res - ny * (resPfeil + 5) * vz - 10)
                         merkeResultierende(knoten[s.k1].x + ux * x_res, knoten[s.k1].y + uy * x_res)
@@ -8977,7 +14455,7 @@ function on.paint(gc)
                         local py_res = orig_py1 + uy * x_res * drawPxProMeter
                         local vz = Rn > 0 and 1 or -1
                         drawArrow(gc, px_res - ux * resPfeil * vz, py_res - uy * resPfeil * vz, px_res, py_res)
-                        gc:setFont("sansserif", "b", 8)
+                        schrift(gc, "sansserif", "b", 8)
                         gc:drawString(resultierendenLabel(L_phys, L_phys, s.n_str, s.n_A_str, s.n_B_str, s.R_n_cas_str, s.S_n_cas_str, Rn, Sn, "q"),
                             px_res - ux * (resPfeil + 5) * vz + 5, py_res - uy * (resPfeil + 5) * vz - 10)
                         merkeResultierende(knoten[s.k1].x + ux * x_res, knoten[s.k1].y + uy * x_res)
@@ -9029,7 +14507,7 @@ function on.paint(gc)
                         local pym = (orig_py1 + orig_py2) / 2
                         gc:setColorRGB(255, 150, 0)
                         drawMoment(gc, pxm, pym, 12, Rm < 0)
-                        gc:setFont("sansserif", "b", 8)
+                        schrift(gc, "sansserif", "b", 8)
                         local lbl = "M = " .. formatLabel(math.abs(Rm))
                         if symbolischer_modus and s.m_str and s.m_str ~= "0" then
                             lbl = "M = (" .. s.m_str .. ")*" .. symbLaenge(L_phys)
@@ -9059,10 +14537,10 @@ function on.paint(gc)
                     local N_val = -(s.s_local[1] or 0)
                     local is_zero = math.abs(N_val) < 1e-4
                     if not is_zero or symbolischer_modus or not s.is_zero_force or modusText ~= "System" then
-                        gc:setFont("sansserif", "r", 8)
+                        schrift(gc, "sansserif", "r", 8)
                         if N_val > 1e-4 then gc:setColorRGB(0, 0, 200) elseif N_val < -1e-4 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 180, 0) end
                         local n_str = symbolischer_modus and fm(s.symb_N_start or "0", true) or formatLabel(N_val)
-                        gc:drawString(n_str, (px1+px2)/2 - gc:getStringWidth(n_str)/2, (py1+py2)/2 - 15)
+                        formelSatz.text(gc, n_str, (px1+px2)/2 - formelSatz.textBreite(gc, n_str, 8)/2, (py1+py2)/2 - 15 - formelSatz.ueber(gc, n_str, 8), 8)   -- Stabkraft mit Formelsatz
                         gc:setColorRGB(0, 0, 0)
                     end
                 end
@@ -9196,7 +14674,7 @@ function on.paint(gc)
                     local v_start = (ansichtsModus == "N" and pd_first.N) or (ansichtsModus == "Q" and pd_first.Q) or (pd_first.M1)
                     local v_end = (ansichtsModus == "N" and (pd_last.N2 or pd_last.N)) or (ansichtsModus == "Q" and (pd_last.Q2 or pd_last.Q)) or (pd_last.M2)
                     
-                    gc:setFont("sansserif", "r", 8); gc:setColorRGB(0, 0, 0)
+                    schrift(gc, "sansserif", "r", 8); gc:setColorRGB(0, 0, 0)
                     if schnittAnzeigeModus ~= "Hover" then
                         gc:drawString(getSymbLabel(s, ansichtsModus, "start", v_start), poly_pts[1] + s.arc_nx0*5, poly_pts[2] + s.arc_ny0*5)
                         gc:drawString(getSymbLabel(s, ansichtsModus, "end", v_end), poly_pts[#poly_pts-1] + s.arc_nx1*5, poly_pts[#poly_pts] + s.arc_ny1*5)
@@ -9212,7 +14690,7 @@ function on.paint(gc)
                             gc:setColorRGB(255, 120, 0)
                             gc:fillArc(best_px - 2, best_py - 2, 5, 5, 0, 360)
                         end
-                        gc:setFont("sansserif", "r", 8)
+                        schrift(gc, "sansserif", "r", 8)
                         if zeigeMaxWerte then gc:drawString(string.format("max: %.3f mm", max_val_ext*1000), best_px + best_nx*6, best_py + best_ny*6) end
                     end
                 elseif ansichtsModus == "N" or ansichtsModus == "Q" or ansichtsModus == "M" then
@@ -9220,7 +14698,7 @@ function on.paint(gc)
                         if ansichtsModus == "M" then gc:setColorRGB(200, 50, 50) elseif ansichtsModus == "Q" then gc:setColorRGB(50, 150, 50) else gc:setColorRGB(50, 50, 200) end
                         gc:fillArc(best_px - 2, best_py - 2, 5, 5, 0, 360)
                         if zeigeMaxWerte and best_j > 0 and best_j < num_seg then 
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             gc:drawString(getSymbLabel(s, ansichtsModus, "max", max_val_ext), best_px + best_nx*6, best_py + best_ny*6)
                         end
                     end
@@ -9296,6 +14774,7 @@ function on.paint(gc)
                 local qA, qB = s.q + s.q_A + q_add, s.q + s.q_B + q_add; local nA, nB = s.n + s.n_A + n_add, s.n + s.n_B + n_add
                 if s.q_in_cas then qA, qB = 0, 0 end; if s.n_in_cas then nA, nB = 0, 0 end -- sonst doppelt zu cas_*_drop
                 local pts = render_pts_1; for k_idx=1,#pts do pts[k_idx]=nil end
+                gc:setPen("thin", "smooth")   -- Schraffur duenn (vorher galt noch der Stift "medium" von oben)
                 local min_val, max_val_ext, best_t, best_px, best_py = 0, 0, 0, px1, py1
 
                 for j = 0, ptsBiegelinie do
@@ -9344,7 +14823,7 @@ function on.paint(gc)
                 if ansichtsModus == "M" then gc:setColorRGB(200, 50, 50) elseif ansichtsModus == "Q" then gc:setColorRGB(50, 150, 50) elseif ansichtsModus == "W" then gc:setColorRGB(200, 0, 200) elseif ansichtsModus == "U" then gc:setColorRGB(255, 120, 0) else gc:setColorRGB(50, 50, 200) end
 
                 if ansichtsModus == "W" or ansichtsModus == "U" then gc:setPen("thin", "smooth") else gc:setPen("thin", "smooth") end
-                gc:drawPolyLine(pts); gc:setFont("sansserif", "r", 8); gc:setColorRGB(0, 0, 0)
+                gc:drawPolyLine(pts); schrift(gc, "sansserif", "r", 8); gc:setColorRGB(0, 0, 0)
 
                 local v_start = (ansichtsModus == "N" and N0) or (ansichtsModus == "Q" and Q0) or M0; local v_end = 0
                 local cas_Q_end = (s.Q_cas_pts and s.Q_cas_pts[ptsBiegelinie+1]) or 0
@@ -9379,7 +14858,7 @@ function on.paint(gc)
                     if ansichtsModus == "M" then gc:setColorRGB(200, 50, 50) elseif ansichtsModus == "Q" then gc:setColorRGB(50, 150, 50) else gc:setColorRGB(50, 50, 200) end
                     gc:fillArc(best_px - 2, best_py - 2, 5, 5, 0, 360)
                     if zeigeMaxWerte and best_t > 0.02 and best_t < 0.98 then 
-                        gc:setFont("sansserif", "r", 8)
+                        schrift(gc, "sansserif", "r", 8)
                         gc:drawString(getSymbLabel(s, ansichtsModus, "max", max_val_ext), best_px + nx*6, best_py + ny*6)
                     end
                 end
@@ -9470,9 +14949,9 @@ function on.paint(gc)
                         lbl = formatLabel(math.abs(val))
                     end
                 end
-                gc:setFont("sansserif", "r", 10)
-                local tw = gc:getStringWidth(lbl)
-                gc:drawString(lbl, outerX1 - tw/2, outerY1 + 5)
+                schrift(gc, "sansserif", "r", 10)
+                local tw = formelSatz.textBreite(gc, lbl, 10)   -- Formelsatz: S_3 mit Index, Wurzeln, Brueche
+                formelSatz.text(gc, lbl, outerX1 - tw/2, outerY1 + 5, 10)
                 
                 local tailX2 = orig_px2 - ux * startOffset
                 local tailY2 = orig_py2 - uy * startOffset
@@ -9482,7 +14961,7 @@ function on.paint(gc)
                 if dir == 1 then drawExplosionArrow(gc, tailX2, tailY2, outerX2, outerY2)
                 else drawExplosionArrow(gc, outerX2, outerY2, tailX2, tailY2) end
                 
-                gc:drawString(lbl, outerX2 - tw/2, outerY2 + 5)
+                formelSatz.text(gc, lbl, outerX2 - tw/2, outerY2 + 5, 10)
                 
                 break
             end
@@ -9641,8 +15120,8 @@ function on.paint(gc)
                 if mehrA and (not hovered_ts or (glob_ts_scheibe and glob_ts_scheibe[i] == hovered_ts)) then
                     if useLocalA then
                         val_N = -N_a_proj; val_Q = -V_a_proj
-                        if not s.n_gelenk_A then drawFBDArrow(gc, val_N, -ux, -uy, px1, py1, prefixN_A, nil, symbolischer_modus and fm(s.symb_N_start) or nil, explosionPage == 2, flipA) end
-                        if not s.q_gelenk_A then drawFBDArrow(gc, val_Q, -nx, -ny, px1, py1, prefixQ_A, nil, symbolischer_modus and fm(s.symb_Q_start) or nil, explosionPage == 2, flipA) end
+                        if not s.n_gelenk_A then drawFBDArrow(gc, val_N, -uxA, -uyA, px1, py1, prefixN_A, nil, symbolischer_modus and fm(s.symb_N_start) or nil, explosionPage == 2, flipA) end
+                        if not s.q_gelenk_A then drawFBDArrow(gc, val_Q, -nxA, -nyA, px1, py1, prefixQ_A, nil, symbolischer_modus and fm(s.symb_Q_start) or nil, explosionPage == 2, flipA) end
                     else
                         val_h = -Fx_a; val_v = -Fy_a
                         drawFBDArrow(gc, val_h, -1, 0, px1, py1, "h = ", "Gx_"..getHingeNumber(s.k1)..lblSuffixA, symbolischer_modus and fm(s_Fx_a) or nil, explosionPage == 2, flipA)
@@ -9653,9 +15132,9 @@ function on.paint(gc)
                         if math.abs(M_a_disp) > 1e-4 or explosionPage == 2 then
                             if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 150, 0) end
                             local cw = M_a_disp > 0
-                            if explosionPage == 2 then cw = flipA > 0; e2Moment(prefixM_A:gsub(" = ", ""), cw) end
+                            if explosionPage == 2 then cw = flipA > 0; e2Moment(prefixM_A:gsub(" = ", ""), cw, px1, py1, 16) end
                             gc:setPen("thin", "smooth"); drawMoment(gc, px1, py1, 16, cw)
-                            gc:setFont("sansserif", "r", 10)
+                            schrift(gc, "sansserif", "r", 10)
                             local label_m
                             if explosionPage == 2 then
                                 label_m = prefixM_A:gsub(" = ", "")
@@ -9663,7 +15142,7 @@ function on.paint(gc)
                                 local m_lbl = symbolischer_modus and fm(s.symb_Ma_disp) or formatLabel(math.abs(M_a_disp))
                                 label_m = prefixM_A .. m_lbl
                             end
-                            gc:drawString(label_m, px1 - ux*45 - 20, py1 - uy*45 - 10)
+                            formelSatz.text(gc, label_m, px1 - ux*45 - 20, py1 - uy*45 - 10, 10, explosionPage == 2)
                         end
                     end
                 end
@@ -9692,9 +15171,9 @@ function on.paint(gc)
                             if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 0, 255) end
                             local cw = offsetRm_A < 0
                             local m_lbl = "M = " .. formatLabel(math.abs(offsetRm_A))
-                            if explosionPage == 2 then cw = false; m_lbl = "M_" .. getSuppLetter(s.k1); e2Moment(m_lbl, cw) end
+                            if explosionPage == 2 then cw = false; m_lbl = "M_" .. getSuppLetter(s.k1); e2Moment(m_lbl, cw, px1, py1, 28) end
                             gc:setPen("thin", "smooth"); drawMoment(gc, px1, py1, 28, cw)
-                            gc:setFont("sansserif", "r", 8); gc:drawString(m_lbl, px1 + 22, py1 + 22)
+                            schrift(gc, "sansserif", "r", 8); formelSatz.text(gc, m_lbl, px1 + 22, py1 + 22, 8, explosionPage == 2)
                         end
                     end
                 end
@@ -9713,8 +15192,8 @@ function on.paint(gc)
                     end
 
                     if useLocalA then
-                        if not s.n_gelenk_A then drawFBDArrow(gc, -(-N_a_proj), -ux, -uy, draw_orig_px1, draw_orig_py1, prefixN_A, nil, symbolischer_modus and fm(s.symb_N_start) or nil, explosionPage == 2, flipA and -flipA or nil) end
-                        if not s.q_gelenk_A then drawFBDArrow(gc, -(-V_a_proj), -nx, -ny, draw_orig_px1, draw_orig_py1, prefixQ_A, nil, symbolischer_modus and fm(s.symb_Q_start) or nil, explosionPage == 2, flipA and -flipA or nil) end
+                        if not s.n_gelenk_A then drawFBDArrow(gc, -(-N_a_proj), -uxA, -uyA, draw_orig_px1, draw_orig_py1, prefixN_A, nil, symbolischer_modus and fm(s.symb_N_start) or nil, explosionPage == 2, flipA and -flipA or nil) end
+                        if not s.q_gelenk_A then drawFBDArrow(gc, -(-V_a_proj), -nxA, -nyA, draw_orig_px1, draw_orig_py1, prefixQ_A, nil, symbolischer_modus and fm(s.symb_Q_start) or nil, explosionPage == 2, flipA and -flipA or nil) end
                     else
                         drawFBDArrow(gc, -(-Fx_a), -1, 0, draw_orig_px1, draw_orig_py1, "h = ", "Gx_"..getHingeNumber(s.k1)..lblSuffixA, symbolischer_modus and fm(s_Fx_a) or nil, explosionPage == 2, flipA and -flipA or nil)
                         drawFBDArrow(gc, -(-Fy_a), 0, -1, draw_orig_px1, draw_orig_py1, "v = ", "Gy_"..getHingeNumber(s.k1)..lblSuffixA, symbolischer_modus and fm(s_Fy_a) or nil, explosionPage == 2, flipA and -flipA or nil)
@@ -9724,9 +15203,9 @@ function on.paint(gc)
                         if math.abs(M_a_disp) > 1e-4 or explosionPage == 2 then
                             if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 150, 0) end
                             local cw = M_a_disp <= 0
-                            if explosionPage == 2 then cw = flipA < 0; e2Moment(prefixM_A:gsub(" = ", ""), cw) end
+                            if explosionPage == 2 then cw = flipA < 0; e2Moment(prefixM_A:gsub(" = ", ""), cw, draw_orig_px1, draw_orig_py1, 16) end
                             gc:setPen("thin", "smooth"); drawMoment(gc, draw_orig_px1, draw_orig_py1, 16, cw)
-                            gc:setFont("sansserif", "r", 10)
+                            schrift(gc, "sansserif", "r", 10)
                             local label_m
                             if explosionPage == 2 then
                                 label_m = prefixM_A:gsub(" = ", "")
@@ -9734,7 +15213,7 @@ function on.paint(gc)
                                 local m_lbl = symbolischer_modus and fm(s.symb_Ma_disp) or formatLabel(math.abs(M_a_disp))
                                 label_m = prefixM_A .. m_lbl
                             end
-                            gc:drawString(label_m, orig_px1 + ux*30, orig_py1 + uy*30)
+                            formelSatz.text(gc, label_m, orig_px1 + ux*30, orig_py1 + uy*30, 10, explosionPage == 2)
                         end
                     end
                 end
@@ -9750,8 +15229,8 @@ function on.paint(gc)
                 if mehrB and (not hovered_ts or (glob_ts_scheibe and glob_ts_scheibe[i] == hovered_ts)) then
                     if useLocalB then
                         val_N = N_b_proj; val_Q = V_b_proj
-                        if not s.n_gelenk_B then drawFBDArrow(gc, val_N, ux, uy, px2, py2, prefixN_B, nil, symbolischer_modus and fm(s.symb_N_end) or nil, explosionPage == 2, flipB) end
-                        if not s.q_gelenk_B then drawFBDArrow(gc, val_Q, nx, ny, px2, py2, prefixQ_B, nil, symbolischer_modus and fm(s.symb_Q_end) or nil, explosionPage == 2, flipB) end
+                        if not s.n_gelenk_B then drawFBDArrow(gc, val_N, uxB, uyB, px2, py2, prefixN_B, nil, symbolischer_modus and fm(s.symb_N_end) or nil, explosionPage == 2, flipB) end
+                        if not s.q_gelenk_B then drawFBDArrow(gc, val_Q, nxB, nyB, px2, py2, prefixQ_B, nil, symbolischer_modus and fm(s.symb_Q_end) or nil, explosionPage == 2, flipB) end
                     else
                         val_h = Fx_b; val_v = Fy_b
                         drawFBDArrow(gc, val_h, 1, 0, px2, py2, "h = ", "Gx_"..getHingeNumber(s.k2)..lblSuffixB, symbolischer_modus and fm(s_Fx_b) or nil, explosionPage == 2, flipB)
@@ -9762,9 +15241,9 @@ function on.paint(gc)
                         if math.abs(M_b_disp) > 1e-4 or explosionPage == 2 then
                             if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 150, 0) end
                             local cw = M_b_disp < 0
-                            if explosionPage == 2 then cw = flipB < 0; e2Moment(prefixM_B:gsub(" = ", ""), cw) end
+                            if explosionPage == 2 then cw = flipB < 0; e2Moment(prefixM_B:gsub(" = ", ""), cw, px2, py2, 16) end
                             gc:setPen("thin", "smooth"); drawMoment(gc, px2, py2, 16, cw)
-                            gc:setFont("sansserif", "r", 10)
+                            schrift(gc, "sansserif", "r", 10)
                             local label_m
                             if explosionPage == 2 then
                                 label_m = prefixM_B:gsub(" = ", "")
@@ -9772,7 +15251,7 @@ function on.paint(gc)
                                 local m_lbl = symbolischer_modus and fm(s.symb_Ma_disp) or formatLabel(math.abs(M_b_disp))
                                 label_m = prefixM_B .. m_lbl
                             end
-                            gc:drawString(label_m, px2 + ux*45, py2 + uy*45)
+                            formelSatz.text(gc, label_m, px2 + ux*45, py2 + uy*45, 10, explosionPage == 2)
                         end
                     end
                 end
@@ -9801,9 +15280,9 @@ function on.paint(gc)
                             if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 0, 255) end
                             local cw = offsetRm_B < 0
                             local m_lbl = "M = " .. formatLabel(math.abs(offsetRm_B))
-                            if explosionPage == 2 then cw = false; m_lbl = "M_" .. getSuppLetter(s.k2); e2Moment(m_lbl, cw) end
+                            if explosionPage == 2 then cw = false; m_lbl = "M_" .. getSuppLetter(s.k2); e2Moment(m_lbl, cw, px2, py2, 28) end
                             gc:setPen("thin", "smooth"); drawMoment(gc, px2, py2, 28, cw)
-                            gc:setFont("sansserif", "r", 8); gc:drawString(m_lbl, px2 + 22, py2 + 22)
+                            schrift(gc, "sansserif", "r", 8); formelSatz.text(gc, m_lbl, px2 + 22, py2 + 22, 8, explosionPage == 2)
                         end
                     end
                 end
@@ -9822,8 +15301,8 @@ function on.paint(gc)
                     end
 
                     if useLocalB then
-                        if not s.n_gelenk_B then drawFBDArrow(gc, -(N_b_proj), ux, uy, draw_orig_px2, draw_orig_py2, prefixN_B, nil, symbolischer_modus and fm(s.symb_N_end) or nil, explosionPage == 2, flipB and -flipB or nil) end
-                        if not s.q_gelenk_B then drawFBDArrow(gc, -(V_b_proj), nx, ny, draw_orig_px2, draw_orig_py2, prefixQ_B, nil, symbolischer_modus and fm(s.symb_Q_end) or nil, explosionPage == 2, flipB and -flipB or nil) end
+                        if not s.n_gelenk_B then drawFBDArrow(gc, -(N_b_proj), uxB, uyB, draw_orig_px2, draw_orig_py2, prefixN_B, nil, symbolischer_modus and fm(s.symb_N_end) or nil, explosionPage == 2, flipB and -flipB or nil) end
+                        if not s.q_gelenk_B then drawFBDArrow(gc, -(V_b_proj), nxB, nyB, draw_orig_px2, draw_orig_py2, prefixQ_B, nil, symbolischer_modus and fm(s.symb_Q_end) or nil, explosionPage == 2, flipB and -flipB or nil) end
                     else
                         drawFBDArrow(gc, -(Fx_b), 1, 0, draw_orig_px2, draw_orig_py2, "h = ", "Gx_"..getHingeNumber(s.k2)..lblSuffixB, symbolischer_modus and fm(s_Fx_b) or nil, explosionPage == 2, flipB and -flipB or nil)
                         drawFBDArrow(gc, -(Fy_b), 0, 1, draw_orig_px2, draw_orig_py2, "v = ", "Gy_"..getHingeNumber(s.k2)..lblSuffixB, symbolischer_modus and fm(s_Fy_b) or nil, explosionPage == 2, flipB and -flipB or nil)
@@ -9833,9 +15312,9 @@ function on.paint(gc)
                         if math.abs(M_b_disp) > 1e-4 or explosionPage == 2 then
                             if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 150, 0) end
                             local cw = M_b_disp >= 0
-                            if explosionPage == 2 then cw = flipB > 0; e2Moment(prefixM_B:gsub(" = ", ""), cw) end
+                            if explosionPage == 2 then cw = flipB > 0; e2Moment(prefixM_B:gsub(" = ", ""), cw, draw_orig_px2, draw_orig_py2, 16) end
                             gc:setPen("thin", "smooth"); drawMoment(gc, draw_orig_px2, draw_orig_py2, 16, cw)
-                            gc:setFont("sansserif", "r", 10)
+                            schrift(gc, "sansserif", "r", 10)
                             local label_m
                             if explosionPage == 2 then
                                 label_m = prefixM_B:gsub(" = ", "")
@@ -9843,7 +15322,7 @@ function on.paint(gc)
                                 local m_lbl = symbolischer_modus and fm(s.symb_Mb_disp) or formatLabel(math.abs(M_b_disp))
                                 label_m = prefixM_B .. m_lbl
                             end
-                            gc:drawString(label_m, orig_px2 - ux*30, orig_py2 - uy*30)
+                            formelSatz.text(gc, label_m, orig_px2 - ux*30, orig_py2 - uy*30, 10, explosionPage == 2)
                         end
                     end
                 end
@@ -9853,7 +15332,7 @@ function on.paint(gc)
     end
 
     gc:setPen("thin", "smooth")
-    if ansichtsModus ~= "W" then
+    if ansichtsModus ~= "W" and not (isExplosion and explosionPage == 3) then
         for i, k in ipairs(knoten) do
             local node_in_ts = true
             if hovered_ts and glob_ts_scheibe then
@@ -9987,7 +15466,7 @@ function on.paint(gc)
                         if res > 1e-4 then
                             local ux, uy = fx / res, fy / res
                             drawArrow(gc, px - 40*ux, py - 40*uy, px - 10*ux, py - 10*uy)
-                            gc:setFont("sansserif", "r", 8)
+                            schrift(gc, "sansserif", "r", 8)
                             local lbl_x = (symbolischer_modus and k.last_x_str) and fm(k.last_x_str) or formatLabel(math.abs(lx))
                             local lbl_y = (symbolischer_modus and k.last_y_str) and fm(k.last_y_str) or formatLabel(math.abs(ly))
                             local lbl = ""
@@ -9999,7 +15478,7 @@ function on.paint(gc)
                     end
                     if k.last_m ~= 0 then 
                         drawMoment(gc, px, py, 22, k.last_m < 0) 
-                        gc:setFont("sansserif", "r", 8)
+                        schrift(gc, "sansserif", "r", 8)
                         local lbl_m = (symbolischer_modus and k.last_m_str) and fm(k.last_m_str) or formatLabel(math.abs(k.last_m))
                         gc:drawString(lbl_m, px + 25, py - 25)
                     end
@@ -10048,16 +15527,16 @@ function on.paint(gc)
                                 if autoKGV and KGV_Zustand > 0 then gc:setColorRGB(200, 0, 200) else gc:setColorRGB(0, 0, 255) end
                                 gc:setPen("thin", "smooth")
                                 local cw_m = (k.R_m or 0) < 0
-                                if explosionPage == 2 then cw_m = false; e2Moment("M_" .. getSuppLetter(i), cw_m) end
+                                if explosionPage == 2 then cw_m = false; e2Moment("M_" .. getSuppLetter(i), cw_m, px, py, 28) end
                                 drawMoment(gc, px, py, 28, cw_m)
-                                gc:setFont("sansserif", "r", 9)
+                                schrift(gc, "sansserif", "r", 9)
                                 local m_lbl = ""
                                 if explosionPage == 2 then
                                     m_lbl = "M_" .. getSuppLetter(i)
                                 else
                                     m_lbl = "M = " .. (symbolischer_modus and fm(k.symb_Rm) or formatLabel(math.abs(k.R_m)))
                                 end
-                                gc:drawString(m_lbl, px + 22, py + 22)
+                                formelSatz.text(gc, m_lbl, px + 22, py + 22, 9, explosionPage == 2)
                             end
                         end
                     end
@@ -10087,10 +15566,9 @@ function on.paint(gc)
                     end
                 end
                 if fachwerkModus and isExplosion and explosionPage == 2 then
-                    gc:setFont("sansserif", "b", 10)
+                    schrift(gc, "sansserif", "b", 10)
                     gc:setColorRGB(0, 0, 0)
                     gc:drawString("K " .. i, px + 6, py - 12)
-                    gc:drawString("S = " .. string.char(64 + i), px - 10, py + 10)
                 end
             end
         end
@@ -10148,7 +15626,7 @@ function on.paint(gc)
         table.sort(lbl_arr)
         local full_label = "g(" .. table.concat(lbl_arr, ", ") .. ")"
 
-        gc:setFont("sansserif", "r", 8)
+        schrift(gc, "sansserif", "r", 8)
         local tw = gc:getStringWidth(full_label)
         local tx, ty = ex - gr.dx * 5, ey - gr.dy * 5
 
@@ -10201,7 +15679,7 @@ function on.paint(gc)
         gc:fillArc(gp.x-3, gp.y-3, 6, 6, 0, 360)
         
         if gp.is_contra then gc:setColorRGB(255, 0, 0) end
-        gc:setFont("sansserif", "b", 8)
+        schrift(gc, "sansserif", "b", 8)
         table.sort(gp.labels)
         gc:drawString(table.concat(gp.labels, ", "), gp.x+6, gp.y-14)
     end
@@ -10220,7 +15698,7 @@ function on.paint(gc)
                 if p.type == "infinite" then
                     local lbl = (i == 0) and ("HP" .. j) or ("(" .. i .. "," .. j .. ")")
                     local text = lbl .. " inf"
-                    gc:setFont("sansserif", "b", 12)
+                    schrift(gc, "sansserif", "b", 12)
                     if is_contra then gc:setColorRGB(255, 0, 0) else gc:setColorRGB(0, 100, 200) end
                     gc:drawString(text, inf_x, inf_y)
                     
@@ -10276,7 +15754,7 @@ function on.paint(gc)
             gc:setPen("medium", "smooth")
             gc:drawLine(px - 3, py - 3, px + 3, py + 3)
             gc:drawLine(px - 3, py + 3, px + 3, py - 3)
-            gc:setFont("sansserif", "b", 10)
+            schrift(gc, "sansserif", "b", 10)
             gc:drawString("P" .. (c.node_id or hovered_ts), px + 8, py - 15)
         end
         drawBemassung(gc, pts)
@@ -10289,6 +15767,8 @@ function on.paint(gc)
     else
         drawBemassung(gc)
     end
+    -- Seite 2: gesammelte Pfeile platzieren und zeichnen (nach der Bemassung, die damit auch Hindernis ist)
+    gc = e2Platz.ende(gc)
 
     gc:setPen("thin", "smooth")
 
@@ -10318,7 +15798,7 @@ function on.paint(gc)
             
             if bind.type == "n_gelenk" or bind.type == "q_gelenk" then
                 if L > 0 then
-                    local nx, ny = dx/L, dy/L
+                    local nx, ny = stabEndAchse(s, bind.endA)
                     if bind.type == "q_gelenk" then nx, ny = -ny, nx end
                     local arrowL = 20
                     local dir = bind.endA and -1 or 1
@@ -10326,7 +15806,7 @@ function on.paint(gc)
                     drawArrow(gc, nd_px, nd_py, nd_px - ax, nd_py - ay)
                     drawArrow(gc, rd_px, rd_py, rd_px + ax, rd_py + ay)
                     
-                    gc:setFont("sansserif", "b", 10)
+                    schrift(gc, "sansserif", "b", 10)
                     local text = bind.type == "q_gelenk" and "Q" or "N"
                     gc:drawString(text, nd_px - ax - 8 * nx, nd_py - ay - 8 * ny)
                     gc:drawString(text, rd_px + ax + 8 * nx, rd_py + ay + 8 * ny)
@@ -10338,7 +15818,7 @@ function on.paint(gc)
                     gc:setPen("thin", "smooth")
                     local ox, oy = -ny * 15, nx * 15
                     drawArrow(gc, nd_px + ox, nd_py + oy, rd_px + ox, rd_py + oy)
-                    gc:setFont("sansserif", "r", 8)
+                    schrift(gc, "sansserif", "r", 8)
                     gc:drawString(disp_str, rd_px + ox + 5, rd_py + oy)
                     gc:setColorRGB(255, 0, 0)
                 end
@@ -10387,11 +15867,11 @@ function on.paint(gc)
             local lcw, lsw = math.cos(lw), math.sin(lw)
             if bind.type == "lager_x" then
                 drawArrow(gc, nd_px, nd_py, nd_px + 20 * lcw, nd_py - 20 * lsw)
-                gc:setFont("sansserif", "b", 10)
+                schrift(gc, "sansserif", "b", 10)
                 gc:drawString("H", nd_px + 25 * lcw, nd_py - 25 * lsw - 5)
             elseif bind.type == "lager_y" then
                 drawArrow(gc, nd_px, nd_py, nd_px + 20 * lsw, nd_py + 20 * lcw)
-                gc:setFont("sansserif", "b", 10)
+                schrift(gc, "sansserif", "b", 10)
                 gc:drawString("V", nd_px + 25 * lsw + 5, nd_py + 25 * lcw)
             elseif bind.type == "lager_m" then
                 -- positive moment is mathematically CCW. On screen (y down), this visually goes from right (0) to UP (-90).
@@ -10401,7 +15881,7 @@ function on.paint(gc)
                 gc:drawArc(nd_px - 15, nd_py - 15, 30, 30, startAng, sweep)
                 local eA = math.rad(startAng + sweep); local tA = math.rad(startAng + sweep - 15)
                 drawArrow(gc, nd_px + 15*math.cos(tA), nd_py - 15*math.sin(tA), nd_px + 15*math.cos(eA), nd_py - 15*math.sin(eA))
-                gc:setFont("sansserif", "b", 10)
+                schrift(gc, "sansserif", "b", 10)
                 gc:drawString("M_A", nd_px + 20, nd_py - 15)
             elseif bind.type == "knoten_gelenk" then
                 local found_rods = {}
@@ -10548,11 +16028,11 @@ function on.paint(gc)
                         gc:drawLine(cx, cy, rx, ry); gc:drawLine(cx, cy, nd_rx, nd_ry)
                         gc:setColorRGB(0, 0, 255)
                         gc:fillArc(cx - 3, cy - 3, 6, 6, 0, 360)
-                        gc:setFont("sansserif", "r", 9)
+                        schrift(gc, "sansserif", "r", 9)
                         gc:drawString("Pol", cx + 5, cy + 5)
                     end
                     
-                    gc:setFont("sansserif", "r", 10)
+                    schrift(gc, "sansserif", "r", 10)
                     local txt = pvvScheibenText(i)
                     local txt_w = gc:getStringWidth(txt)
                     local midAng = math.rad(angle_0 + v_phi / 2)
@@ -10570,20 +16050,20 @@ function on.paint(gc)
     if symbolFehler and symbolFehlerOffen then
         local boxW = math.min(b - 20, 300)
         -- Meldung auf Boxbreite umbrechen
-        gc:setFont("sansserif", "r", 9)
+        schrift(gc, "sansserif", "r", 9)
         local zeilen, zeile = {}, ""
         for wort in symbolFehler:gmatch("%S+") do
             local probe = (zeile == "") and wort or (zeile .. " " .. wort)
             if zeile ~= "" and gc:getStringWidth(probe) > boxW - 16 then zeilen[#zeilen + 1] = zeile; zeile = wort else zeile = probe end
         end
         if zeile ~= "" then zeilen[#zeilen + 1] = zeile end
-        local boxH = 28 + 14 * #zeilen
+        local boxH = zh(28) + zh(14) * #zeilen
         local boxX, boxY = math.floor((b - boxW) / 2), math.floor((h - boxH) / 2)
         gc:setColorRGB(255, 0, 0); gc:fillRect(boxX, boxY, boxW, boxH); gc:setColorRGB(255, 255, 255); gc:drawRect(boxX, boxY, boxW, boxH)
-        gc:setFont("sansserif", "b", 10); gc:drawString("Symbolischer Modus nicht moeglich:", boxX + 8, boxY + 6)
-        gc:setFont("sansserif", "r", 9)
-        for zi, z in ipairs(zeilen) do gc:drawString(z, boxX + 8, boxY + 12 + 14 * zi) end
-        gc:drawString("[Esc]", boxX + boxW - 34, boxY + 6)
+        schrift(gc, "sansserif", "b", 10); gc:drawString("Symbolischer Modus nicht moeglich:", boxX + 8, boxY + 6)
+        schrift(gc, "sansserif", "r", 9)
+        for zi, z in ipairs(zeilen) do gc:drawString(z, boxX + 8, boxY + zh(12) + zh(14) * zi) end
+        gc:drawString("[Esc]", boxX + boxW - 8 - gc:getStringWidth("[Esc]"), boxY + 6)
     elseif warnungKinematisch then
         local boxW, boxH = math.min(b - 20, 210), 36; local boxX, boxY = math.floor((b - boxW) / 2), math.floor((h - boxH) / 2)
         gc:setColorRGB(255, 0, 0); gc:fillRect(boxX, boxY, boxW, boxH); gc:setColorRGB(255, 255, 255); gc:drawRect(boxX, boxY, boxW, boxH)
@@ -10617,7 +16097,7 @@ function on.paint(gc)
             else
                 if menuSeite == 1 then menueHoehe = 200 elseif menuSeite == 2 then menueHoehe = 120 elseif menuSeite == 3 then menueHoehe = 200 elseif menuSeite == 6 then menueHoehe = 160 elseif menuSeite == 7 then menueHoehe = 180 else menueHoehe = 160 end
             end
-        elseif menuTyp == "obermenue" then if menuSeite == 1 then menueHoehe = 220 elseif menuSeite == 2 then menueHoehe = 220 elseif menuSeite == 3 then menueHoehe = 240 else menueHoehe = 180 end
+        elseif menuTyp == "obermenue" then menueHoehe = 40 + 20 * #(OBERMENUE[menuSeite] or {})
         elseif menuTyp == "pvv_knoten" then menueHoehe = 120
         elseif menuTyp == "pvv_stab" then menueHoehe = 160 end
 
@@ -10707,7 +16187,7 @@ function on.paint(gc)
                     end
                     
                     gc:setColorRGB(255, 120, 0)
-                    gc:drawString(string.format("%.4f", ux), b - 60, 120); gc:drawString(string.format("%.4f", uy), b - 60, 140); gc:drawString(string.format("%.4f", u_ges), b - 60, 160); gc:drawString(string.format("%.4f", phi), b - 60, 180)
+                    gc:drawString(formatExp(ux), b - 85, 120); gc:drawString(formatExp(uy), b - 85, 140); gc:drawString(formatExp(u_ges), b - 85, 160); gc:drawString(formatExp(phi), b - 85, 180)
                     if menuZeile == 9 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
                             gc:drawString("Export", b - 60, 200)
                 end
@@ -10889,8 +16369,7 @@ function on.paint(gc)
             elseif menuSeite == 7 then
                 gc:drawString("ua (m):", b - 160, 40); gc:drawString("va (m):", b - 160, 60); gc:drawString("phi_a (rad):", b - 160, 80); gc:drawString("ub (m):", b - 160, 100); gc:drawString("vb (m):", b - 160, 120); gc:drawString("phi_b (rad):", b - 160, 140)
                 gc:setColorRGB(180, 0, 180)
-                gc:drawString(string.format("%.3e", s.v_local[1] or 0):gsub("%.", ","), b - 70, 40); gc:drawString(string.format("%.3e", s.v_local[2] or 0):gsub("%.", ","), b - 70, 60); gc:drawString(string.format("%.3e", s.v_local[3] or 0):gsub("%.", ","), b - 70, 80)
-                gc:drawString(string.format("%.3e", s.v_local[4] or 0):gsub("%.", ","), b - 70, 100); gc:drawString(string.format("%.3e", s.v_local[5] or 0):gsub("%.", ","), b - 70, 120); gc:drawString(string.format("%.3e", s.v_local[6] or 0):gsub("%.", ","), b - 70, 140)
+                for j = 1, 6 do gc:drawString(formatExp(s.v_local[j] or 0), b - 85, 20 + 20 * j) end
                 gc:setColorRGB(0, 0, 0); gc:drawString("In TI speichern:", b - 160, 160)
                 if menuZeile == 7 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
                             gc:drawString("Export", b - 70, 160)
@@ -10968,148 +16447,8 @@ function on.paint(gc)
             if menuZeile == 6 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
             gc:drawString(not s.q_gelenk_B and "Einfügen" or "Vorh.", b - 60, 140)
         elseif menuTyp == "obermenue" then
-            gc:drawString("Einstellungen < S." .. menuSeite .. "/4 >", b - 200, 15); gc:setFont("sansserif", "r", 9)
-            if menuSeite == 1 then
-                gc:drawString("Raster (m):", b - 200, 40)
-                gc:drawString("Alle EA setzen:", b - 200, 60)
-                gc:drawString("Alle EI setzen:", b - 200, 80)
-                gc:drawString("Starr-Modus:", b - 200, 100)
-                gc:drawString("Auto-KGV Solver:", b - 200, 120)
-                gc:drawString("Anzeige N:", b - 200, 140)
-                gc:drawString("Schnittgrößen Modus:", b - 200, 160)
-                gc:drawString("Fachwerk-Modus:", b - 200, 180)
-
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 1 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 40) else gc:drawString(rasterMass_str or tostring(rasterMass), b - 80, 40) end
-                if menuZeile == 2 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 60) else gc:drawString(defEA_str or string.format("%.3e", defEA):gsub("%.", ","), b - 80, 60) end
-                if menuZeile == 3 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 80) else gc:drawString(defEI_str or string.format("%.3e", defEI):gsub("%.", ","), b - 80, 80) end
-                if menuZeile == 4 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString("Aktivieren", b - 80, 100)
-                if menuZeile == 5 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(autoKGV and "An" or "Aus", b - 80, 120)
-                if menuZeile == 6 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(zeigeN and "An" or "Aus", b - 80, 140)
-                if menuZeile == 7 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString((schnittAnzeigeModus == "Hover") and "Hover" or "Start&End", b - 80, 160)
-                if menuZeile == 8 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(fachwerkModus and "An" or "Aus", b - 80, 180)
-
-            elseif menuSeite == 2 then
-                gc:drawString("Alles Exportieren:", b - 200, 40)
-                gc:drawString("Nur Biegelinien exp.:", b - 200, 60)
-                gc:drawString("Nur Längslinien exp.:", b - 200, 80)
-                gc:drawString("KGV Daten exp.:", b - 200, 100)
-                gc:drawString("Arbeitssatz exp.:", b - 200, 120)
-                gc:drawString("Nur Schnittgrößen exp.:", b - 200, 140)
-                gc:drawString("LGS Matrix exp.:", b - 200, 160)
-                gc:drawString("Neue Biegelinie exp.:", b - 200, 180)
-                gc:drawString("Neue Längslinie exp.:", b - 200, 200)
-
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 1 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 40)
-                
-                if menuZeile == 2 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 60)
-                
-                if menuZeile == 3 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 80)
-                
-                if menuZeile == 4 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 100)
-                
-                if menuZeile == 5 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 120)
-                
-                if menuZeile == 6 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 140)
-                
-                if menuZeile == 7 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 160)
-                if menuZeile == 8 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 180)
-                if menuZeile == 9 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                            gc:drawString("Export", b - 70, 200)
-            elseif menuSeite == 3 then
-                gc:drawString("CAS Bruch-Tol. (1E-x):", b - 200, 40)
-                gc:drawString("Punkte/Stab (Graph):", b - 200, 60)
-                gc:drawString("Zoom-Schritt Normal:", b - 200, 80)
-                gc:drawString("Zoom-Schritt Expl.:", b - 200, 100)
-                gc:drawString("Bemaßung zeigen:", b - 200, 120)
-                gc:drawString("Bogen-Segmente:", b - 200, 140)
-                gc:drawString("Zahlen-Format:", b - 200, 160)
-                gc:drawString("Maximalwerte an/aus:", b - 200, 180)
-                gc:drawString("Rasterpunkte:", b - 200, 200)
-
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 1 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 40) else gc:drawString(tostring(casToleranz), b - 80, 40) end
-                if menuZeile == 2 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 60) else gc:drawString(tostring(ptsBiegelinie), b - 80, 60) end
-                if menuZeile == 3 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 80) else gc:drawString(tostring(zoomNormal), b - 80, 80) end
-                if menuZeile == 4 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 100) else gc:drawString(tostring(zoomExplosion), b - 80, 100) end
-                
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 5 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(zeigeBemassung and "An" or "Aus", b - 80, 120)
-                
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 6 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 140) else gc:drawString(tostring(bogenSegmente), b - 80, 140) end
-
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 7 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                local fmtStr = "Wurzelbrüche"
-                if zahlenFormat == 2 then fmtStr = "Nur Brüche"
-                elseif zahlenFormat == 3 then fmtStr = "Dezimal" end
-                gc:drawString(fmtStr, b - 80, 160)
-                
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 8 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(zeigeMaxWerte and "An" or "Aus", b - 80, 180)
-                if menuZeile == 9 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString((rasterPunkte == 0) and "Keine" or ((rasterPunkte == 2) and "Dick" or "Normal"), b - 80, 200)
-            elseif menuSeite == 4 then
-                gc:drawString("Polstrahle zeichnen:", b - 200, 40)
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 1 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                
-                local polStr = "Notwendige"
-                local pm = polstrahlModus or 1
-                if pm == 0 then polStr = "Keine"
-                elseif pm == 2 then polStr = "Alle" end
-                
-                gc:drawString(polStr, b - 80, 40)
-                
-                gc:setColorRGB(0, 0, 0)
-                gc:drawString("Verlauf-Skalierung:", b - 200, 60)
-                gc:setColorRGB(0, 0, 255)
-                if menuZeile == 2 and eingabeModus then gc:drawString(eingabeText .. "_", b - 80, 60) else
-                    if menuZeile == 2 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                    gc:drawString(string.format("%.2f", verlaufSkalierung or 1), b - 80, 60)
-                end
-                gc:setColorRGB(0, 0, 0)
-                gc:drawString("Standard-EA dehnstarr:", b - 200, 80)
-                if menuZeile == 3 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(randDehnstarr and "An" or "Aus", b - 80, 80)
-                gc:setColorRGB(0, 0, 0)
-                gc:drawString("Starre Staebe (Export):", b - 200, 100)
-                if menuZeile == 4 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString(randStarrDirekt and "direkt" or "Grenzwert", b - 80, 100)
-                gc:setColorRGB(0, 0, 0)
-                gc:drawString("System speichern als:", b - 200, 120)
-                gc:drawString("System öffnen:", b - 200, 140)
-                local nrText = letzteSystemNr and ("system" .. letzteSystemNr) or "Nr. eingeben"
-                for z = 5, 6 do
-                    if menuZeile == z and eingabeModus then
-                        gc:setColorRGB(0, 0, 255); gc:drawString(eingabeText .. "_", b - 80, 20 + 20 * z)
-                    else
-                        if menuZeile == z then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                        gc:drawString(nrText, b - 80, 20 + 20 * z)
-                    end
-                end
-                gc:setColorRGB(0, 0, 0)
-                gc:drawString("Variablen loeschen:", b - 200, 160)
-                if menuZeile == 7 then gc:setColorRGB(200, 0, 0) else gc:setColorRGB(0, 0, 255) end
-                gc:drawString((varLoeschFrage and menuZeile == 7) and "Sicher? Enter" or "Loeschen", b - 80, 160)
-            end
+            gc:drawString("Einstellungen < S." .. menuSeite .. "/" .. #OBERMENUE .. " >", b - 200, 15); gc:setFont("sansserif", "r", 9)
+            obermenueZeichnen(gc, b)
         end
     end
     if loeschFrage then

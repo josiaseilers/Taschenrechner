@@ -34,6 +34,8 @@
 
 \newcommand{\taste}[1]{\textsf{\textbf{#1}}}
 \newcommand{\code}[1]{\texttt{#1}}
+% Zeile unter jeder Ueberschrift: welche Tasten und Menuezeilen der Abschnitt braucht
+\newcommand{\tastenzeile}[1]{\par\vspace{-0.3em}{\small\color{black!60}\textbf{Tasten:} #1}\par}
 
 
 \title{Anleitung\\[0.3em]\large Tragwerksskript und Querschnittsskript für den TI-Nspire CX II CAS}
@@ -48,8 +50,8 @@
 \color{red}
 \textbf{Vorwort}\par\smallskip
 Bitte lasst euch vom Umfang dieser Anleitung nicht abschrecken: Für den Einstieg
-reichen Abschnitt~\ref{sec:grundlegendes} und die Abschnitte zu eurem Modul, der Rest ist zum
-Nachschlagen. Das sind dann nur noch 10 bis 20 Seiten.\\
+reichen Abschnitt~\ref{sec:grundlegendes} und die Abschnitte zu eurem Modul (Übersicht gleich nach
+dem Inhaltsverzeichnis), der Rest ist zum Nachschlagen. Das sind dann nur noch 10 bis 20 Seiten.\\
 Die drei Skripte sollen euch in \textbf{TM1}, \textbf{TM2} und \textbf{Statik} beim Rechnen und
 Kontrollieren helfen. Sie ersetzen das Verständnis nicht: In der Klausur zählt euer Rechenweg, das
 Programm liefert Ergebnisse und Lösungswege zum Vergleichen. Vieles ist mit Handrechnungen und
@@ -69,9 +71,70 @@ Bei Fehlern oder Abstürzen ist natürlich eine genaue Problembeschreibung hilfr
 \newpage
 
 %=====================================================================
+\section*{Was ihr für euer Modul lesen solltet}\label{sec:wegweiser}
+\addcontentsline{toc}{section}{Was ihr für euer Modul lesen solltet}
+
+\emph{Nötig} heißt: ohne diese Abschnitte könnt ihr das Programm für euer Modul nicht sinnvoll
+benutzen. \emph{Empfehlenswert} spart Zeit oder hilft beim Kontrollieren. Alles andere könnt ihr
+überspringen und bei Bedarf nachschlagen. Unter jeder Überschrift steht klein, welche Tasten der
+Abschnitt braucht, alle Tasten zusammen stehen im Anhang (Abschnitt~\ref{sec:tasten-tw}).
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.43\linewidth}>{\raggedright\arraybackslash}p{0.40\linewidth}}
+  \toprule
+  \textbf{Modul} & \textbf{Nötig} & \textbf{Empfehlenswert} \\
+  \midrule \endhead
+  \textbf{TM1} &
+    Grundlegendes (\ref{sec:grundlegendes}),
+    Systemeingabe mit Knoten, Stäben und Fachwerken (\ref{sec:systemeingabe}),
+    Berechnung und Ansichten (\ref{sec:berechnung}) mit Schnittkräften (\ref{sec:schnittkraefte}),
+    Explosionszeichnung (\ref{sec:Explosionszeichnung}),
+    PvV mit Polplan (\ref{sec:pvv}, \ref{sec:polplan}),
+    LGS-Matrix und Lösungsweg (\ref{sec:lgs-matrix}, vor allem \ref{sec:knotenweg}),
+    Meldungen (\ref{sec:meldungen-tw}) &
+    Systeme speichern (\ref{sec:system-speichern}),
+    Arbeitssatz (\ref{sec:arbeitssatz}),
+    symbolischer Modus (\ref{sec:symbolisch}),
+    für Schwerpunktaufgaben Querschnittseingabe und Querschnittswerte
+    (\ref{sec:qs-eingabe}, \ref{sec:qs-werte}),
+    Häufige Stolpersteine (\ref{sec:stolpersteine}) \\
+  \addlinespace
+  \textbf{TM2} &
+    Grundlegendes (\ref{sec:grundlegendes}),
+    Systemeingabe (\ref{sec:systemeingabe}),
+    Berechnung und Ansichten (\ref{sec:berechnung}, Biegelinie \taste{w} und Längsverformung \taste{u}),
+    Steifigkeiten und starre Stäbe (\ref{sec:starr}), Temperatur (\ref{sec:temperatur}),
+    Rand-LGS (\ref{sec:randlgs}) und sein Lösungsweg (\ref{sec:lunbestimmt}),
+    den ganzen Teil Querschnittsskript (\ref{sec:teil-qs}) und Spannungskreis (\ref{sec:teil-kreis}) &
+    Schnittkräfte (\ref{sec:schnittkraefte}),
+    symbolischer Modus (\ref{sec:symbolisch}),
+    Knotenverschiebungen (\ref{sec:knotenverschiebung}),
+    Linien aus der WGV/FEM-Lösung (\ref{sec:export-fem}),
+    Systeme speichern (\ref{sec:system-speichern}),
+    Häufige Stolpersteine (\ref{sec:stolpersteine}) \\
+  \addlinespace
+  \textbf{Statik} &
+    Grundlegendes (\ref{sec:grundlegendes}),
+    Systemeingabe (\ref{sec:systemeingabe}),
+    Berechnung und Ansichten (\ref{sec:berechnung}),
+    KGV (\ref{sec:kgv}) und sein Lösungsweg mit Koppeltafeln (\ref{sec:lunbestimmt}),
+    Steifigkeiten, Temperatur und symbolischer Modus (\ref{sec:steifigkeiten}),
+    Export ins CAS (\ref{sec:export}, vor allem \emph{Alles exportieren} und \emph{KGV-Daten}),
+    Vorzeichen im Vergleich zu WGV und FEM (\ref{sec:wgv-vorzeichen}) &
+    Rand-LGS und Knotenverschiebungen (\ref{sec:randlgs}, \ref{sec:knotenverschiebung}),
+    Linien aus der WGV/FEM-Lösung (\ref{sec:export-fem}),
+    Schnittkräfte (\ref{sec:schnittkraefte}),
+    Polplan zur Tragwerksbeurteilung (\ref{sec:polplan}),
+    Systeme speichern (\ref{sec:system-speichern}),
+    wie das Programm intern rechnet (Teil~\ref{sec:Mathe}) \\
+  \bottomrule
+\end{longtable}
+
+%=====================================================================
 \section{Grundlegendes}\label{sec:grundlegendes}
+\tastenzeile{die Grundbedienung steht in Abschnitt~\ref{sec:bedienung}.}
 
 \subsection{Überblick}
+\tastenzeile{keine, nur zum Lesen.}
 
 Das Programm deckt große Teile der TM1- und TM2-Klausur ab, dazu Teile der Statik-Klausur. Dafür
 gibt es drei Module, also drei Seiten auf dem Taschenrechner:
@@ -119,6 +182,13 @@ Für die meisten Exporte und für symbolische Berechnungen wird meines Wissens d
 \textbf{CAS}-Version des Rechners gebraucht. Da bin ich mir aber nicht ganz sicher. Der Grund:
 Für exakte Brüche, Symbole und die Exporte ruft das Programm den CAS-Kern des Rechners auf.
 
+Wo die Anleitung auf Bücher oder die Formelsammlungen verweist, stehen Autor und Titel im Text und
+die Nummer aus dem Literaturverzeichnis ganz am Ende, z.\,B.\ \cite{gross2}. Alle Bücher dort gibt es
+mit eurem Account der UB Stuttgart als E-Book, Auflage und Jahr sind die der Online-Fassung. Ausnahmen
+sind die beiden Mathe-Skripte: das Buch von Stroppel zur HM1-Vorlesung \cite{hm1} und die
+HM3-Folien von Eisermann \cite{hm3}, die frei im Netz stehen. Zum Üben
+für \textbf{TM1} und \textbf{TM2} passen die Bände mit Formeln und Aufgaben \cite{grossFA}.
+
 Ganz hinten (Teil~\ref{sec:Mathe}) steht, wie die Programme intern rechnen, also nicht, wie man
 einen Hebelarm ausrechnet, sondern die Stellen, an denen die Rechenmethoden des Programms von denen der Vorlesung abweichen:
 starre Stäbe, das Rand-LGS, der symbolische Modus, der Polplan, $q_0$ bei geschlossenen Profilen
@@ -126,7 +196,8 @@ und so weiter.
 
 
 
-\subsection{Grundprinzip der Bedienung}
+\subsection{Grundprinzip der Bedienung}\label{sec:bedienung}
+\tastenzeile{Zeiger auf ein Objekt und \taste{Enter} (Menü), \taste{Del} (Objekt löschen), \taste{o} (Obermenü), Pfeiltasten (Ansicht verschieben, im Menü Zeile und Seite), \taste{+}/\taste{-} (Zoom), \taste{h} (einpassen), \taste{Esc} (schließen), \taste{c} oder \taste{ctrl}+\taste{Del} (alles löschen).}
 
 \subsubsection{Koordinatensysteme}\label{sec:kos}
 
@@ -144,7 +215,7 @@ Ergebnisse ab, deshalb lohnt es sich, die drei einmal zu kennen.
         gegen den Uhrzeigersinn positiv, so wie ihr auf das Bild schaut, auch wenn $y$ nach unten
         zeigt.
   \item \textbf{Auflagerkräfte} $R_\xi$ nach rechts, $R_\eta$ nach \emph{oben} (bei gedrehtem
-        Lager in Lagerrichtung), $R_m$ gegen den Uhrzeigersinn, wie in der FEM-Formelsammlung.
+        Lager in Lagerrichtung), $R_m$ gegen den Uhrzeigersinn, wie in der FEM-Formelsammlung \cite{fs}.
         $R_\eta$ zählt also andersherum als $y$.
 \end{itemize}
 Die Gegenüberstellung mit WGV und FEM steht in Abschnitt~\ref{sec:wgv-vorzeichen}.
@@ -159,7 +230,8 @@ Die Gegenüberstellung mit WGV und FEM steht in Abschnitt~\ref{sec:wgv-vorzeiche
         Optionsmenü um. Alle Ein- und Ausgaben (Koordinaten, Trägheitsmomente, Schnittgrößen,
         Spannungen) beziehen sich auf das \emph{angezeigte} KOS. So passt ihr das KOS an die
         Aufgabe an, statt Vorzeichen umzurechnen.
-  \item Die Vorzeichen sind die aus dem Gross: $I_{yz} = -\int y\,z\,dA$, und ein positives $M_y$
+  \item Die Vorzeichen sind die aus dem Gross (Gross, Hauger, Schröder, Wall: \emph{Technische
+        Mechanik~2: Elastostatik} \cite{gross2}): $I_{yz} = -\int y\,z\,dA$, und ein positives $M_y$
         macht Zug bei positivem $z$.
 \end{itemize}
 Mehr dazu in Abschnitt~\ref{sec:qs-kos}.
@@ -198,9 +270,10 @@ Mehr dazu in Abschnitt~\ref{sec:kreis-eingabe}.
 \end{itemize}
 
 %=====================================================================
-\part{Tragwerksskript}
+\part{Tragwerksskript}\label{sec:teil-tw}
 
-\section{Systemeingabe}
+\section{Systemeingabe}\label{sec:systemeingabe}
+\tastenzeile{Klick auf eine freie Stelle (Knoten), Klick auf zwei Knoten (Stab), Zeiger auf Knoten oder Stab und \taste{Enter} (Menü), \taste{Del} (Objekt unter dem Zeiger löschen), \taste{h} (einpassen).}
 
 Die eigentliche Systemberechnung läuft über das WGV (kommt in Statik). Aus diesem Grund mag die
 Art, Systeme zu zeichnen, manchmal etwas unintuitiv wirken, z.B. die komisch wirkende Wahl des KOS.
@@ -225,6 +298,7 @@ einzugeben, bis man ein Gefühl für die Eingabe bekommt.
 
 
 \subsection{Knoten}\label{sec:Eingabe_Knoten}
+\tastenzeile{Zeiger auf den Knoten und \taste{Enter} (Knotenmenü), \taste{$\leftarrow$}/\taste{$\rightarrow$} (Seiten 1 bis 4), \taste{$\uparrow$}/\taste{$\downarrow$} (Zeile), \taste{Enter} (Eingabe öffnen und übernehmen), \taste{Del} (Zeichen löschen), \taste{Esc} (schließen).}
 
 Am Knoten hängt alles, was punktuell ist: Lager, Einzellasten, Federn und das Vollgelenk. Ihr
 kommt ins Knotenmenü, indem ihr mit dem Zeiger über den Knoten geht und \taste{Enter} drückt,
@@ -326,6 +400,7 @@ $\frac{F l^3}{3EI}$, nehmt die Zeile \emph{Verschiebung} ganz oben auf Seite~4
 
 \subsection{Stäbe}
 \label{sec:Eingabe_Stäbe}
+\tastenzeile{Zeiger auf den Stab und \taste{Enter} (Stabmenü, sieben Seiten), \taste{$\leftarrow$}/\taste{$\rightarrow$} (Seiten), \taste{f} (Stabrichtung und gestrichelte Faser umdrehen), \taste{b} (rechnen).}
 
 Der Stab trägt alles, was über die Länge verteilt ist: Steifigkeiten, Streckenlasten, Temperatur
 und die Gelenke an seinen Enden. Auch hier: Zeiger auf den Stab, \taste{Enter}, sieben Seiten.
@@ -428,6 +503,7 @@ Sollte in einer Aufgabe mal sowohl gestrichelte Faser als auch KOS gegeben sein 
 nicht zusammen, will der Aufgabensteller euch entweder eine Falle stellen oder hat selber nicht richtig aufgepasst (TM2 SoSe23, Nr.~6).
 
 \subsection{Fachwerke}\label{sec:fachwerk}
+\tastenzeile{\taste{o} Seite~1 \emph{Fachwerk-Modus}, \taste{b} (Stabkräfte in der Systemansicht), \taste{l} (Knotenweg).}
 
 Für Fachwerke (\textbf{TM1}) gibt es im Obermenü Seite~1 den \emph{Fachwerk-Modus}. Einschalten
 macht alle vorhandenen Knoten zu Vollgelenken, und jeder neue Knoten ist automatisch eins. Beim
@@ -455,7 +531,12 @@ grün durchgestrichenen Stäbe. Eine grüne \emph{0} ohne Kreuz ist erst ein Erg
 In der Explosionsansicht zeichnet das Programm die Stabkräfte als Pfeile an den Knoten, auf
 Seite~1 in ihrer wirklichen Richtung, auf Seite~2 alle als Zug. Das ist genau das
 Knotenschnittverfahren, und der Export \emph{LGS-Matrix} schreibt dazu die Knotengleichgewichte mit
-den Stabkräften \code{S\_i} (Zug positiv) heraus (Abschnitt~\ref{sec:lgs-matrix}).
+den Stabkräften \code{S\_i} (Zug positiv) heraus (Abschnitt~\ref{sec:lgs-matrix}). Seite~3 zeigt
+die Explosionsmethode auch für Fachwerke (Abschnitt~\ref{sec:explosionsmethode}). Die Ansicht
+\taste{l} zeigt den Lösungsweg Knoten für Knoten mit Bildern (Abschnitt~\ref{sec:knotenweg}).
+
+Im Fachwerk gibt es keine Querkraft, deshalb zeichnet das Programm im Fachwerkmodus keine
+gestrichelte Faser.
 
 Ritterschnitt und K-Schnitt rechnet das Programm nicht. Die Fachwerke, an denen sie in der Klausur
 drankommen, sind meist groß, das Eingeben lohnt sich kaum, und die Schnittführung ist ohnehin
@@ -463,6 +544,7 @@ vorgegeben. Zum Vergleich mit eurem Ritterschnitt nehmt die Stabkräfte von Seit
 Explosionsansicht.
 
 \subsection{Systeme speichern und öffnen}\label{sec:system-speichern}
+\tastenzeile{\taste{o}, Seite~3: \emph{System speichern als} bzw.\ \emph{System öffnen}, jeweils \taste{Enter}, Nummer, \taste{Enter}.}
 
 Das Programm bietet die Möglichkeit, Systeme zu speichern. Im Obermenü (\taste{o})
 stehen auf Seite~3 ganz oben zwei Zeilen:
@@ -489,14 +571,23 @@ Aufpassen: \code{system1} ist eine ganz normale Variable. Speichern
 unter einer schon benutzten Nummer überschreibt ohne Nachfrage, und ein \code{DelVar system1} im
 Calculator löscht das System.
 
-\section{Berechnung, Ansichten und Diagramme}
+\section{Berechnung, Ansichten und Diagramme}\label{sec:berechnung}
+\tastenzeile{\taste{b} (rechnen), \taste{s}, \taste{n}, \taste{q}, \taste{m}, \taste{w}, \taste{u}, \taste{e}, \taste{v}, \taste{p}, \taste{l} (Ansichten), \taste{o} (Obermenü, \taste{$\leftarrow$}/\taste{$\rightarrow$} blättert die fünf Seiten).}
 
 \taste{b} rechnet. Das kann gerade bei symbolischen Berechnungen schon mal ein paar Sekunden dauern.
 Falls sich der Taschenrechner aufhängt, drückt den Reset-Knopf auf der Rückseite. Gespeicherte Dokumente gehen dabei nicht
 verloren, ungespeicherte Änderungen am offenen Dokument können aber verloren gehen.
 
+\textbf{Ladebalken:} Dauert eine Rechnung länger als einen Augenblick, erscheint oben ein dünner
+grüner Balken, darunter der Prozentwert und der aktuelle Schritt, z.\,B.\ \emph{Hauptsystem
+suchen: Bindung 12} beim Auto-KGV oder \emph{Superposition: Last 3 von 7} im symbolischen Modus.
+Das gilt für \taste{b} und für die Exporte aus dem Obermenü (Rand-LGS, LGS-Matrix mit Lösungsweg,
+Alles exportieren). Der Wert ist eine Schätzung aus der Anzahl der Rechenschritte, nicht aus der
+Zeit. Ein Schritt kann also länger dauern als der nächste. Solange der Balken läuft, nimmt das
+Programm keine Tasten an. Kurze Rechnungen sind fertig, bevor der Balken überhaupt erscheint.
+
 Oben links steht, welche Ansicht gerade aktiv ist (z.\,B.\ \emph{Modus: System} oder
-\emph{Modus: M}). Ist diese Schrift \textcolor{red}{rot}, hat sich das System seit der letzten
+\emph{Modus: M}; in der Explosionsansicht nur ein kleines E, rechts dann nur die Zahl $n$). Ist diese Schrift \textcolor{red}{rot}, hat sich das System seit der letzten
 Berechnung geändert, und die angezeigten Verläufe und Werte gehören noch zum alten Stand. Dann
 einfach nochmal \taste{b} drücken.
 
@@ -514,7 +605,9 @@ stattdessen die Fachwerkformel $n = s + r - 2k$.
 
 Die Zahl in Klammern dahinter kommt vom Auto-KGV-Löser (Abschnitt~\ref{sec:kgv}): Er sucht bei
 jedem \taste{b} ein statisch bestimmtes Hauptsystem und zählt, wie viele Bindungen er dafür wirklich
-lösen musste. Das Abzählkriterium ist nur notwendig, nicht hinreichend. Weichen die beiden Zahlen
+lösen musste. Das Abzählkriterium ist nur notwendig, nicht hinreichend: Genau genommen liefert es
+$n - \lambda$, mit $\lambda$ als Grad der kinematischen Unbestimmtheit, und ist nur für
+unverschiebliche Systeme ($\lambda = 0$) gleich $n$. Warum, steht in Abschnitt~\ref{sec:mathe-rang}. Weichen die beiden Zahlen
 voneinander ab, lohnt sich also ein zweiter Blick auf das System. Die Klammer schaltet ihr im
 Obermenü mit \emph{Anzeige N} ein und aus. Bei sehr großen Systemen kostet die Suche nach dem
 Hauptsystem viel Zeit, weil das Programm dafür das System immer wieder neu zerlegt. Dauert die
@@ -534,12 +627,16 @@ Danach stehen euch diese Ansichten zur Verfügung:
   \taste{w} & Biegelinie $w$ \\
   \taste{u} & Längsverformung $u$ \\
   \taste{e} & Explosionsansicht: alle Stäbe freigeschnitten, mit \taste{e} blättert ihr die
-              Seiten durch \\
+              Seiten durch (1 Ergebnisse, 2 Ansatz mit Namen, 3 Explosionsmethode) \\
   \taste{t} & Beschriftungen in der Explosionsansicht ein- und ausblenden \\
   \taste{v} & Kinematik bzw.\ Verschiebungszustand (PvV) \\
   \taste{p} & Polplan \\
-  \taste{l} & Gleichgewichtsbedingungen der Teilsysteme anzeigen, dieselben wie im Export
-              \emph{LGS-Matrix}, darunter der Lösungsweg (Pfeiltasten scrollen) \\
+  \taste{l} & Lösungsweg des Gleichgewichts-LGS mit Bildern, Seite für Seite: im Rahmen je
+              Teilsystem, im Fachwerk je Knoten (Abschnitt~\ref{sec:knotenweg}). Ist das System
+              nicht statisch bestimmt, die Gleichgewichtsbedingungen der Teilsysteme wie im Export
+              \emph{LGS-Matrix} (Pfeiltasten scrollen) oder, je nach \emph{L Loesungsweg}
+              (Obermenü Seite~4), der Weg über die Biegelinie bzw.\ das KGV
+              (Abschnitt~\ref{sec:lunbestimmt}) \\
   \bottomrule
 \end{longtable}
 
@@ -578,15 +675,23 @@ startet die Eingabe:
     normal, dick: auf manchen Displays sieht man die normalen Punkte kaum. Liegen die Punkte weniger
     als 5 Pixel auseinander, blendet das Programm sie aus, sonst wäre der Bildschirm grau und der
     Rechner käme kaum hinterher). \emph{Verlauf-Skalierung}. \emph{Polstrahlen zeichnen} (keine,
-    notwendige, alle) \\
+    notwendige, alle). \emph{FW: GGW quer zu Stab} (Abschnitt~\ref{sec:knotenweg}).
+    \emph{L Loesungsweg} (GGW, Biegelinie, KGV; Abschnitt~\ref{sec:lunbestimmt}) \\
   5 Ansicht & \emph{Schriftgröße}: jedes \taste{Enter} schaltet weiter (Normal, Groß, Sehr groß,
     Riesig, also das 1-, 1{,}25-, 1{,}5- bzw.\ 2-fache). Das gilt für die Ansicht \taste{l} mit LGS
     und Lösungsweg, die gelbe Box und alle Beschriftungen in der Zeichnung, die Zeilenabstände
     wachsen mit. Die Kopfzeile (\emph{Modus}, $n$), die Menüs und die roten Warnkästen bleiben so
     groß, wie sie sind. In den Menüs stehen die Spalten fest. Die Einstellung merkt sich das
-    Dokument, wenn ihr es speichert. \emph{Zoom-Schritt} normal und in der Explosionsansicht. \emph{Bemaßung} an/aus \\
+    Dokument, wenn ihr es speichert. \emph{Zoom-Schritt} normal und in der Explosionsansicht. \emph{Bemaßung} an/aus.
+    \emph{Formeln (Ansicht l)}: Text, Formel (ab Werk) oder Formel+Zeit (Abschnitt~\ref{sec:knotenweg}).
+    \emph{Namen Seite 2}: Platzieren (ab Werk) oder Fest, gilt für Seite~1 und~2 der Explosionsansicht (Abschnitt~\ref{sec:Explosionszeichnung}) \\
   \bottomrule
 \end{longtable}
+
+Eingaben im Obermenü rechnen nicht selbst neu. Ändert ihr Raster, Steifigkeiten (\emph{Alle EI
+setzen}, \emph{Alle EA setzen}, \emph{Starr-Modus}), den Fachwerk-Modus, die Bogen-Segmente, die
+Punkte je Stab oder im symbolischen Modus das Zahlenformat, wird die Kopfzeile rot. Gerechnet wird
+erst mit \taste{b}, so könnt ihr mehrere Werte nacheinander ändern, ohne jedes Mal zu warten.
 
 Zum Zahlenformat: Das Programm rechnet, wenn ihr als Lasten normale Zahlen eingebt, nicht alles in exakten Brüchen aus.
 Das Programm nimmt hinterher das Ergebnis als Kommazahl und versucht, einen schönen Bruch zu \enquote{erraten}. Diesen muss es nicht immer geben.
@@ -604,7 +709,8 @@ Wenn die Zahlen riesig werden, fängt es wegen dieser Funktion manchmal an, etwa
 Dann solltet ihr ausprobieren, die Einstellung einfach auf Dezimal zu stellen. Genaueres dazu in Abschnitt~\ref{sec:mathe-symbolisch}.
 
 
-\subsection{Schnittkräfte}
+\subsection{Schnittkräfte}\label{sec:schnittkraefte}
+\tastenzeile{\taste{b}, dann \taste{n}, \taste{q}, \taste{m}. Werte am Zeiger oder an den Stabenden: \taste{o} Seite~4 \emph{Schnittgrößen Modus}.}
 Schnittgrößen, also die Verläufe von $N$, $Q$ und $M$, sind für \textbf{TM1} wohl das Wichtigste.
 Mit den entsprechenden Tasten zeichnet euch das Programm diese direkt. Dabei ist es wichtig, darauf zu achten,
 dass die Orientierung der gestrichelten Faser zu der der Aufgabe passt, sonst macht ihr Vorzeichenfehler.
@@ -625,9 +731,12 @@ die Linie steiler, dann werden die Stufen kürzer und gleichmäßiger.
 
 
 \subsection{Explosionszeichnung}\label{sec:Explosionszeichnung}
+\tastenzeile{\taste{e} (Explosionsansicht, jedes weitere \taste{e} blättert Seite~1 bis 3), \taste{t} (Beschriftungen), \taste{+}/\taste{-} (Zoom), \taste{l} (Lösungsweg), \taste{o} Seite~5 \emph{Namen Seite 2}.}
 
 Die Explosionszeichnung (\taste{e}) ist vor allem für \textbf{TM1} hilfreich.
-Sie ist der schnellste Weg, an Auflager- und Gelenkkräfte zu kommen.
+Sie ist der schnellste Weg, an Auflager- und Gelenkkräfte zu kommen. Wie man mehrteilige Tragwerke
+von Hand freischneidet, steht z.\,B.\ in Gross, Hauger, Schröder, Wall: \emph{Technische Mechanik~1:
+Statik} \cite{gross1}.
 Das Programm schneidet jeden Stab bzw.\ jedes Teilsystem frei und zeichnet alle Kräfte ein, die daran
 angreifen. Also genau das Bild, das ihr sonst von Hand malt. Mit \taste{e} blättert ihr, mit
 \taste{t} blendet ihr die Beschriftungen ein und aus.
@@ -635,11 +744,30 @@ angreifen. Also genau das Bild, das ihr sonst von Hand malt. Mit \taste{e} blät
 \begin{itemize}
   \item \textbf{Seite~1} zeigt die Ergebnisse: Jeder Pfeil zeigt in die Richtung, in die die Kraft
         \emph{wirklich} wirkt, beschriftet mit dem Betrag (im symbolischen Modus mit dem
-        symbolischen Wert).
+        symbolischen Wert). Die Pfeile und Werte werden genauso platziert wie die Namen auf
+        Seite~2 (siehe dort), die Werte stehen aber als normaler Text da.
   \item \textbf{Seite~2} zeigt denselben Freischnitt als Ansatz: Jede Kraft hat ihren Namen
         ($A_h$, $A_v$, $M_A$, $Gx_1$, $Gn_2$ \dots) und zeigt in ihre \emph{positive} Richtung.
         Also so, wie ihr die Unbekannten von Hand antragt, bevor ihr wisst, welches Vorzeichen
-        herauskommt.
+        herauskommt. Damit sich die Namen nicht überdecken, sucht das Programm für jeden Pfeil
+        der Lager-, Gelenk- und Einzelkräfte eine freie Stelle (Obermenü Seite~5, \emph{Namen
+        Seite 2}, ab Werk \emph{Platzieren}): Spitze am Punkt oder vom Punkt weg, der Name hinter
+        dem Ende oder seitlich daneben. Der Pfeil bleibt dabei möglichst direkt am Stab. Liegt dort
+        schon ein Pfeil in derselben Linie, steht der neue knapp daneben (wie in Ansicht \taste{l}).
+        Erst wenn das auch nicht geht, rückt er eine Pfeillänge weg. Ein Pfeil liegt nie auf
+        einem Stab, sonst sähe es so aus, als griffe die Kraft am anderen Ende an. Stäbe, Lasten,
+        Momente, Bemaßung und die Namen schon gesetzter Pfeile bleiben frei, und kein Name steht
+        näher an einem fremden Pfeil als an seinem eigenen. Ein Name, der aus dem Bild ragen
+        würde, ist das Letzte, was das Programm nimmt. Gesucht wird nur, wenn sich etwas
+        ändert, nicht beim Verschieben. Das Programm merkt sich die letzten zwölf Bilder, so dass
+        auch das Hovern über ein Teilsystem (dann sind nur dessen Kräfte zu sehen) jeden Zustand
+        nur einmal sucht. Bei \emph{Formel+Zeit} (\emph{Formeln (Ansicht l)})
+        steht unten rechts rot, wie lange Seite~1 bzw.~2 zum Zeichnen braucht. \emph{Fest} zeichnet die
+        Namen wie früher. Bei sehr dichten Stellen kann es trotzdem eng werden, dann hilft
+        Hineinzoomen. Damit oben mehr Platz bleibt, steht im E-Modus statt \emph{Modus: E} nur ein
+        kleines E oben links und statt $n = \dots$ nur die Zahl aus der Abzählformel oben rechts.
+  \item \textbf{Seite~3} zeigt die \emph{Explosionsmethode}
+        (Abschnitt~\ref{sec:explosionsmethode}), auch im Fachwerkmodus.
 \end{itemize}
 
 Für die Klausur heißt das: Falls ihr selber rechnen wollt, stellt euer Gleichgewicht auf, vergleicht eure Skizze mit Seite 2
@@ -679,10 +807,59 @@ nur dieses Teilsystem eingeblendet. Zudem wird dann auch der Punkt angezeigt, um
 Mit der Standard-Zoomeinstellung ist die Ansicht oft überfüllt. Um das Navigieren etwas zu erleichtern, ist der Zoom in dieser Ansicht aggressiver eingestellt.
 Das lässt sich im Obermenü (Seite~5, \emph{Zoom-Schritt Expl.}) aber auch manuell einstellen.
 
+\subsubsection{Seite 3: Explosionsmethode}\label{sec:explosionsmethode}
+\tastenzeile{\taste{e} bis Seite~3, \taste{t} (Beschriftungen).}
+
+So rechnen viele die Schnittgrößen in \textbf{TM1} von Hand, vor allem bei Rahmen: Man schneidet
+das Tragwerk an jeder \emph{Unstetigkeit} auf und trägt an jedem Schnitt nur die horizontale und
+die vertikale Komponente der Schnittkraft an. Aus $H$ und $V$ folgen dann $N$ und $Q$ durch
+Projektion auf die Stabrichtung, und weil die Stücke dazwischen unbelastet sind, sind $N$ und $Q$
+dort konstant. Seite~3 zeichnet genau dieses Bild, für Rahmen und für Fachwerke:
+
+\begin{itemize}
+  \item \textbf{Schnitte} an jedem Knoten, also an Knicken, Lagern, Gelenken und Einzellasten, und
+        an der \emph{Resultierenden} jeder Streckenlast. Die Streckenlast wird durch ihre
+        Resultierende ersetzt (rot, $R = \dots$, auf ihrer Wirkungslinie). Haben Querlast und
+        Längslast eines Stabes verschiedene Schwerpunkte, gibt es zwei Schnitte.
+  \item Jeder Knoten wird mit einem \textbf{Schnitt rund um den Knoten} herausgelöst: Alle Stäbe
+        eines Knotens sind im selben Abstand geschnitten, das \textbf{Knotenstück} hat kurze Arme bis
+        zu diesem Schnitt. Lager sind mit $\times$ und ihrem Buchstaben markiert, Gelenke mit einem
+        Kreis, ein Momentengelenk am Stabende mit einem kleinen Kreis am Arm. Abstände, Arme und
+        Pfeile wachsen beim Hineinzoomen mit, wie die Lücken auf Seite~2.
+  \item Gezeichnet werden \textbf{nur die Knotenstücke}. Auf einem Stabstück zwischen zwei Schnitten
+        passiert nichts, die Lasten sitzen ja als Resultierende in eigenen Schnitten. Am Stabstück
+        stünden dieselben Beträge mit umgekehrter Richtung (actio = reactio), und weil es unbelastet
+        ist, an beiden Enden dieselben. Es fehlt also keine Information. Ein Stück wird nur gezeichnet,
+        wenn darauf eine Last sitzt, das kommt nur bei Bögen vor.
+  \item An jedem Arm stehen \textcolor[RGB]{0,140,60}{$H$ grün} und
+        \textcolor[RGB]{140,0,170}{$V$ lila}, die Kräfte, die der geschnittene Stab auf das Knotenstück
+        ausübt. Die Pfeile zeigen in die wirkliche Richtung, mit Betrag. Eine Komponente, die null
+        ist, bekommt einen kurzen Strich mit Kringel.
+  \item Lagerkräfte sind \textcolor[RGB]{230,120,0}{orange}, Lasten rot. Momente (Einspannung,
+        Einzelmoment) stehen als Bogen am Knotenstück, an den Schnitten werden sie wie in der
+        Methode nicht angetragen.
+\end{itemize}
+
+Die Werte kommen aus derselben Rechnung wie Seite~1. Für jedes Stück gilt das Gleichgewicht der
+Kräfte: An einem Knotenstück heben sich alle Pfeile mit Last und Lagerkraft auf, und die beiden
+Knotenstücke an den Enden eines unbelasteten Stabes tragen entgegengesetzt gleiche Kräfte. Wenn ihr von Hand rechnet, könnt ihr also jeden
+eurer Werte direkt vergleichen. Bei einem Bogen bleibt das Stück ganz, seine Last steht als
+Resultierende darauf. Im symbolischen Modus zeigt Seite~3 Zahlen mit den Platzhalterwerten.
+Kommen die Pfeile sich zu nahe, hilft Zoomen (\emph{Zoom-Schritt Expl.}) und \taste{t} blendet die
+Werte aus.
+
+\textbf{Im Fachwerk} ist jeder Stab ein Pendelstab: An seinen beiden Enden stehen dieselben $H$
+und $V$, und am schrägen Stab steht $V$ zu $H$ wie die Stabneigung. Die Normalkraft bekommt ihr
+dann direkt aus dem Bild, der Betrag ist $|N| = \sqrt{H^2 + V^2}$. Zeigen $H$ und $V$ am
+Knotenstück vom Knoten weg, zieht der Stab am Knoten, er ist ein Zugstab ($N > 0$). Zeigen sie
+zum Knoten hin, ist er ein Druckstab ($N < 0$).
+
 \subsection{Prinzip der virtuellen Verrückung (PvV)}\label{sec:pvv}
+\tastenzeile{\taste{v} (Verschiebungszustand), \taste{Enter} (PvV-Modus), Klick auf Knoten oder Stab (Bindung lösen), \taste{p} (Polplan), \taste{Esc} (beenden), \taste{o} Seite~2 \emph{Arbeitssatz}.}
 
 Das PvV kommt nur in \textbf{TM1} dran,
-für \textbf{TM2} und \textbf{Statik} ist dieser Abschnitt irrelevant.
+für \textbf{TM2} und \textbf{Statik} ist dieser Abschnitt irrelevant. Ausnahme ist der Polplan
+(Abschnitt~\ref{sec:polplan}), den braucht ihr in \textbf{Statik} zur Tragwerksbeurteilung.
 
 \taste{v} öffnet den Verschiebungszustand. Solange das System nicht kinematisch ist, kommt die
 Meldung \emph{System ist starr! [Enter] für PvV-Modus}. Nach \taste{Enter} wählt ihr mit
@@ -717,19 +894,57 @@ Alles, was ihr im Bild ablest, könnt ihr also direkt in \code{w\_eq1} einsetzen
 Zahlen zeigt die Zeichnung auf vier Stellen gerundet. Das ist die schnellste Kontrolle, ob eure
 Handrechnung stimmt.
 
-Im Polplan heißen die Hauptpole \emph{HP1}, \emph{HP2}, \dots\ (Pol einer Scheibe gegenüber dem
-Boden), die Nebenpole \emph{(i,j)} und die Polstrahlen \emph{g(\dots)}, beschriftet mit den Polen,
-die auf ihnen liegen müssen. An den Stäben steht ihre Scheibe \emph{S1}, \emph{S2}, \dots.
-\emph{S i (FEST)} heißt, die Scheibe ist unverschieblich. Welche Polstrahlen gezeichnet werden
-(keine, nur die notwendigen oder alle), stellt ihr im Obermenü auf Seite~4 ein.
-
 Wie Polplan, Verschiebungszustand und Arbeitssatz entstehen, steht in
 Abschnitt~\ref{sec:mathe-polplan}.
 
+\subsubsection{\texorpdfstring{Polplan (Taste \taste{p})}{Polplan (Taste p)}}\label{sec:polplan}
+\tastenzeile{\taste{p} (Polplan), \taste{v} (Verschiebungszustand), \taste{s} (zurück zum System), \taste{o} Seite~4 \emph{Polstrahlen zeichnen}.}
+
+Für \textbf{TM1} (PvV) und für \textbf{Statik} bei der Tragwerksbeurteilung (ist das System
+verschieblich?), für \textbf{TM2} irrelevant. \taste{p} zeichnet den Polplan des Systems so, wie es
+gerade dasteht. Das geht in zwei Situationen:
+
+\begin{itemize}
+  \item \textbf{Nach dem Lösen einer Bindung} im PvV-Modus (siehe oben): Das ist der Polplan der
+        kinematischen Kette, also genau der, aus dem die Verschiebungsfigur (\taste{v}) entsteht.
+        So kontrolliert ihr den Polplan, den ihr in der Klausur von Hand zeichnet, Pol für Pol.
+  \item \textbf{Ohne gelöste Bindung}: der Polplan des unveränderten Systems. Bei einem starren
+        System sind die Scheiben fest oder ihre Pole stehen rot im Widerspruch. Ist das System
+        dagegen selbst verschieblich (Ausnahmefall, obwohl die Abzählformel $n \ge 0$ liefern
+        kann), bleibt ein widerspruchsfreier Polplan stehen, und \taste{v} zeigt ohne Rückfrage
+        sofort den Verschiebungszustand.
+\end{itemize}
+
+Was im Bild steht:
+
+\begin{itemize}
+  \item \textbf{Scheiben:} An den Stäben steht ihre Scheibe \emph{S1}, \emph{S2}, \dots\ (jede in
+        eigener Farbe). \emph{S i (FEST)} in Grau heißt, die Scheibe ist unverschieblich, z.\,B.\
+        weil sie eingespannt ist.
+  \item \textbf{Pole:} Hauptpole \emph{HP1}, \emph{HP2}, \dots\ (Pol einer Scheibe gegenüber dem
+        Boden) sind blau, Nebenpole \emph{(i,j)} grün. Rot heißt Widerspruch: Die beiden Scheiben
+        sind gegeneinander unverschieblich. Liegen mehrere Pole auf demselben Punkt, stehen alle
+        Namen daneben.
+  \item \textbf{Pole im Unendlichen} (reine Verschiebung, etwa bei einem Q- oder N-Gelenk) passen
+        nicht ins Bild. Sie stehen oben rechts als Liste, z.\,B.\ \emph{HP2 inf}, mit einem
+        Doppelpfeil in der Richtung, in der der Pol liegt. Die Scheibe verschiebt sich senkrecht
+        dazu.
+  \item \textbf{Polstrahlen} sind gestrichelt und heißen \emph{g(\dots)}, beschriftet mit allen
+        Polen, die auf ihnen liegen müssen. Welche gezeichnet werden, stellt ihr im Obermenü auf
+        Seite~4 unter \emph{Polstrahlen zeichnen} ein: keine, nur die notwendigen (ab Werk) oder
+        alle. Bei \emph{alle} wird es schnell unübersichtlich, zum Nachvollziehen eines einzelnen
+        Pols kann es trotzdem helfen.
+\end{itemize}
+
+Wie das Programm die Scheiben findet und die Pole über den Satz von den drei Polen bestimmt,
+steht in Abschnitt~\ref{sec:mathe-polplan}.
+
 \subsection{Kraftgrößenverfahren (KGV)}\label{sec:kgv}
+\tastenzeile{\taste{o} Seite~1 \emph{Auto-KGV}, \taste{b}, \taste{0} (Lastzustand), \taste{1}\,\dots\,\taste{9} (Einheitszustände), \taste{n}/\taste{q}/\taste{m}, \taste{o} Seite~2 \emph{KGV-Daten}.}
 
 Das KGV ist eines der Kernthemen von \textbf{Statik}, für \textbf{TM1} und \textbf{TM2} ist dieser
-Abschnitt irrelevant. Die $\delta$-Zahlen sind genau die Arbeitsintegrale aus dem Prinzip der
+Abschnitt irrelevant. Ausführlich steht es z.\,B.\ in Dallmann: \emph{Baustatik~2: Berechnung statisch
+unbestimmter Tragwerke} \cite{dallmann2}. Die $\delta$-Zahlen sind genau die Arbeitsintegrale aus dem Prinzip der
 virtuellen Kräfte, $\delta_{ik} = \int \frac{M_i M_k}{EI}\,dx + \int \frac{N_i N_k}{EA}\,dx +
 \dots$. Das Programm bekommt sie nur auf einem anderen Weg (Abschnitt~\ref{sec:mathe-kgv}). Mit \emph{Auto-KGV} (Obermenü Seite~1) sucht sich das Programm,
 nach drücken von \taste{b}, selbst ein statisch bestimmtes Hauptsystem und zeigt oben rechts den Grad der statischen Unbestimmtheit $n$. Mit den
@@ -756,12 +971,14 @@ einzelnen $\delta_{ij}$ könnt ihr nur vergleichen, wenn ihr dieselben Bindungen
 das Programm das Hauptsystem wählt und die $\delta$-Zahlen berechnet, steht in
 Abschnitt~\ref{sec:mathe-kgv}.
 
-\section{Steifigkeiten, Temperatur und Symbole}
+\section{Steifigkeiten, Temperatur und Symbole}\label{sec:steifigkeiten}
+\tastenzeile{Stabmenü (Zeiger auf den Stab, \taste{Enter}) Seite~1 und 3, \taste{o} Seite~1, danach \taste{b}.}
 
 In diesem Kapitel geht es um Eingaben, die über das Zeichnen hinausgehen: wie steif die Stäbe
 sind, Temperaturlasten und das Rechnen mit Symbolen.
 
 \subsection{Steifigkeiten und starre Stäbe}\label{sec:starr}
+\tastenzeile{Stabmenü Seite~1 (\emph{biegesteif}, \emph{dehnsteif}), \taste{o} Seite~1 (\emph{Alle EI setzen}, \emph{Alle EA setzen}, \emph{Starr-Modus}, \emph{Standard-EA dehnstarr}), \taste{o} Seite~3 \emph{Starre Stäbe (Export)}, \taste{b}.}
 
 Jeder Stab hat ein $EA$ und ein $EI$. Ab Werk sind das $EA = 10^{10}$ und $EI = 10^{8}$, das sind erst mal beliebige Werte.
 Wie oben bereits erwähnt, solltet ihr in der \textbf{TM1} nicht an diesen Werten rumspielen. Für statisch bestimmte Systeme sind die Schnittgrößen
@@ -815,6 +1032,7 @@ Das Programm macht das natürlich nicht so. Aus diesem Grund müsst ihr überleg
 Aufgabenstellung das nicht direkt fordert. Für diesen Fall existieren aber auch passende Warnungen und Hinweise (siehe Bsp.~\ref{ex:Pendelstabannahme}).
 
 \subsection{Temperatur}\label{sec:temperatur}
+\tastenzeile{Stabmenü Seite~3, \taste{b}.}
 
 Im Stabmenü Seite~3 stehen $T_{oben}$, $T_{unten}$, der Ausdehnungskoeffizient $\alpha_T$ und die Querschnittshöhe $h$.
 Es lassen sich also nur über den Stab konstante Temperaturen eingeben.
@@ -846,6 +1064,7 @@ bzw. mit den \emph{neuen} Biege und Längslinien (siehe unten), dann im
 CAS nach \code{dt} auflösen (Abschnitt~\ref{sec:export}, Bsp.~\ref{ex:Pendelstabannahme}).
 
 \subsection{Symbolischer Modus}\label{sec:symbolisch}
+\tastenzeile{keine eigenen: Ein Symbol in einem Eingabefeld schaltet um, danach \taste{b}. \taste{o} Seite~4 \emph{Zahlen-Format}.}
 
 Sobald in irgendeinem Feld ein Symbol steht (\code{q}, \code{F}, \code{EI}, \code{dt} \dots),
 schaltet das Programm um. Oben rechts steht dann \emph{symb.} Für den Benutzer macht das eigentlich keinen großen Unterschied.
@@ -861,7 +1080,7 @@ Es gibt aber ein paar Besonderheiten um die Ausgabe hinterher richtig interpreti
         Zahlenformat aus dem Obermenü (Seite~4): exakter Bruch, sonst (bei \emph{Wurzel/Bruch})
         die Wurzel eines Bruchs, sonst eine Dezimalzahl. Eine 45°-Diagonale im Fachwerk steht
         damit als \code{50*sqrt(2)} da und nicht als Zufallsbruch. Schaltet ihr das Format um,
-        wird neu gerechnet.\\
+        wird die Kopfzeile rot, und \taste{b} rechnet mit dem neuen Format.\\
         Symbolische Temperaturen sind in den Diagrammen \textbf{nicht} enthalten (Abschnitt \ref{sec:mathe-symbolisch}).
   \item \textbf{Exporte} (Abschnitt~\ref{sec:export}) sind vollständig symbolisch (sofern sinnvoll).
   \item Das Programm fasst wie der Taschenrechner zusammen: $EI$ ist ein eigenes Symbol und wird
@@ -931,6 +1150,7 @@ trotzdem, der Hinweis sagt nur, dass vermutlich ein Tippfehler in der Eingabe st
 
 
 \section{Export ins CAS}\label{sec:export}
+\tastenzeile{\taste{o}, \taste{$\leftarrow$}/\taste{$\rightarrow$} bis Seite~2, \taste{$\uparrow$}/\taste{$\downarrow$} (Export wählen), \taste{Enter}, \taste{Esc} (gelbe Box schließen). Einzelner Stab oder Knoten: letzte Seite seines Menüs, \emph{In TI speichern}.}
 
 Die Exporte legen euch die Ergebnisse als Variablen ins Dokument, mit denen ihr auf einer
 Calculator-Seite weiterrechnen könnt. Sie stehen im Obermenü (\taste{o}) auf Seite~2, nach jedem
@@ -980,19 +1200,21 @@ Weggrößenverfahrens ab, damit könnt ihr eure WGV/FEM-Rechnung Schritt für Sc
   \midrule \endhead
   \code{sys\_k} & Gesamtsteifigkeitsmatrix $\mathbf K$, nur die freien Freiheitsgrade (gehaltene
     sind schon gestrichen, also $\mathbf K_{red}$) \\
-  \code{sys\_f} & Lastvektor $\mathbf F$: Knotenlasten plus Knotenersatzlasten der Stablasten, also
+  \code{sys\_f} & Lastvektor $\mathbf f$: Knotenlasten plus Knotenersatzlasten der Stablasten, also
     minus die Volleinspannkräfte \\
-  \code{sys\_u} & Lösung von $\mathbf K\,\mathbf u = \mathbf F$, die Knotenverschiebungen \\
+  \code{sys\_u} & Lösung von $\mathbf K\,\mathbf u = \mathbf f$, die Knotenverschiebungen \\
   \code{sys\_dof} & Legende: welcher Freiheitsgrad in welcher Zeile von \code{sys\_k}, \code{sys\_f}
     und \code{sys\_u} steht, z.\,B.\ \code{"Knoten 2 u\_x"}, \code{"Knoten 2 phi"} oder
     \code{"Stab 3 phi\_b"} (eigene Drehung eines Stabendes mit Gelenk, die stehen ganz hinten). Bei
     gedrehtem Lager zählen \code{u\_x}, \code{u\_y} in Lagerrichtung \\
-  \code{stab}$i$\code{\_k} & $6\times 12$: Spalten 1 bis 6 die Stabsteifigkeitsmatrix $\mathbf k$ im
-    lokalen System, Spalten 7 bis 12 dieselbe global ($\mathbf T^T\mathbf k\,\mathbf T$) \\
-  \code{stab}$i$\code{\_p} & $6\times 2$: Volleinspannkräfte $\mathbf p$, Spalte 1 lokal, Spalte 2 global \\
-  \code{stab}$i$\code{\_v} & $6\times 2$: Stabendverschiebungen $\mathbf v = (u_a, w_a, \varphi_a, u_b,
-    w_b, \varphi_b)$, Spalte 1 lokal, Spalte 2 global. Daraus die Stabendkräfte
-    $\mathbf s = \mathbf k\,\mathbf v + \mathbf p$ (Stabmenü Seite~5) \\
+  \code{stab}$i$\code{\_k} & $6\times 12$: Spalten 1 bis 6 die Stabsteifigkeitsmatrix $\bar{\mathbf K}$ im
+    lokalen System, Spalten 7 bis 12 dieselbe global ($\mathbf K_e = \mathbf T^T\bar{\mathbf K}\,\mathbf T$) \\
+  \code{stab}$i$\code{\_p} & $6\times 2$: Volleinspannkräfte, Spalte 1 lokal ($\bar{\mathbf p}$), Spalte 2 global ($\mathbf p_e$) \\
+  \code{stab}$i$\code{\_v} & $6\times 2$: Stabendverschiebungen, Spalte 1 lokal ($\bar{\mathbf v} = (u_a, w_a, \varphi_a, u_b,
+    w_b, \varphi_b)$), Spalte 2 global ($\mathbf v_e$). Daraus die Stabendkräfte
+    $\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$ (Stabmenü Seite~5), global
+    $\mathbf s_e = \mathbf K_e\,\mathbf v_e + \mathbf p_e$. Was lokal und was global ist, steht in
+    Abschnitt~\ref{sec:mathe-lokal-global} \\
   \code{knot}$k$\code{\_pv} & $3\times 2$: Zeilen $x$, $y$, $\varphi$. Spalte 1 die eingegebene
     Knotenlast, Spalte 2 die Knotenverschiebung (0, wenn gehalten) \\
   \bottomrule
@@ -1003,6 +1225,7 @@ Die Reihenfolge der Freiheitsgrade ist die des Programms, nicht unbedingt eure, 
 in Abschnitt~\ref{sec:wgv-vorzeichen}.
 
 \subsection{LGS-Matrix: Gleichgewichtsbedingungen TM1}\label{sec:lgs-matrix}
+\tastenzeile{\taste{o} Seite~2 \emph{LGS-Matrix}, \taste{l} (dieselben Gleichungen auf dem Bildschirm).}
 
 \emph{LGS-Matrix} schreibt genau die Handrechnung zu Seite~2 der Explosionszeichnung heraus.
 Gedacht ist das für \textbf{TM1}, also für statisch bestimmte Systeme: je Teilsystem die Summe der
@@ -1049,6 +1272,7 @@ ihrer Wirkungslinie ein (Abschnitt~\ref{sec:Explosionszeichnung}), dort könnt i
 Handrechnung vergleichen.
 
 \subsubsection{\texorpdfstring{Lösungsweg \code{lgs\_weg}}{Lösungsweg lgs\_weg}}\label{sec:lgs-weg}
+\tastenzeile{\taste{o} Seite~2 \emph{LGS-Matrix} (legt \code{lgs\_weg} an), \taste{o} Seite~3 \emph{LGS wie Lösungsweg} und \emph{Max. Teilgruppen}.}
 
 In \textbf{TM1} sind die Systeme meist so gebaut, dass ihr nicht das ganze LGS auf einmal lösen
 müsst. Ihr hangelt euch durch: eine Gleichung mit nur einer Unbekannten, mit deren Wert die
@@ -1070,16 +1294,16 @@ Hälften belastet:
   \code{(7): B\_h = -57/10 kN} \\
   \code{(8) $\rightarrow$ Ges: A\_h+B\_h = -5} \\
   \code{(8): A\_h = 7/10 kN} \\
-  \code{(9) $\Sigma$M P3 TS 1: 3*A\_h-3*A\_v = -9} \\
+  \code{(9) $\uparrow$ Ges: A\_v+B\_v = 9} \\
   \code{(9): A\_v = 37/10 kN} \\
   \code{Alle Auflagerkraefte bestimmt.} \\
-  \code{(1): Gx\_1 = -57/10 kN} \\
-  \code{(2): Gy\_1 = -23/10 kN}
+  \code{(4): Gx\_1 = -57/10 kN} \\
+  \code{(5): Gy\_1 = -23/10 kN}
 \end{tabular}
 \end{center}
 
 \begin{itemize}
-  \item \code{(1): Gx\_1 = -57/10 kN} heißt: In Gleichung~(1) ist nur noch $Gx_1$ unbekannt, alle
+  \item \code{(4): Gx\_1 = -57/10 kN} heißt: In Gleichung~(4) ist nur noch $Gx_1$ unbekannt, alle
         anderen Größen stehen schon weiter oben. Einsetzen, auflösen, fertig.
   \item Steht eine Gleichung nicht in \code{lgs}, bekommt sie die nächste freie Nummer und wird
         einmal ganz ausgeschrieben, hier z.\,B.\ \code{(7) $\Sigma$M P1 Ges}: die Momente am
@@ -1136,22 +1360,45 @@ Bevorzugt werden immer Schritte mit einer Unbekannten, und zwar zuerst Gleichung
 dann andere Momentenpunkte, dann das Gesamtsystem, dann Zusammenfassungen und Schnittpunkte und
 zuletzt Gleichungen mit einem Pendelstab. Erst wenn so kein Schritt mehr geht, kommt ein Block. Im
 \textbf{Fachwerkmodus} bleibt es beim Knotenschnitt, dazu kommt nur das Gesamtsystem für die
-Lagerkräfte. Einen Ritterschnitt sucht das Programm nicht, in der Klausur ist die Schnittführung
-dafür meist ohnehin vorgegeben.
+Lagerkräfte (Abschnitt~\ref{sec:knotenweg}). Einen Ritterschnitt sucht das Programm nicht, in der
+Klausur ist die Schnittführung dafür meist ohnehin vorgegeben.
+
+\textbf{Im Rahmen Teilsystem für Teilsystem:} Wie von Hand schneidet das Programm ein Teilsystem
+(bzw.\ das Gesamtsystem oder eine Gruppe) frei und rechnet daran weiter, solange eine seiner
+Gleichungen eine Unbekannte allein liefert. Mit drei Gleichungen sollen also möglichst drei
+Unbekannte herauskommen. Erst dann wechselt es zum nächsten Teilsystem, und zwar zu dem, dessen
+Gleichungen allein die meisten Lagerkräfte liefern, bei Gleichstand die meisten Unbekannten
+überhaupt. Dabei nimmt es nur einzelne Teilsysteme (bzw.\ Gelenkbolzen) und das Gesamtsystem.
+Zusammengefasste Teilsysteme wie \code{TS 2+4} sucht man sich von Hand selten heraus, die kommen
+erst dran, wenn es sonst nur mit einem Block weiterginge. Ein Block bleibt also das Letzte.
+Gleichungen mit Pendelstab nimmt es nur, wenn es ohne sie nicht weitergeht, und zwar zuerst am
+Gesamtsystem (z.\,B.\ für die erste Lagerkraft beim Dreigelenkrahmen mit verschieden hohen
+Lagern). An einem Teilsystem ist so eine Gleichung von Hand schwer nachzuvollziehen, dort kommt sie
+erst nach den zusammengefassten Teilsystemen, kurz vor einem Block. Die Reihenfolge ist also: einzelne
+Teilsysteme und Gesamtsystem, Pendelstab am Gesamtsystem, Zusammenfassungen, Pendelstab an
+Teilsystemen, Block. Am selben Teilsystem
+kommen $\sum H$ und $\sum V$ vor einer weiteren Momentensumme, wenn beide dieselbe Unbekannte
+liefern: Ist $B_v$ aus der Momentensumme um $A$ bekannt, folgt $A_v$ aus $\sum V$ und nicht aus
+einer zweiten Momentensumme um $B$.
 
 \textbf{Lagerkräfte zuerst:} In vielen Klausuraufgaben ist nur nach den Lagerkräften gefragt.
-Deshalb holt das Programm sie so früh wie möglich: Gibt es eine Gleichung, die eine Lagerkraft
-allein bestimmt, kommt sie vor jeder Gelenkkraft. Gibt es keine, nimmt es lieber zuerst eine
-Gelenkkraft, und zwar eine, nach der eine Lagerkraft allein bestimmbar wird, als einen Block nur für
-die Lagerkräfte. Einfacher geht also immer vor früher: Ein Block entsteht dafür nie. Nur zwischen
-zwei gleich großen Blöcken gewinnt der mit den Lagerkräften, wie oben (7) und (6) für $B_h$ und
-$B_v$. Sobald alle Lagerkräfte da sind, steht im Weg die Zeile \emph{Alle Auflagerkraefte
-bestimmt.} Ist nur nach den Lagerkräften gefragt, schreibt ihr bis dahin ab.
+Deshalb holt das Programm sie so früh wie möglich, ohne dafür ein Teilsystem halb liegen zu lassen:
+Liefert eine Gleichung am aktuellen Teilsystem oder an einem, das schon dran war, eine Lagerkraft
+allein, kommt sie vor jeder Gelenkkraft. Beim Dreigelenkrahmen mit gleich hohen Lagern etwa
+$B_v$ und $A_v$ am Gesamtsystem, $A_h$ an TS~1 und gleich danach $B_h$ aus $\sum H$ am
+Gesamtsystem, erst dann die Gelenkkräfte. Beim Gerberträger dagegen liefert erst das Teilsystem
+rechts vom Gelenk eine Lagerkraft. Dort rechnet das Programm dieses Teilsystem ganz aus (Lager
+rechts und beide Gelenkkräfte) und holt danach die übrigen Lagerkräfte. Ein Block entsteht für die
+Lagerkräfte nie. Nur zwischen zwei gleich großen Blöcken gewinnt der mit den Lagerkräften, wie
+oben (7) und (6) für $B_h$ und $B_v$. Sobald alle Lagerkräfte da sind, steht im Weg die Zeile
+\emph{Alle Auflagerkraefte bestimmt.} Ist nur nach den Lagerkräften gefragt, schreibt ihr bis
+dahin ab.
 
 Gerechnet wird exakt mit dem CAS. Brüche mit sehr großen Zahlen, wie sie aus Dezimaleingaben
 entstehen (z.\,B.\ \code{173903/112548}), zeigt \code{lgs\_weg} als Dezimalzahl, schöne Brüche und
 Wurzeln bleiben stehen. Im symbolischen Modus stehen die Ergebnisse mit euren Symbolen da und ohne
-Einheit. In der Ansicht \taste{l} steht der Lösungsweg grün unter den Gleichungen. Ist das System
+Einheit. In der Ansicht \taste{l} steht der Lösungsweg Seite für Seite mit Bildern
+(Abschnitt~\ref{sec:knotenweg}). Ist das System
 nicht statisch bestimmt, steht in \code{lgs\_weg} nur ein Hinweis. Wie das Programm die
 Reihenfolge sucht, steht in Abschnitt~\ref{sec:mathe-gleichgewicht}.
 
@@ -1165,11 +1412,11 @@ oben:
 \begin{center}
 \begin{tabular}{ll}
   \code{lgs} & \code{lgs\_weg} \\
-  \code{(1) $\rightarrow$ TS 1: 1*A\_h+1*Gx\_1=-5} & \code{(3): B\_h = 6*B\_v-75/2} \\
-  \code{(2) $\uparrow$ TS 1: 1*A\_v-1*Gy\_1=6} & \code{(6) mit (3): B\_v = 53/10 kN} \\
+  \code{(1) $\rightarrow$ Ges: 1*A\_h+1*B\_h=-5} & \code{(3): B\_h = 6*B\_v-75/2} \\
+  \code{(2) $\uparrow$ Ges: 1*A\_v+1*B\_v=9} & \code{(6) mit (3): B\_v = 53/10 kN} \\
   \code{(3) $\Sigma$M P1 Ges: -1*B\_h+6*B\_v=75/2} & \code{(3): B\_h = -57/10 kN} \\
-  \code{(4) $\rightarrow$ Ges: 1*A\_h+1*B\_h=-5} & \code{(4): A\_h = 7/10 kN} \\
-  \code{(5) $\Sigma$M P3 TS 1: 3*A\_h-3*A\_v=-9} & \code{(5): A\_v = 37/10 kN} \\
+  \code{(4) $\rightarrow$ TS 2: 1*B\_h-1*Gx\_1=0} & \code{(1): A\_h = 7/10 kN} \\
+  \code{(5) $\uparrow$ TS 2: 1*B\_v+1*Gy\_1=3} & \code{(2): A\_v = 37/10 kN} \\
   \code{(6) $\Sigma$M P3 TS 2: 2*B\_h+3*B\_v=9/2} & \dots
 \end{tabular}
 \end{center}
@@ -1199,7 +1446,144 @@ nicht: Dort ist eine Bindung gelöst, das System ist beweglich, und ein Gleichge
 eindeutige Lösung. Dafür prüft dort der Export \emph{Arbeitssatz} die freigesetzte Größe gegen die
 FEM (Abschnitt~\ref{sec:arbeitssatz}).
 
+\subsubsection{\texorpdfstring{Lösungsweg in Seiten (Ansicht \taste{l})}{Lösungsweg in Seiten (Ansicht l)}}\label{sec:knotenweg}
+\tastenzeile{\taste{l}, \taste{$\leftarrow$}/\taste{$\rightarrow$} (Seiten), \taste{$\uparrow$}/\taste{$\downarrow$} (scrollen), \taste{o} Seite~4 \emph{FW: GGW quer zu Stab}, \taste{o} Seite~5 \emph{Formeln (Ansicht l)}.}
+
+Für \textbf{TM1}. Die Ansicht \taste{l} zeigt nicht die Liste aller Gleichungen, sondern den
+Lösungsweg Seite für Seite, so wie ihr ihn von Hand aufschreibt: im Rahmen je Teilsystem (bzw.\
+Gesamtsystem oder Gruppe von Teilsystemen) eine Seite, im Fachwerk je Knoten. Mit
+\taste{$\leftarrow$}/\taste{$\rightarrow$} blättert ihr, mit \taste{$\uparrow$}/\taste{$\downarrow$}
+scrollt ihr. Ist das System nicht statisch bestimmt, gibt es keinen Lösungsweg, dann zeigt die
+Ansicht die Gleichungen wie im Export \emph{LGS-Matrix}.
+
+Auf jeder Seite steht links der Freischnitt, rechts die Gleichungen dieses Teilsystems bzw.\
+Knotens und darunter grün, welche Kraft aus welcher Gleichung folgt. Dabei gilt:
+
+\begin{itemize}
+  \item \textbf{Nur die Gleichungen, die der Weg braucht.} Liefern am Gesamtsystem z.\,B.\ die
+        Momentensumme um $A$ und $\sum V$ schon beide Vertikalkräfte, steht keine zweite
+        Momentensumme da.
+  \item \textbf{Ohne Namen des Teilsystems.} Welches Teilsystem gemeint ist, zeigt das Bild. Die
+        Gleichungen heißen deshalb nur \code{(7) $\Sigma$M P2:}, \code{(8) $\rightarrow$:} und
+        \code{(9) $\uparrow$:}, so bleibt mehr Platz für ein größeres Bild.
+  \item \textbf{Fortlaufende Nummern.} Die Gleichungen sind in der Reihenfolge nummeriert, in der
+        sie auf den Seiten stehen, (1), (2), (3) auf der ersten Seite, weiter mit (4) auf der
+        nächsten. Diese Nummern gelten nur für die Seiten, \code{lgs} und \code{lgs\_weg} behalten
+        ihre eigenen.
+  \item \textbf{Später ausgewertete Gleichungen.} Eine Gleichung steht immer neben dem Bild ihres
+        Teilsystems. Hat sie dort noch mehr als eine offene Unbekannte, steht darunter grau
+        \emph{(3) wird auf Seite 2 ausgewertet.} Auf Seite~2 kommt sie dran, sobald alle
+        Unbekannten bis auf eine bekannt sind, mit dem Verweis \emph{Gleichung (3) von Seite 1:}
+        und darunter grün das Ergebnis. Beim Dreigelenkrahmen mit gleich hohen Lagern steht so
+        $\sum H$ am Gesamtsystem auf Seite~1 und liefert $B_h$ auf Seite~2, sobald $A_h$ aus
+        TS~1 bekannt ist. Auch ein Block kann so Gleichungen zweier Seiten verbinden.
+\end{itemize}
+
+Im Bild sind die Kräfte in ihrer positiven Richtung angetragen, wie auf Seite~2 der
+Explosionsansicht. Noch offene sind orange, schon bekannte grau mit ihrem Wert, die auf dieser Seite
+bestimmten blau. Lasten sind rot, Streckenlasten als Resultierende. Gelenkkräfte zwischen zwei
+Teilsystemen derselben Gruppe heben sich auf und fehlen. Die Bezugspunkte der Momentensummen sind
+blau umkreist. Greifen an einem Punkt zwei Kräfte auf derselben Seite an (etwa Lager- und
+Gelenkkraft am selben Knoten, oder eine zum Punkt hin und eine vom Punkt weg), stehen ihre Pfeile
+parallel nebeneinander statt übereinander. Die Namen suchen sich eine Stelle, an der weder ein
+anderer Name noch ein Pfeil oder Stab liegt.
+
+\textbf{Formelsatz} (Obermenü Seite~5, \emph{Formeln (Ansicht l)}, ab Werk \emph{Formel}): Gleichungen
+und Ergebnisse stehen wie von Hand geschrieben da. Indizes sind tiefgestellt ($B_h$ statt
+\code{B\_h}), Brüche stehen übereinander, Wurzeln mit Wurzelzeichen, Potenzen hochgestellt, Zahl
+und Unbekannte ohne Malzeichen ($3\,C_h$). Die Nummer steht klein davor. Ist eine Gleichung zu
+lang, bricht sie vor einem $+$, $-$ oder $=$ um, nie mitten in einem Bruch. Auch die Namen in den
+Bildern der Ansicht \taste{l} (Rahmen und Fachwerk), auf Seite~2 der Explosionsansicht und die
+Stabkräfte im Fachwerkmodus (Systemansicht, \taste{N} und Explosionsansicht) stehen mit Index,
+Bruch und Wurzel, der Schalter gilt für alle. Die Ergebnisse vom Rechner (grün) dürfen das
+Wurzelzeichen $\sqrt{\ }$ des CAS enthalten, auch sie werden gesetzt. Die Formeln sind etwas größer als der übrige Text (9 statt 7, Indizes
+in 7), eine Seite wird dadurch länger, mit \taste{$\uparrow$}/\taste{$\downarrow$} scrollt ihr.
+Kann das Programm einen Text nicht als Formel lesen, steht er wie bisher als Text da. Gesetzt wird
+einmal je Seite und Schriftgröße, beim Scrollen wird nur noch gezeichnet. \emph{Text} zeigt alles
+wie früher. \emph{Formel+Zeit} zeigt oben rechts rot, wie viele Millisekunden das Zeichnen der
+Seite gedauert hat. So könnt ihr auf eurem Rechner vergleichen, ob der Formelsatz bremst.
+
+Im Fachwerk ist die Reihenfolge die der Handrechnung:
+
+\begin{itemize}
+  \item Zuerst die \textbf{Lagerkräfte am Gesamtsystem}: was $\sum H$ oder $\sum V$ allein liefert
+        (oft $A_h$), sonst eine Momentensumme um ein Lager (\code{$\Sigma$M P1 Ges}), die übrige
+        Lagerkraft wieder aus einer Kraftsumme.
+  \item Danach \textbf{Knoten für Knoten}: am liebsten weiter an dem Knoten, an dem gerade gerechnet
+        wurde, sonst an dem Knoten mit den wenigsten offenen Stabkräften. Jede Gleichung liefert
+        möglichst genau eine Stabkraft.
+  \item Haben an einem Knoten beide offenen Stäbe eine schräge Lage, steckt in $\sum H$ und $\sum V$
+        jeweils beides. Dann löst das Programm die zwei Gleichungen dieses Knotens als Block durch
+        Einsetzen: \code{(1): S\_1 = -S\_3}, dann \code{(2) mit (1): S\_3 = \dots}
+\end{itemize}
+
+Im Fachwerk sind die Stabkräfte als Zug angetragen (vom Knoten weg).
+
+\textbf{FW: GGW quer zu Stab} (Obermenü Seite 4, ab Werk aus): Mit dieser Option darf das Programm
+an einem Knoten mit zwei schrägen Stäben statt des Blocks die Kraftsumme quer zu einem der beiden
+bilden (\code{$\Sigma$F quer zu S\_2 K3}). Dieser Stab fällt darin heraus, die Gleichung liefert
+die andere Stabkraft direkt. Das spart den Block, ist von Hand aber ungewohnter.
+
+
+\subsubsection{\texorpdfstring{Lösungsweg bei statisch unbestimmten Systemen (Ansicht \taste{l})}{Lösungsweg bei statisch unbestimmten Systemen (Ansicht l)}}\label{sec:lunbestimmt}
+\tastenzeile{\taste{o} Seite~4 \emph{L Loesungsweg}, \taste{l}, \taste{Esc} (Rechnung abbrechen), \taste{$\leftarrow$}/\taste{$\rightarrow$} (Seiten), \taste{$\uparrow$}/\taste{$\downarrow$} (scrollen).}
+
+Für \textbf{TM2} (Biegelinie) und \textbf{Statik} (KGV). Für \textbf{TM1} ist dieser Abschnitt
+irrelevant. Bei einem statisch unbestimmten System hat das Gleichgewichts-LGS mehr Unbekannte als
+Gleichungen, die Ansicht \taste{l} kann es also nicht lösen. Was sie stattdessen zeigt, stellt ihr
+im Obermenü Seite~4 unter \emph{L Loesungsweg} ein (\taste{Enter} schaltet weiter, die
+Einstellung wird mit dem Dokument gespeichert). Die Einstellung \emph{Biegelinie} gilt für jedes
+System, \emph{KGV} nur für statisch unbestimmte:
+\begin{itemize}
+  \item \textbf{GGW} (ab Werk): wie bisher die Gleichgewichtsbedingungen der Teilsysteme.
+  \item \textbf{Biegelinie}: der Weg über das Rand-LGS (Abschnitt~\ref{sec:randlgs}) auf einer
+    Seite. Oben steht das System mit Stabnummern im Kasten, Knotennummern in Grau und einem Pfeil
+    für die Richtung von $x$ je Stab. Darunter folgen der Ansatz je Stab, die Rand- und die
+    Übergangsbedingungen (bei entkoppelten Linien nach $w$ und $u$ getrennt wie in \code{randbed}),
+    der Lösungsweg und das Ergebnis je Stab ($EI\,w$, $M$, $Q$, $N$, $EA\,u$). Eine Bedingung zählt
+    als Randbedingung, wenn an ihrem Knoten nur ein Stabende liegt, sonst als Übergangsbedingung.
+    Die Konstanten heißen $c_{1,i}$ bis $c_{4,i}$ und $C_{1,i}$, $C_{2,i}$ für Stab~$i$. Im
+    Lösungsweg stehen erst die Konstanten, die eine Bedingung allein liefert. Dort steht die
+    Bedingung mit den bekannten Werten eingesetzt und auf beiden Seiten zusammengefasst, dann ein
+    Pfeil und die aufgelöste Konstante, etwa $4\,c_{3,1} = -32/3 \rightarrow c_{3,1} = -8/3$.
+    Passt das Ergebnis nicht mehr in die Zeile, steht der Pfeil darunter. Den Rest löst der Weg
+    wie das Gleichgewichts-LGS durch Einsetzen: Die Gleichung mit den wenigsten offenen Konstanten
+    wird nach einer Konstante aufgelöst (\emph{aus (8):}) und in die übrigen eingesetzt
+    (\emph{aus (7) mit (8):}), zum Schluss wird von hinten zurückeingesetzt (\emph{in (8):}).
+    Erst Blöcke mit mehr als 16 Konstanten löst \code{simult} direkt. Die Funktionen werden dabei
+    wie beim Export ins CAS geschrieben.
+    Diesen Weg zeigt \taste{l} auch bei statisch bestimmten Systemen, etwa um die Biegelinie eines
+    Kragarms über Rand- und Übergangsbedingungen nachzurechnen.
+  \item \textbf{KGV}: Hauptsystem wie beim Auto-KGV (Abschnitt~\ref{sec:kgv}). Seite~1 zeigt oben
+    das System und darunter das Hauptsystem: Gelöste Lager fehlen dort, gelöste Anschlüsse haben
+    ein Gelenk, ein gelöster Pendelstab ist in der Mitte durchgeschnitten, und die statisch
+    Überzähligen $X_i$ stehen in Magenta an ihrer Stelle. Danach hat jeder Stab eine Seite: oben die
+    Verläufe $M_0$, $M_1$, \dots\ (und $N$, wenn der Stab nicht dehnstarr ist) untereinander mit der
+    Funktion daneben, unten seine Anteile an den $\delta$-Zahlen. Hinter jedem Integral steht die
+    Formel aus der Koppeltafel mit eingesetzten Werten, dann das Ergebnis. Starre Stäbe und Stäbe
+    ohne Anteil bekommen keine Seite. Die letzte Seite summiert die Anteile, stellt die
+    Elastizitätsgleichungen auf, löst sie nach $X_i$ und überlagert $M = M_0 + \sum X_i M_i$.
+\end{itemize}
+
+Alle $\delta$-Zahlen stehen mit $EI$ multipliziert da. Haben die Stäbe verschiedene $EI$, gilt das
+$EI_c$ des ersten Stabes mit Biegung, die anderen Stäbe bekommen den Faktor $EI_c/EI_j$ vor das
+Integral. Ein Fachwerk ohne Biegung rechnet mit $EA$. Die Querkraftverformung ist vernachlässigt.
+Ein Verlauf, der weder Trapez noch quadratische Parabel ist (z.\,B.\ unter einer Dreieckslast),
+wird ohne Koppeltafel direkt integriert, das steht dann darunter.
+
+Zur Kontrolle vergleicht das Programm jede Summe mit den Klaffungen der FEM und das überlagerte
+Ergebnis mit der FEM des Originalsystems. Passt etwas nicht, steht es rot da. Federn und
+Temperatur rechnet der Weg noch nicht über die Koppeltafel: Ihr Anteil steht als letzter Summand
+\emph{aus der FEM} in der Summe. Den KGV-Weg gibt es nur mit Zahlen, im symbolischen Modus bitte
+\emph{Biegelinie} wählen. Bögen gehen in beiden Wegen nicht.
+
+Beide Wege laufen mit Ladebalken. Mit \taste{Esc} brecht ihr die Rechnung ab, das greift beim
+nächsten Zwischenstand (ein einzelner CAS-Aufruf wie \code{simult} läuft noch zu Ende). Danach ist
+das System genau wie vorher und die Ansicht zeigt das Gleichgewichts-LGS. Ein zweites \taste{l}
+am selben System zeigt den Weg sofort aus dem Speicher.
+
 \subsection{\texorpdfstring{Arbeitssatz: \code{w\_eq1}, \code{pvv\_kin}, \code{pvv\_pol}, \code{w\_eq2}}{Arbeitssatz: w\_eq1, pvv\_kin, pvv\_pol, w\_eq2}}\label{sec:arbeitssatz}
+\tastenzeile{\taste{v}, \taste{Enter} und Klick (Bindung lösen), dann \taste{o} Seite~2 \emph{Arbeitssatz}.}
 
 Der Export \emph{Arbeitssatz} geht nur im PvV-Modus, also nachdem ihr eine Bindung gelöst habt
 (Abschnitt~\ref{sec:pvv}). Er trennt die beiden Schritte, die ihr auch von Hand macht: erst die
@@ -1212,7 +1596,10 @@ Arbeit hinschreiben, dann die Kinematik aus dem Polplan einsetzen.
   \code{w\_eq1} & reines \emph{Kraft mal Weg}: jede Kraft mal ihr Weg, jedes Moment mal den
     Drehwinkel $\varphi_i$ seiner Scheibe, z.\,B.\ \code{F*$\delta$\_k3y + R*$\delta$\_s2q + M*$\varphi$\_2 + H*$\delta$\_H = 0} \\
   \code{pvv\_kin} & Tabelle: Weg $|$ durch die Bewegung der eigenen Scheibe $|$ durch $\varphi_0$,
-    darunter je Scheibe $\varphi_i$ $|$ $\varphi_i$ $|$ Faktor$\cdot\varphi_0$ \\
+    darunter je Scheibe $\varphi_i$ $|$ $\varphi_i$ $|$ Faktor$\cdot\varphi_0$. Eine Scheibe, die sich
+    nur verschiebt, steht dort als $\delta_i$ $|$ $\delta_i$ $|$ Faktor$\cdot\varphi_0$ (Verschiebung
+    in ihrer Bewegungsrichtung, der Faktor ist dann eine Länge). Kräfte auf ihr haben in Spalte~2
+    Richtungskosinus mal $\delta_i$, Momente auf ihr leisten keine Arbeit \\
   \code{pvv\_pol} & Tabelle der Nebenpole zweier bewegter Scheiben: Bewegung des Nebenpols $|$ über
     die erste Scheibe $|$ über die zweite. Beide Spalten sind gleich, daraus folgen die
     Verhältnisse der Drehwinkel in \code{pvv\_kin} \\
@@ -1282,6 +1669,7 @@ Abschnitt~\ref{sec:mathe-arbeitssatz}.
 
 
 \subsection{\texorpdfstring{Linien aus der WGV/FEM-Lösung: \code{v\_EI\_stab}, \code{u\_EA\_stab}}{Linien aus der FEM-Lösung: v\_EI\_stab, u\_EA\_stab}}\label{sec:export-fem}
+\tastenzeile{\taste{o} Seite~2 \emph{Nur Biegelinien}, \emph{Nur Längslinien}, \emph{Nur Schnittgrößen}.}
 
 \emph{Nur Biegelinien} und \emph{Nur Längslinien} sind die älteren Exporte. Sie lösen kein eigenes
 Gleichungssystem, sondern nehmen die Verformungen an beiden Stabenden aus der normalen Berechnung
@@ -1305,6 +1693,7 @@ hier nicht, für die Handrechnung in \textbf{TM2} nehmt ihr deshalb besser das R
 Kontrollieren, und die Schnittgrößenverläufe gibt es nur hier.
 
 \subsection{\texorpdfstring{Rand-LGS: \code{wneu}, \code{uneu}, \code{wv}, \code{uv}, \code{randbed}}{Rand-LGS: wneu, uneu, wv, uv, randbed}}\label{sec:randlgs}
+\tastenzeile{\taste{o} Seite~2 \emph{Neue Biegelinie} bzw.\ \emph{Neue Längslinie}, danach auf einer Calculator-Seite weiterrechnen.}
 
 Die Menüpunkte \emph{Neue Biegelinie} und \emph{Neue Längslinie} rufen dieselbe Rechnung auf, und
 zwar die, die ihr in \textbf{TM2} von Hand macht: Für jeden Stab wird \textbf{unnabhängig davon ob das System statisch bestimmt oder unbestimmt ist}
@@ -1434,6 +1823,7 @@ in der Biegelinie des Riegels) und mit der Grenzwert-Methode für starre Stäbe
 dass sich die beiden Linien bei einer Handrechnung nicht separat voneinander ermitteln lassen.
 
 \subsection{Nach einer gesuchten Größe auflösen}
+\tastenzeile{keine im Skript: Rand-LGS exportieren (\taste{o} Seite~2), dann \code{solve(...)} auf einer Calculator-Seite.}
 
 Mit den exakten Biege- und Längslinien (und sommit auch Schnittgrößen) lassen sich viele
 typischen \textbf{TM2}-Fragen direkt auf dem Rechner beantworten, eben weil \code{wv} und \code{uv} die Verschiebungen selbst sind
@@ -1465,6 +1855,7 @@ und zusätzlich in \code{randbed} als \code{[\textquotedbl{}Fehler: \dots\textqu
 gelöscht, es bleibt also nichts Veraltetes stehen, mit dem ihr aus Versehen weiterrechnet.
 
 \subsection{\texorpdfstring{Knotenverschiebungen: \code{ux\_k}, \code{uy\_k}, \code{phi\_k}}{Knotenverschiebungen: ux\_k, uy\_k, phi\_k}}\label{sec:knotenverschiebung}
+\tastenzeile{Zeiger auf den Knoten, \taste{Enter}, Seite~4 \emph{Verschiebung}.}
 
 Im Knotenmenü steht auf Seite~4 ganz oben \emph{Verschiebung}. \taste{Enter} baut das Rand-LGS
 auf (falls nötig, siehe unten) und liest aus den Randwerten der Biege- und Längslinien die
@@ -1512,7 +1903,8 @@ In \textbf{Statik} kontrolliert ihr damit die Verschiebungen aus dem Reduktionss
 WGV. Vorsicht nur mit der Richtung: Die FEM-Formelsammlung zählt $y$ nach oben
 (Abschnitt~\ref{sec:wgv-vorzeichen}), dort ist also $-$\code{uy\_k} gefragt.
 
-\section{Meldungen im Tragwerksskript}
+\section{Meldungen im Tragwerksskript}\label{sec:meldungen-tw}
+\tastenzeile{\taste{Esc} (oberste Box schließen), \taste{$\uparrow$}/\taste{$\downarrow$} (lange gelbe Box blättern).}
 
 Alle Meldungen erscheinen als Box in der Bildmitte. \taste{Esc} schließt immer die oberste Box:
 zuerst Eingabe oder Menü, dann die Box, dann Sondermodi und die Auswahl. Ist eine gelbe Box länger
@@ -1522,6 +1914,7 @@ dann, welche Zeilen gerade zu sehen sind (z.\,B.\ \code{1-12/20}), und kleine Pf
 zeigen, dass oben bzw.\ unten noch etwas steht. Ein neuer Text beginnt wieder oben.
 
 \subsection{Warnungen (rot bzw.\ orange)}
+\tastenzeile{\taste{Esc}. Rückfrage beim Löschen: \taste{Enter} löscht, \taste{Esc} bricht ab.}
 
 \begin{longtable}{p{0.34\linewidth}p{0.29\linewidth}p{0.31\linewidth}}
   \toprule
@@ -1545,6 +1938,7 @@ zeigen, dass oben bzw.\ unten noch etwas steht. Ein neuer Text beginnt wieder ob
 \end{longtable}
 
 \subsection{Hinweise (gelb)}\label{sec:hinweise}
+\tastenzeile{\taste{Esc}, \taste{$\uparrow$}/\taste{$\downarrow$}.}
 
 Diese Box kommt nach der Berechnung. Das Ergebnis ist trotzdem gültig. Nach \taste{Esc} kommt sie
 erst wieder, wenn sich am System etwas geändert hat. Sie nervt euch also nicht bei jedem
@@ -1586,6 +1980,7 @@ Rechnen erneut.
 \end{longtable}
 
 \subsection{Export- und Rand-LGS-Meldungen}
+\tastenzeile{\taste{Esc}.}
 
 Erfolgreiche Exporte melden sich mit dem Titel \emph{Export}, Fehlschläge mit \emph{Export
 fehlgeschlagen}. Typische Fehlermeldungen: \emph{Bitte zuerst das System berechnen}, \emph{KGV
@@ -1594,7 +1989,11 @@ nicht aktiv oder System statisch bestimmt}, \emph{bitte zuerst in den PvV-Modus 
 bei denen \code{wneu} bzw.\ \code{uneu} die Verschiebung selbst ist, z.\,B.\ \emph{Starr: wneu=w bei
 Stab 1,2,3,4} (Abschnitt~\ref{sec:randlgs}). Fehlschläge beim Rand-LGS zusätzlich: nicht quadratisch, singulär,
 Bögen nicht unterstützt, Last in frei beweglicher Richtung, unendliche Zwangskraft bei
-behinderter Temperaturverformung eines starren Stabes.
+behinderter Temperaturverformung eines starren Stabes. \emph{CAS löst $n$ Unbekannte in einem Block
+nicht} kommt bei sehr großen Systemen: Die FEM hat das System gerechnet und es ist nicht
+kinematisch, aber das Rand-LGS hat sechs Unbekannte je Stab, und \code{exact(simult(\dots))} schafft
+einen Block mit über hundert Unbekannten nicht (ein Gitter aus 23 Stäben hat 138 Unbekannte). Die
+Biegelinien gibt es dann aus der FEM über \emph{Nur Biegelinien exp.} (\code{v\_EI\_stab}$i$).
 
 Die Knotenverschiebung meldet sich mit \emph{Knoten $k$: Verschiebung} und den drei Werten. Ein
 Knoten ohne Stab gibt \emph{hängt an keinem Stab}. Beim Speichern und Öffnen von Systemen:
@@ -1602,12 +2001,14 @@ Knoten ohne Stab gibt \emph{hängt an keinem Stab}. Beim Speichern und Öffnen v
 vorhanden}, \emph{keine gespeicherte Tragwerksdatei} (die Variable enthält etwas anderes),
 \emph{Kein System vorhanden} (leeres System speichern) und \emph{Bitte eine ganze Zahl eingeben}.
 
-\section{Was das Tragwerksskript nicht kann}
+\section{Was das Tragwerksskript nicht kann}\label{sec:nicht-tw}
+\tastenzeile{keine, nur zum Lesen.}
 
 \begin{itemize}
   \item Nur ebene Stabtragwerke, keine räumlichen Systeme und keine Flächentragwerke.
   \item Lineare Theorie I.~Ordnung: keine Stabilität (Knicken), keine großen Verformungen, keine
-        Plastizität, kein Schubverformungsanteil.
+        Plastizität, kein Schubverformungsanteil. Die Theorie II.~Ordnung steht z.\,B.\ in Dallmann:
+        \emph{Baustatik~3} \cite{dallmann3}.
   \item Keine Einflusslinien.
   \item Der symbolische Modus deckt nur die in Abschnitt~\ref{sec:symbolisch} genannten Fälle ab.
   \item Bögen werden für die Rechnung in gerade Teilstäbe zerlegt, Ergebnisse mit Last auf dem
@@ -1625,6 +2026,7 @@ vorhanden}, \emph{keine gespeicherte Tragwerksdatei} (die Variable enthält etwa
 \end{itemize}
 
 \section{Wie gerechnet wird}
+\tastenzeile{keine, nur zum Lesen.}
 
 Das braucht ihr nicht zu wissen, um das Programm zu benutzen. Es erklärt aber, warum manche
 Eingabe so ist, wie sie ist. Die Kurzfassung: Diagramme und Auflagerkräfte kommen aus dem
@@ -1635,11 +2037,15 @@ Beschriftungen aus einer Superposition mit Platzhalterwerten. Ausführlich steht
 letzten Teil der Anleitung (Teil~\ref{sec:Mathe}).
 
 \section{Vorzeichen im Vergleich zu den Formelsammlungen (WGV und FEM)}\label{sec:wgv-vorzeichen}
+\tastenzeile{keine eigenen, die Matrizen kommen aus \taste{o} Seite~2 \emph{Alles exportieren}.}
 
-Dieser Abschnitt ist nur für \textbf{Statik} relevant. Die zwei Verfahren
+Dieser Abschnitt ist nur für \textbf{Statik} relevant. Verglichen wird mit den Formelsammlungen der
+Vorlesung \cite{fs}. Die zwei Verfahren
 \emph{Weggrößenverfahren} und \emph{Finite Elemente Methode} rechnen für Stabtragwerke beide
 dasselbe, das volle WGV ist nichts anderes als die FEM mit Stab- und Balkenelementen (linearer Ansatz längs, Hermite-Funktionen
-$N_1 \dots N_4$ quer, Lastvektoren aus $\int N\,q\,dx$). Sie unterscheiden sich nur in den
+$N_1 \dots N_4$ quer, Lastvektoren aus $\int N\,q\,dx$). Wie das zusammenhängt, zeigen z.\,B.\ Dallmann:
+\emph{Baustatik~3} \cite{dallmann3} und Hahn, Reck: \emph{Kompaktkurs Finite Elemente für Einsteiger}
+\cite{hahn}. Sie unterscheiden sich nur in den
 Vorzeichen, und das Programm rechnet wie die WGV-Formelsammlung.
 
 \textbf{Die Kurzfassung:} Mit der WGV-Formelsammlung stimmt fast alles überein. Für die
@@ -1667,7 +2073,7 @@ Längsverschiebungen, Normalkräfte, Drehwinkel und Momente bleiben gleich.
     arbeitsäquivalent: Kräftepaar $\mp m$, keine Endmomente \\
   Lastvektor & Knotenersatzlasten $\mathbf p^l$, $\mathbf s^l = \mathbf k^l \mathbf v^l - \mathbf p^l$ &
     $\mathbf K\,\hat{\mathbf u} = \mathbf f$ mit $\mathbf f = \int \mathbf N\,q\,dx$ &
-    Volleinspannkräfte (Tafel~A9, $= -\mathbf p^l$), $\mathbf s = \mathbf k\,\mathbf v + \mathbf p$ \\
+    Volleinspannkräfte (Tafel~A9, $\bar{\mathbf p} = -\mathbf p^l$), $\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$ \\
   Temperatur & $\Delta T = T_u - T_o$, $T_S = \frac{T_o + T_u}2$ &
     $\Theta_{St} = \frac{T_o + T_u}2$, $\Theta_B = \frac{T_o - T_u}2$ &
     $T_{oben}$ auf der Seite gegen $z^l$ (= $+\bar y$), sonst wie WGV \\
@@ -1693,13 +2099,14 @@ $m_y\,l/2$ als Moment an beide Enden, das Programm verteilt es arbeitsäquivalen
 unbestimmten liefert das Programm die exakte Lösung, und eure WGV-Rechnung kann leicht davon
 abweichen. Alles andere sind reine Vorzeichenfragen.
 
-Die Polplan-Sätze der WGV und TM1 Formelsammlung sind in leicht abgewandelter Form die, mit denen das Programm den Polplan baut
+Die Polplan-Sätze der WGV- und der TM1-Formelsammlung \cite{fs} sind in leicht abgewandelter Form die, mit denen das Programm den Polplan baut
 (Abschnitt~\ref{sec:mathe-polplan}).
 
 %=====================================================================
-\part{Querschnittsskript}
+\part{Querschnittsskript}\label{sec:teil-qs}
 
-\section{Querschnittseingabe}
+\section{Querschnittseingabe}\label{sec:qs-eingabe}
+\tastenzeile{\taste{m} (massiv), \taste{d} (dünnwandig), Zeiger auf ein Element und \taste{Enter} (bearbeiten), \taste{e} (Ergebnisse), \taste{t} (Tabelle), \taste{b} (Berechnungsmenü).}
 
 Das Querschnittsmodul ist vor allem für \textbf{TM2} gedacht: Querschnittswerte, Spannungen,
 Schub, Torsion, Kernfläche. Für \textbf{TM1} könnt ihr es für einfache Flächenschwerpunktaufgaben benutzen
@@ -1729,6 +2136,7 @@ die Formel dient eher der Herleitung für Schub dünnwandiger Profiele.
 
 
 \section{Elemente zeichnen}
+\tastenzeile{\taste{m} bzw.\ \taste{d}, Ziffer (Form), Punkte klicken, \taste{Del} (letzter Punkt beim Linienzug, sonst Element unter dem Zeiger), \taste{Esc} (abbrechen), \taste{c} oder \taste{ctrl}+\taste{Del} (alles löschen).}
 
 \begin{longtable}{p{0.30\linewidth}p{0.66\linewidth}}
   \toprule
@@ -1786,6 +2194,7 @@ Bei runden oder schrägen Rändern liegt der Fehler etwa bei 1\,\%. Wollt ihr ex
 zeichnet das Loch nur so groß, dass es ganz im vorhandenen Element liegt.
 
 \section{Koordinatensystem, Einheiten, Optionen}\label{sec:qs-kos}
+\tastenzeile{\taste{o} (Optionen: Raster, Dicke, KOS, Einheiten), \taste{h} (einpassen).}
 
 Im Optionsmenü (\taste{o}):
 
@@ -1860,6 +2269,7 @@ KOS, drehen sich Koordinaten, Trägheitsmomente, eingegebene Schnittgrößen und
 Das ist praktisch, wenn die Aufgabe das KOS anders herum definiert als ihr gezeichnet habt.
 
 \section{Querschnittswerte}\label{sec:qs-werte}
+\tastenzeile{\taste{e} (Querschnittswerte), \taste{t} (Einzelwerte), \taste{b} (gedrehtes System), \taste{Esc}.}
 
 \taste{e} zeigt das Ergebnisfeld: Fläche, Schwerpunkt, Flächenmomente, Hauptträgheitsmomente mit
 Hauptachsenwinkel, Widerstandsmomente und nach einer Schubrechnung auch die Schubwerte.
@@ -1894,7 +2304,7 @@ Achsen, bezogen auf den Schwerpunkt bzw.\ beim FTM-Bezug \emph{KOS} auf den KOS-
   I_\zeta = \tfrac{I_y + I_z}{2} - \tfrac{I_y - I_z}{2}\cos 2\varphi - I_{yz}\sin 2\varphi, \quad
   I_{\eta\zeta} = -\tfrac{I_y - I_z}{2}\sin 2\varphi + I_{yz}\cos 2\varphi
 \]
-(Vorzeichen aus dem Gross, $I_{yz} = -\int yz\,dA$). Bei $\varphi = \varphi^*$ ist
+(Vorzeichen aus dem Gross \cite{gross2}, $I_{yz} = -\int yz\,dA$). Bei $\varphi = \varphi^*$ ist
 $I_{\eta\zeta} = 0$ und $I_\eta = I_1$. Die gedrehten Achsen $\eta$, $\zeta$ stehen orange in der
 Zeichnung. \taste{Esc} in der Abfrage bricht ab, \taste{Esc} danach beendet das gedrehte System.
 In \textbf{TM2} ist das die Aufgabe \enquote{Berechnen Sie die Flächenmomente für die um
@@ -1902,6 +2312,7 @@ $30^\circ$ gedrehten Achsen}.
 
 
 \section{\texorpdfstring{Normalspannung $\sigma_x$}{Normalspannung sigma-x}}
+\tastenzeile{\taste{b} (Berechnungsmenü), \taste{Enter} (Eingabe übernehmen), \taste{t} ($\sigma_x$-Tabelle).}
 
 Im Berechnungsmenü (\taste{b}) öffnet \emph{$\sigma_x$-Berechnung} direkt die Eingabemaske. Ihr
 gebt nacheinander $N$, $M_y$ und $M_z$ ein und bestätigt jeweils mit \taste{Enter}. Für gerade
@@ -1953,6 +2364,7 @@ das Programm deshalb als Betrag. Ohne Kräfte in der Querschnittsebene gibt es d
 Falls entlang des Balkens eine Streckenlast angreift, lässt sich diese durch Berechnung der Teilresultierenden auch abbilden.
 
 \section{Schubspannung und Schubmittelpunkt}
+\tastenzeile{\taste{b} (Berechnungsmenü), \taste{v} und Ziffer (Schubverlauf wählen), \taste{t} (Tabelle).}
 
 Die \emph{Schubspannung} wird aus den platzierten Kräften ermittelt. Durch erneutes drücken von \taste{b}
 lassen sich zusätzliche äußere Lasten $Q_y$ und $Q_z$ eintragen (im angezeigten KOS), platzierte
@@ -2019,6 +2431,7 @@ Bogenende, das ihr über den Fangpunkt P3 angeschlossen habt, zählt auch dann a
 nicht genau auf dem Radius liegt.
 
 \subsection{Geschlossene Zellen: warum die Symmetrie so wichtig ist}
+\tastenzeile{keine eigenen, wie oben.}
 
 Bei einer geschlossenen Zelle bekommt ihr den Schubfluss nicht allein aus dem Gleichgewicht, das Problem ist \emph{statisch unbestimmt}:
 Schneidet man die Zelle auf, fehlt ein konstanter Umlaufanteil $q_0$. In \textbf{TM2} bestimmt
@@ -2041,6 +2454,7 @@ Genau das macht das Programm:
 \end{itemize}
 
 \subsection{Ohne Symmetrieachse: die Verträglichkeit}
+\tastenzeile{keine eigenen, wie oben.}
 
 Fehlt die Symmetrieachse parallel zur Querkraft (unsymmetrische Zelle, Querkraft quer zur
 einzigen Achse, oder das Programm erkennt die Symmetrie aus irgendeinem Grund nicht), hilft
@@ -2081,8 +2495,10 @@ Wie der Schubfluss, $q_0$ und der Schubmittelpunkt im Programm genau entstehen, 
 Abschnitt~\ref{sec:mathe-schub}.
 
 \section{Torsion}
+\tastenzeile{\taste{b} (Berechnungsmenü), \taste{e} (Ergebnisse).}
 
-Torsion rechnet das Programm nur für rein dünnwandige Profile:
+Torsion rechnet das Programm nur für rein dünnwandige Profile, mit den Formeln aus dem Kapitel zur
+Torsion in Gross, Hauger, Schröder, Wall: \emph{Technische Mechanik~2} \cite{gross2}:
 
 \begin{itemize}
   \item offen: $I_T = \sum \frac{\xi}{3} h t^3$, \quad $\tau_{max} = \dfrac{M_T\,t_{max}}{I_T}$,
@@ -2127,9 +2543,10 @@ TM2-Formel, für mehrzellige Profile ebenfalls nicht: Das Programm lehnt mit Beg
 rechnet bewusst keine Prandtl-Lösung, die ihr in der Klausur ohnehin nicht verwenden dürftet.
 
 \section{Verwölbung}
+\tastenzeile{\taste{b} (Berechnungsmenü), \taste{e}, \taste{Esc}.}
 
 Im Berechnungsmenü unter \emph{7. Verwölbung} bekommt ihr die Verwölbung dünnwandiger Profile
-nach Kapitel~6 der Formelsammlung:
+nach Kapitel~6 der TM2-Formelsammlung \cite{fs}:
 
 \[
   u_x(s) = \int_s \left[ \frac{M_T}{2\,G\,A_m\,h(s)} - r_\perp\,\vartheta \right] ds + c,
@@ -2168,6 +2585,7 @@ Formelsammlung, deshalb kommt eine Warnung.
 Mehrzellige, massive und gemischte Querschnitte: Fehler mit Begründung.
 
 \section{Kernfläche}
+\tastenzeile{\taste{k} (umhüllende Geraden, Kernfläche, aus).}
 
 \taste{k} schaltet den Kernflächenmodus weiter: umhüllende Geraden, Kernfläche, aus. Die
 Kernfläche ist der Bereich, in dem eine Normalkraft angreifen darf, ohne dass im Querschnitt ein
@@ -2192,6 +2610,7 @@ $\eta$ und $\zeta$ sind dieselben Achsen wie in der Ergebnistabelle der Normalsp
 die Achse mit $I_\eta = I_1$.
 
 \section{Ergebnisfeld und Tabellen im Überblick}\label{sec:qs-tabellen}
+\tastenzeile{\taste{e}, \taste{t}, \taste{o}.}
 
 Alle Werte stehen im angezeigten KOS oder auf den Schwerpunkt bezogen (Einstellung) und in den eingestellten Einheiten (Optionen, \taste{o}).
 Welche Ansicht kommt, hängt davon ab, was gerade gerechnet ist:
@@ -2206,6 +2625,7 @@ Welche Ansicht kommt, hängt davon ab, was gerade gerechnet ist:
 \end{itemize}
 
 \subsection{Ergebnisfeld (\texorpdfstring{\taste{e}}{e})}
+\tastenzeile{\taste{e}.}
 
 \begin{longtable}{p{0.30\linewidth}p{0.64\linewidth}}
   \toprule
@@ -2215,7 +2635,7 @@ Welche Ansicht kommt, hängt davon ab, was gerade gerechnet ist:
   \code{y\_s}, \code{z\_s} & Lage des Schwerpunkts im KOS. \emph{(manuell)}, wenn ihr ihn gesetzt habt \\
   \code{I\_y,S}, \code{I\_z,S}, \code{I\_yz,S} & Flächenmomente um den Schwerpunkt. Mit
     \emph{FTM-Bezug KOS} stattdessen \code{I\_y (KOS)} usw.\ um den KOS-Ursprung. Das
-    Deviationsmoment hat das Vorzeichen aus dem Gross, $I_{yz} = -\int y\,z\,dA$ \\
+    Deviationsmoment hat das Vorzeichen aus dem Gross \cite{gross2}, $I_{yz} = -\int y\,z\,dA$ \\
   \code{i\_y}, \code{i\_z} & Trägheitsradien $i = \sqrt{I/A}$ \\
   \code{W\_y}, \code{W\_z} & Widerstandsmomente $W = I/e$ mit dem größten Randabstand $e$ \\
   \code{I\_1,S}, \code{I\_2,S}, \code{alpha} & Hauptträgheitsmomente und Winkel von der $y$-Achse
@@ -2248,6 +2668,7 @@ Ganz unten stehen der Hinweis zu den Hauptachsen (Abschnitt~\ref{sec:qs-werte}) 
 \emph{Warnung: Numerisch berechnet!}
 
 \subsection{Einzelwerte-Tabelle (\texorpdfstring{\taste{t}}{t})}
+\tastenzeile{\taste{t}.}
 
 Eine Spalte je Element: \code{M1}, \code{M2}, \dots\ für massive, \code{D1}, \dots\ für
 dünnwandige. Rot mit \emph{numerisch} heißt Rasternäherung. Die Überschrift nennt den Bezug
@@ -2275,6 +2696,7 @@ Habt ihr Querschnittswerte überschrieben, zeigt die Tabelle trotzdem die Werte 
 (auch die Steiner-Anteile zum gezeichneten Schwerpunkt) und sagt das in der zweiten Zeile.
 
 \subsection{\texorpdfstring{$\sigma_x$-Tabelle (\taste{t} nach der $\sigma_x$-Berechnung)}{sigma-x-Tabelle}}
+\tastenzeile{\taste{t} nach der $\sigma_x$-Berechnung.}
 
 \begin{longtable}{p{0.34\linewidth}p{0.60\linewidth}}
   \toprule
@@ -2309,6 +2731,7 @@ Ein Beispiel: Steht dort $M_y = -358{,}9$\,Nm, $M_y$ aus Normalkräften $= -58{,
 Querkräften $= -300$\,Nm, dann ist die Eingabe null und das Programm rechnet mit der Summe.
 
 \subsection{Momententabelle des Schubmittelpunkts}
+\tastenzeile{\taste{t} nach der Schubberechnung.}
 
 Sie kommt mit \taste{t}, wenn der Schubmittelpunkt eingeblendet ist (dünnwandige Profile). Für
 jede dünnwandige Linie \code{D1}, \code{D2}, \dots\ stehen die resultierende Schubkraft der Linie
@@ -2319,6 +2742,7 @@ Schubmittelpunkts, $y_M = y_S + M_{ges}(Q_z = 1)$ und $z_M = z_S - M_{ges}(Q_y =
 Linie vergleichen.
 
 \section{Meldungen im Querschnittsskript}
+\tastenzeile{\taste{Esc} (oberste Box schließen), \taste{$\uparrow$}/\taste{$\downarrow$} (lange Box blättern).}
 
 Meldungen erscheinen als Box in der Bildmitte: rot, wenn etwas nicht berechnet wurde oder eine
 Eingabe ungültig war, gelb bei Hinweisen. \taste{Esc} schließt zuerst die Box. Sie verschwindet
@@ -2374,6 +2798,7 @@ Meldungen wie \emph{Ungültige Eingabe} erscheinen auch über einer offenen Eing
 \end{longtable}
 
 \section{Was das Querschnittsskript nicht kann}
+\tastenzeile{keine, nur zum Lesen.}
 
 \begin{itemize}
   \item Kein Schub, keine Torsion und keine Verwölbung für mehrzellige Profile.
@@ -2384,6 +2809,7 @@ Meldungen wie \emph{Ungültige Eingabe} erscheinen auch über einer offenen Eing
 \end{itemize}
 
 \section{Wie gerechnet wird}
+\tastenzeile{keine, nur zum Lesen.}
 
 Flächen, Schwerpunkte und Flächenmomente kommen aus geschlossenen Formeln je Grundform,
 zusammengesetzt mit dem Satz von Steiner. Der Schub dünnwandiger Profile aus einem Profilgraph,
@@ -2392,9 +2818,10 @@ oder Verträglichkeit, Schubmittelpunkt, Verwölbung, Kernfläche) stehen im let
 Anleitung (Teil~\ref{sec:Mathe}).
 
 %=====================================================================
-\part{Spannungskreis}
+\part{Spannungskreis}\label{sec:teil-kreis}
 
 \section{Die Idee: Eingabe über Schnitte}\label{sec:kreis-eingabe}
+\tastenzeile{keine eigenen, die Eingabe steht in \emph{Bedienung}.}
 
 In \textbf{TM2} ist die Aufgabe selten \enquote{gegeben sind $\sigma_x$, $\sigma_y$,
 $\tau_{xy}$}, sondern \enquote{in diesem Schnitt ist $\sigma$ bekannt, in jenem $\tau$, und der
@@ -2436,6 +2863,7 @@ Hauptrichtung $\alpha_1$ und der Schnitt mit $\tau_{max}$ bei $\alpha_1 + 45^\ci
 $\sigma_x$, $\sigma_y$ und $\tau_{xy}$. Gibt es zwei mögliche Zustände, stehen beide da.
 
 \section{Bedienung}
+\tastenzeile{Pfeiltasten (Zelle), Ziffer, \code{.} oder \code{-} (Eingabe beginnen), \taste{Enter}, \taste{Del}, \taste{b} (rechnen), \taste{s} (Scheibe), \taste{k} (Kreis), \taste{t} bzw.\ \taste{e} (Tabelle), \taste{Tab} (andere Winkellösung), \taste{ctrl}+\taste{Del} (alles löschen), \taste{Esc}.}
 
 \begin{longtable}{p{0.22\linewidth}p{0.74\linewidth}}
   \toprule
@@ -2461,8 +2889,10 @@ $\sigma_x$, $\sigma_y$ und $\tau_{xy}$. Gibt es zwei mögliche Zustände, stehen
 In die Zellen dürft ihr auch rechnen: \code{10*2}, \code{sqrt(2)} und \code{1.5} gehen alle.
 
 \section{Die beiden Bilder}
+\tastenzeile{\taste{s}, \taste{k}, \taste{t} (zurück zur Tabelle).}
 
 \subsection{Spannungsscheibe}
+\tastenzeile{\taste{s}.}
 
 Diese Ansicht wird mit \taste{s} (=Scheibe) geöffnet. Gezeichnet wird im populärsten Koordinatensystem:
 \textbf{$x$ zeigt nach unten, $y$ nach rechts}. Ein Schnitt mit
@@ -2483,8 +2913,10 @@ $\alpha = 90^\circ$ steht dann derselbe Betrag mit Minus), laufen die Schubpfeil
 Ecken unten rechts und oben links zu.
 
 \subsection{Mohrscher Spannungskreis}
+\tastenzeile{\taste{k}, Pfeiltasten (Marke bewegen).}
 
-Diese Ansicht wird mit \taste{k} (=Kreis) geöffnet. $\sigma$ nach rechts, $\tau$ nach oben, der Kreis um
+Diese Ansicht wird mit \taste{k} (=Kreis) geöffnet. Wie der Kreis entsteht, steht z.\,B.\ in Gross,
+Hauger, Schröder, Wall: \emph{Technische Mechanik~2} \cite{gross2}. $\sigma$ nach rechts, $\tau$ nach oben, der Kreis um
 $(\sigma_m, 0)$ mit Radius $R$. Die $\tau$-Achse steht dort, wo sie hingehört, nämlich bei
 $\sigma = 0$. Ihr seht also ein richtiges Koordinatensystem und könnt direkt sehen, ob der
 Zustand ganz im Zug- oder Druckbereich liegt. Hauptspannungen, Mittelpunkt und Nullpunkt sind
@@ -2498,6 +2930,7 @@ $2\alpha$ in die andere Richtung, und bei wachsendem $\alpha$ wandern die Punkte
 
 
 \section{Wann ist der Zustand bestimmt?}
+\tastenzeile{\taste{b}, \taste{Tab} (andere Winkellösung), \taste{s}, \taste{k}.}
 
 Mit $\sigma_m = \frac{\sigma_x+\sigma_y}{2}$, $R_c = \frac{\sigma_x-\sigma_y}{2}$ und
 $R_s = \tau_{xy}$ ($c$ wie Kosinus, $s$ wie Sinus: $R_c$ steht vor $\cos 2\alpha$, $R_s$ vor
@@ -2555,6 +2988,7 @@ Lösungen gemeint ist. Liegt euer Wert gar nicht auf dem Kreis (also
 $|\sigma - \sigma_m| > R$), sagt euch das Programm das für diesen Schnitt.
 
 \section{Grenzen und Tricks}
+\tastenzeile{\taste{ctrl}+\taste{Del} (alles löschen).}
 
 \begin{itemize}
   \item Schnitte ohne Winkel legen nie die \emph{Richtung} fest, nur Mittelpunkt und Radius.
@@ -2587,7 +3021,7 @@ und Kreis schon.
 \appendix
 \part{Anhang}
 
-\section{Tastenkürzel Tragwerksskript}
+\section{Tastenkürzel Tragwerksskript}\label{sec:tasten-tw}
 
 \begin{longtable}{p{0.14\linewidth}p{0.82\linewidth}}
   \toprule
@@ -2655,7 +3089,7 @@ und Kreis schon.
 \end{longtable}
 
 
-\section{Häufige Stolpersteine}
+\section{Häufige Stolpersteine}\label{sec:stolpersteine}
 
 \begin{itemize}
   \item \textbf{Gestrichelte Faser:} Sie muss zur Aufgabe passen (bzw.\ auf der Seite liegen, in die
@@ -2680,5 +3114,43 @@ und Kreis schon.
         Verschiebungen sind und welche $EI\,w$ bzw.\ $EA\,u$.
 \end{itemize}
 
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{part}{Literatur}
+\begin{thebibliography}{99}
+  % Nur Buecher, die es mit einem Account der UB Stuttgart als E-Book gibt (Campuslizenz im Katalog plus);
+  % Auflage und Jahr sind die der Online-Fassung. Ausnahmen auf Wunsch: die Mathe-Skripte hm1 und hm3.
+  \bibitem{gross1} Dietmar Gross, Werner Hauger, Jörg Schröder, Wolfgang A.~Wall:
+    \emph{Technische Mechanik~1: Statik}. 15.~Auflage, Springer Vieweg, Berlin, 2024.
+  \bibitem{gross2} Dietmar Gross, Werner Hauger, Jörg Schröder, Wolfgang A.~Wall:
+    \emph{Technische Mechanik~2: Elastostatik}. 15.~Auflage, Springer Vieweg, Berlin, 2024.
+  \bibitem{grossFA} Dietmar Gross, Wolfgang Ehlers, Peter Wriggers, Jörg Schröder, Ralf Müller:
+    \emph{Formeln und Aufgaben zur Technischen Mechanik~1: Statik} und
+    \emph{Formeln und Aufgaben zur Technischen Mechanik~2: Elastostatik, Hydrostatik}. 14.~Auflage,
+    Springer Vieweg, Berlin, 2024.
+  \bibitem{dallmann1} Raimond Dallmann: \emph{Baustatik~1: Berechnung statisch bestimmter Tragwerke}.
+    6.~Auflage, Carl Hanser Verlag, München, 2020.
+  \bibitem{dallmann2} Raimond Dallmann: \emph{Baustatik~2: Berechnung statisch unbestimmter Tragwerke}.
+    5.~Auflage, Carl Hanser Verlag, München, 2022.
+  \bibitem{dallmann3} Raimond Dallmann: \emph{Baustatik~3: Theorie II.~Ordnung und computerorientierte
+    Methoden der Stabtragwerke}. 3.~Auflage, Carl Hanser Verlag, München, 2023.
+  \bibitem{hahn} Manfred Hahn, Michael Reck: \emph{Kompaktkurs Finite Elemente für Einsteiger: Theorie
+    und Beispiele zur Approximation linearer Feldprobleme}. 2.~Auflage, Springer Vieweg, Wiesbaden, 2021.
+  \bibitem{hm1} Markus Stroppel: \emph{Höhere Mathematik~1: Lineare Algebra und Konvergenz für
+    Ingenieure, Mathematiker und Physiker}. 1.~Auflage (korrigierter Nachdruck 2024), Edition
+    Delkhofen, Deilingen-Delkhofen. ISBN 978-3-936413-32-8.
+  \bibitem{hm3} Michael Eisermann: \emph{Höhere Mathematik~3 (vertieft)}. Vorlesungsfolien, Institut
+    für Geometrie und Topologie, Universität Stuttgart.
+    \url{https://pnp.mathematik.uni-stuttgart.de/igt/eiserm/lehre/HM3/}. Die Nummern wie N2F sind
+    die Foliennummern.
+  \bibitem{fischer} Gerd Fischer, Boris Springborn: \emph{Lineare Algebra: Eine Einführung für
+    Studienanfänger}. 20.~Auflage, Springer Spektrum, Berlin, 2025.
+  \bibitem{dahmen} Wolfgang Dahmen, Arnold Reusken: \emph{Numerik für Ingenieure und
+    Naturwissenschaftler}. 3.~Auflage, Springer Spektrum, Berlin, 2022.
+  \bibitem{fs} Formelsammlungen zu den Vorlesungen Technische Mechanik~1 und~2 sowie Statik (WGV und
+    FEM). Institut für Statik und Dynamik der Luft- und Raumfahrtkonstruktionen (ISD), Universität
+    Stuttgart.
+\end{thebibliography}
 
 \end{document}

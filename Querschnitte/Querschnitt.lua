@@ -20,6 +20,7 @@ local menuOpen, menuRow, menuPage = false, 1, 1
 local default_t = 1 -- Standarddicke fuer duennwandige Profile
 torsion_xi = 1 -- Profilbeiwert fuer offene Duennwandprofile
 rasterPunkte = 1 -- Rasterpunkte: 0 keine, 1 normal (1 px), 2 dick (2 px); Weitere Optionen, Zeile 5
+zeigeBemassung = 1 -- Bemassung: 0 aus, 1 Geometrie, 2 mit Schwerpunkt; Weitere Optionen, Zeile 6
 local zahlenFormat = 3 -- 1: Brueche/Wurzelbrueche, 2: Brueche, 3: Dezimal
 -- Bezug der angezeigten Flaechentraegheitsmomente: "schwerpunkt" (Standard) oder "kos"
 -- (Ursprung des gezeichneten Koordinatensystems). Gilt fuer Ergebnisliste und Einzelwerte-Tabelle.
@@ -28,19 +29,45 @@ local qsLoeschFrage = false   -- Sicherheitsfrage vor "alles loeschen"
 local casToleranz = 5
 
 local function evaluate_input(expr)
-    -- Wertet zuerst den TI-Nspire-Ausdruck und danach eine einfache Lua-Formel aus.
-    expr = (tostring(expr or ""):gsub(",", "."))   -- Dezimalkomma zulassen
+    -- Wertet zuerst den TI-Nspire-Ausdruck und danach eine einfache Lua-Formel aus. Potenzen mit ^
+    -- gehen auf beiden Wegen (in Lua ist ^ die Potenz). Vorher wird der Text vereinheitlicht:
+    --  * Dezimalkomma -> Punkt
+    --  * e-Notation 1e6, 1.5E-3 -> 1*10^(6): der TI liest "e" sonst als Variable
+    --  * Vorzeichen im Exponenten 10^-5 -> 10^(-5): eindeutig fuer den TI und fuer Lua
+    -- Sonderzeichen der TI-Tastatur (², ³, ×, ÷, ᴇ, √, π, −) versteht der TI selbst, fuer den
+    -- Lua-Weg werden sie in ASCII umgesetzt.
+    expr = tostring(expr or ""):gsub(",", ".")
+    expr = expr:gsub("%f[%w_%.](%d+%.?%d*)[eE]([%+%-]?%d+)%f[^%w_%.]",
+        function(m, e) return m .. "*10^(" .. tonumber((e:gsub("^%+", ""))) .. ")" end)
+    expr = expr:gsub("%^%s*([%+%-])%s*([%d%.]+)%f[^%w_%.%^]",
+        function(s, z) return "^(" .. ((s == "-") and "-" or "") .. z .. ")" end)
     if math.eval then
         local ok, val = pcall(function() return tonumber(math.eval("approx(" .. expr .. ")")) end)
         if ok and type(val) == "number" then return val end
     end
     -- Ersatz ohne CAS: Lua-Ausdruck, nur mit den math-Funktionen (sqrt, pi, sin, ...)
+    for alt, neu in pairs({ ["²"] = "^2", ["³"] = "^3", ["×"] = "*", ["·"] = "*", ["÷"] = "/",
+                            ["ᴇ"] = "e", ["√"] = "sqrt", ["π"] = "pi", ["−"] = "-" }) do
+        expr = expr:gsub(alt, neu)
+    end
     local chunk = (loadstring or load)("return " .. expr)
     if not chunk then return nil end
     if setfenv then setfenv(chunk, setmetatable({math = math}, {__index = math})) end
     local ok, val = pcall(chunk)
     if ok and type(val) == "number" and val == val then return val end
     return nil
+end
+
+-- Zeichen fuer die Zahlenfelder (on.charIn): Ziffern, Buchstaben (sqrt, pi, e-Notation), . , + - * /
+-- ( ) und ^. Das ^ fehlte frueher in dieser Liste, die Taste kam deshalb nie im Feld an (evaluate_input
+-- konnte ^ schon). Tasten mit Sonderzeichen (x², EE, ×, ÷, √, π) werden ebenso angenommen; der TI
+-- rechnet sie selbst, fuer den Lua-Weg setzt evaluate_input sie um. Rueckgabe: anzuhaengender Text.
+function qsEingabeZeichen(c)
+    if c:match("[%w%.,%-%+%*/%(%)%^]") then return c end
+    for _, z in ipairs({ "²", "³", "×", "·", "÷", "ᴇ", "√", "π" }) do
+        if c:find(z, 1, true) then return c end
+    end
+    return ""
 end
 
 local function floatToFrac_lua(value, tolerance, max_denominator)
@@ -104,6 +131,22 @@ local function smartToFracStr(value, tolerance)
         if loose then return loose end
     end
     return string.format("%.4f", value)
+end
+
+-- Kleine (und grosse) Werte als Mantisse mal Zehnerpotenz, z. B. 1.234·10^-5, sonst mit vier
+-- Stellen. Fuer Verwoelbung und Verdrillung: formatLabel raet dort Brueche und zeigt 0,000012 als 0.
+-- Ab 10^4 schreibt %.4g selbst "1.234e+04"; dann ebenfalls 1.234·10^4 (Traegheitsmomente in mm^4).
+function formatKlein(v)
+    if type(v) ~= "number" or v ~= v then return "-" end
+    if math.abs(v) < 1e-14 then return "0" end
+    if math.abs(v) >= 0.01 then
+        local s = string.format("%.4g", v)
+        if not s:find("e", 1, true) then return s end
+    end
+    local e = math.floor(math.log10(math.abs(v)))
+    local m = string.format("%.3f", v / 10 ^ e)
+    if math.abs(tonumber(m)) >= 10 then e = e + 1; m = string.format("%.3f", v / 10 ^ e) end
+    return m .. "·10^" .. e
 end
 
 local function formatLabel(value)
@@ -241,7 +284,7 @@ local kern_collect_points
 local find_closed_cells
 local berechneSchubmittelpunkt
 -- Duennwandige Kreise und Boegen (Mittellinie mit Dicke t): Abstand fuer Hover, Punkte zum Zeichnen,
--- Kreisrohr-Erkennung (Bredt) und Pruefung, ob Boegen an andere Elemente anschliessen
+-- Kreisrohr-Erkennung (Bredt) und die Sehnenkette im Profilgraph (Teilung, Stuetzstellen, Integrale)
 local duennKurve = {}
 local shear_center_cache = nil   -- Schubmittelpunkt haengt nur von der Geometrie ab
 schub_immer_vertraeglich = false -- nur fuer Tests: q0 immer aus der Vertraeglichkeit (Gegenprobe zur Symmetrie)
@@ -333,20 +376,14 @@ end
 --  * offene duennwandige Profile: I_T = sum xi/3 h t^3, tau_max = MT/I_T * t_max
 --  * genau eine geschlossene Zelle (Bredt): I_T = 4 A_m^2 / Int ds/t, tau_max = MT/(2 A_m t_min)
 --  * mehrzellig, massiv oder gemischt massiv/duennwandig: nicht berechnet (Meldung)
+-- Kreise und Boegen stehen als Sehnenketten im Profilgraph (A_m und Int ds/t exakt), schliessen sie
+-- eine Zelle, rechnet Bredt mit ihr. Frueher wurden angeschlossene Boegen hier abgelehnt.
 local function berechneTorsionsResultat(moment)
     local r = system_results
     if not r then return nil end
     if #duenn_elemente == 0 or #massiv_elemente > 0 then
         meldung("Torsion nur fuer rein duennwandige Profile (offen oder einzellig geschlossen); fuer massive Querschnitte keine TM2-Formel.", "Torsion nicht berechnet", true)
         return nil
-    end
-    if not duennKurve.rohr() then
-        for _, elem in ipairs(duenn_elemente) do
-            if elem.type == "duenn_kreis" or (duennKurve.gekruemmt(elem) and duennKurve.verbunden()) then
-                meldung("Torsion mit Kreisen/Boegen nur fuer ein einzelnes Kreisrohr oder freie (offene) Boegen; angeschlossene Boegen koennen eine Zelle schliessen.", "Torsion nicht berechnet", true)
-                return nil
-            end
-        end
     end
     local It_closed, Am, cells, info = find_closed_cells()
     if cells >= 2 then
@@ -369,12 +406,32 @@ end
 
 -- Torsionsschubspannung an einer Stuetzstelle: in der Zelle Bredt (q_T = MT/(2 A_m), im
 -- Umlaufsinn), in offenen Teilen tau = MT/I_T * t (Maximalwert am Rand)
+-- Torsionsschubspannung an einer Stuetzstelle, positiv in Laufrichtung s.
+--  * Zelle (Bredt): Schubfluss M_T/(2 A_m), Vorzeichen aus dem Umlaufsinn (cell_sign).
+--  * Offene Wand: tau ist ueber die Dicke linear, an den beiden Raendern +-M_T t/I_T, und laeuft in
+--    jeder Wand im Drehsinn von M_T um (M_T > 0 gegen den Uhrzeigersinn). Gezeigt wird der Wert am
+--    rechten Rand in Laufrichtung: dort laeuft tau fuer M_T > 0 in +s, also ueberall +M_T t/I_T.
+--    Frueher stand hier das Vorzeichen der Zeichenrichtung des Elements (sample.direction), dadurch
+--    wechselte das Vorzeichen von Wand zu Wand, je nachdem, wierum sie gezeichnet war.
 local function torsionsTau(result, sample)
     local thickness = math.max(sample.thickness or default_t, 1e-12)
     if result.closed and sample.in_cell then
         return (sample.cell_sign or 1) * result.M / math.max(2 * result.Am, 1e-12) / thickness
     end
-    return (sample.direction or 1) * result.M / math.max(result.It, 1e-12) * thickness
+    return result.M / math.max(result.It, 1e-12) * thickness
+end
+
+-- Gesamtschubspannung aus Querkraft und Torsion, positiv in Laufrichtung.
+--  * Zelle: tau_Q und der Bredt-Schubfluss sind ueber die Dicke konstant, also mit Vorzeichen addiert.
+--  * Offene Wand: tau_T wechselt ueber die Dicke das Vorzeichen. Am unguenstigeren Rand zeigen beide in
+--    dieselbe Richtung: Betrag |tau_Q| + |tau_T|, Richtung die von tau_Q (ohne Querkraft die von tau_T,
+--    also von M_T). Das ist bei gleichem Vorzeichen von tau_Q und M_T der rechte Rand in Laufrichtung,
+--    sonst der linke.
+local function gesamtTau(in_zelle, tau_q, tau_t)
+    if in_zelle then return tau_q + tau_t end
+    local betrag = math.abs(tau_q) + math.abs(tau_t)
+    local richtung = (math.abs(tau_q) > 1e-12 * betrag) and tau_q or tau_t
+    return (richtung < 0) and -betrag or betrag
 end
 
 local function aktualisiereTorsionsverlauf(result)
@@ -382,11 +439,7 @@ local function aktualisiereTorsionsverlauf(result)
     local max_total = 0
     for _, sample in ipairs(shear_results.samples) do
         sample.tau_t = torsionsTau(result, sample)
-        if result.closed and sample.in_cell then
-            sample.tau_total = (sample.tau or 0) + sample.tau_t
-        else
-            sample.tau_total = math.abs(sample.tau or 0) + math.abs(sample.tau_t)
-        end
+        sample.tau_total = gesamtTau(result.closed and sample.in_cell, sample.tau or 0, sample.tau_t)
         max_total = math.max(max_total, math.abs(sample.tau_total))
     end
     shear_results.max_tau_total = max_total
@@ -398,10 +451,7 @@ local function torsionTauAtSample(sample)
 end
 
 local function combinedTauAtSample(sample)
-    local shear_tau = sample.tau or 0
-    local torsion_tau = torsionTauAtSample(sample)
-    if sample.in_cell then return shear_tau + torsion_tau end
-    return math.abs(shear_tau) + math.abs(torsion_tau)
+    return gesamtTau(sample.in_cell, sample.tau or 0, torsionTauAtSample(sample))
 end
 
 local function displayedMomentDensity(sample)
@@ -443,7 +493,9 @@ local function berechneKraftTorsion()
     for _, kraft in ipairs(kraefte) do
         local fa, fb = tonumber(kraft.fa) or 0, tonumber(kraft.fb) or 0
         if (math.abs(fb) > 1e-12 and not center.known_u) or (math.abs(fa) > 1e-12 and not center.known_v) then
-            meldung("Torsion aus Kraeften: Schubmittelpunkt statisch unbestimmt, Torsionsmoment nicht bestimmbar.", "Torsion nicht berechnet", true)
+            -- Grund aus der Schubrechnung: mehrzellig (statisch unbestimmt) oder singulaere Traegheitsmomente
+            local grund = tostring(center.grund or "statisch unbestimmt"):gsub("%.$", "")
+            meldung("Torsion aus Kraeften: Schubmittelpunkt nicht bestimmbar (" .. grund .. "), Torsionsmoment nicht bestimmbar.", "Torsion nicht berechnet", true)
             return nil
         end
         -- M_x = du * F_v - dv * F_u (intern rechtshaendig, x aus der Bildebene)
@@ -495,7 +547,7 @@ local function enterShearInput()
 end
 
 local function toggleCalculationMenu()
-    if sigma_input_step ~= 0 or inputMode then return end
+    if sigma_input_step ~= 0 or inputMode or qsDreh.step > 0 then return end
     if shear_results and shear_input_step == 0 then
         if menuOpen and menuPage == 8 then
             menuOpen = false
@@ -730,8 +782,14 @@ end
 -- === GRAPH & TORSION ===
 -- Mittelliniengraph der duennwandigen Elemente. Gerade Elemente werden an Schnitt- und
 -- Beruehrpunkten (T-Knoten) sowie optional an den Achsen u = achse_u und v = achse_v geteilt.
--- Doppelt gezeichnete Kanten werden zu einer Kante (Dicken addiert) zusammengelegt.
--- Rueckgabe: nodes {u, v, edges, arrivals}, edges {i, index, p1, p2, n1, n2, t}, nicht_gerade
+-- Doppelt gezeichnete gerade Kanten werden zu einer Kante (Dicken addiert) zusammengelegt.
+-- Kreise und Boegen gehen als Kette kurzer Sehnen ein (je hoechstens duennKurve.sehne, mindestens zwei
+-- je Bogenstueck): geteilt an den Bogenenden, an Endpunkten anderer Elemente auf dem Bogen, an Kreuzungen
+-- mit Geraden und anderen Boegen und an den Achsen. Jede Sehnenkante kennt ihren Bogen (bogen = {C, R,
+-- w1, w2}, w1 bei n1) und traegt die Bogenlaenge L = R |w2 - w1| sowie seg2 = doppelte Flaeche zwischen
+-- Sehne und Bogen (positiv, Vorzeichen fuer den Lauf n1 -> n2). Damit sind A_m und Int ds/t exakt; Schub
+-- und Verwoelbung rechnen die Stuetzstellen auf dem Bogen selbst (duennKurve.bogenpunkt).
+-- Rueckgabe: nodes {u, v, edges, arrivals}, edges {i, index, p1, p2, n1, n2, t [, L, bogen, seg2]}, nicht_gerade
 local function duennGraph(achse_u, achse_v)
     local tol = 1e-6
     local nodes, edges = {}, {}
@@ -752,9 +810,11 @@ local function duennGraph(achse_u, achse_v)
         end
         table.insert(list, value)
     end
-    local params = {}
+    local params, boegen = {}, {}
     for index, elem in ipairs(duenn_elemente) do
-        if not elem.type or elem.type == "duenn_linie" then params[index] = {0, 1} else nicht_gerade = true end
+        if not elem.type or elem.type == "duenn_linie" then params[index] = {0, 1}
+        elseif duennKurve.gekruemmt(elem) then boegen[index] = duennKurve.bogenDaten(elem)
+        else nicht_gerade = true end
     end
     for first = 1, #duenn_elemente do
         if params[first] then
@@ -767,8 +827,16 @@ local function duennGraph(achse_u, achse_v)
                     local qpx, qpv = q.u - p.u, q.v - p.v
                     local denominator = cross(rx, rv, sx, sv)
                     if math.abs(denominator) > tol then
-                        add_parameter(params[first], cross(qpx, qpv, sx, sv) / denominator)
-                        add_parameter(params[second], cross(qpx, qpv, rx, rv) / denominator)
+                        -- nur echte Schnittpunkte (auf beiden Strecken). Frueher teilte auch der Schnitt mit
+                        -- der Verlaengerung der anderen Strecke: bei feinen Polygonen viele Scheinknoten, und
+                        -- add_parameter legte den echten Schnitt dann auf einen Scheinknoten daneben, der
+                        -- nicht mehr mit dem Knoten der anderen Strecke zusammenfiel (Zelle nicht erkannt).
+                        local s1 = cross(qpx, qpv, sx, sv) / denominator
+                        local s2 = cross(qpx, qpv, rx, rv) / denominator
+                        if s1 >= -tol and s1 <= 1 + tol and s2 >= -tol and s2 <= 1 + tol then
+                            add_parameter(params[first], s1)
+                            add_parameter(params[second], s2)
+                        end
                     elseif math.abs(cross(qpx, qpv, rx, rv)) <= tol then
                         -- kollinear: Endpunktberuehrungen und ueberlappende Teilstrecken
                         local first_length, second_length = rx^2 + rv^2, sx^2 + sv^2
@@ -787,10 +855,14 @@ local function duennGraph(achse_u, achse_v)
             if achse_v and math.abs(rv) > tol then add_parameter(params[first], (achse_v - p.v) / rv) end
         end
     end
+    -- Boegen: ihre Enden auf dem Inneren einer Geraden und Kreuzungen teilen die Gerade; danach
+    -- die Teilpunkte der Boegen selbst (Knoten genau auf den Geradenknoten bzw. Endpunkten)
+    duennKurve.geradenTeilung(boegen, params, add_parameter, tol)
+    for _, list in pairs(params) do table.sort(list) end
+    duennKurve.bogenTeilung(boegen, params, achse_u, achse_v, tol)
     for index, elem in ipairs(duenn_elemente) do
-        local list = params[index]
+        local list, bg = params[index], boegen[index]
         if list then
-            table.sort(list)
             local p1, p2 = elem.points[1], elem.points[2]
             for part = 1, #list - 1 do
                 local a, b = list[part], list[part + 1]
@@ -801,7 +873,7 @@ local function duennGraph(achse_u, achse_v)
                     local doppelt = nil
                     for _, k in ipairs(nodes[n1].edges) do
                         local e = edges[k]
-                        if (e.n1 == n1 and e.n2 == n2) or (e.n1 == n2 and e.n2 == n1) then doppelt = e end
+                        if not e.bogen and ((e.n1 == n1 and e.n2 == n2) or (e.n1 == n2 and e.n2 == n1)) then doppelt = e end
                     end
                     if doppelt then
                         doppelt.t = doppelt.t + (elem.t or default_t)
@@ -813,13 +885,38 @@ local function duennGraph(achse_u, achse_v)
                     end
                 end
             end
+        elseif bg then
+            -- Sehnenkette: je Bogenstueck (zwischen zwei Teilpunkten) n gleiche Sehnen, der Pfeil der
+            -- Laufrichtung sitzt auf der mittleren
+            for k = 1, #bg.teil - 1 do
+                local A, B = bg.teil[k], bg.teil[k + 1]
+                local n = math.max(2, math.ceil((B.w - A.w) / duennKurve.sehne - 1e-9))
+                local q1 = A.p
+                for j = 1, n do
+                    local w1 = bg.a1 + A.w + (B.w - A.w) * (j - 1) / n
+                    local w2 = bg.a1 + A.w + (B.w - A.w) * j / n
+                    local q2 = (j == n) and B.p or {u = bg.C.u + bg.R * math.cos(w2), v = bg.C.v + bg.R * math.sin(w2)}
+                    local n1, n2 = node_for(q1.u, q1.v), node_for(q2.u, q2.v)
+                    if n1 ~= n2 then
+                        local dw = w2 - w1
+                        table.insert(edges, {index = index, p1 = q1, p2 = q2, n1 = n1, n2 = n2, t = bg.t, used = false,
+                            bogen = {C = bg.C, R = bg.R, w1 = w1, w2 = w2}, L = bg.R * dw, seg2 = bg.R * bg.R * (dw - math.sin(dw)),
+                            stueck = k, pfeil = (j == math.floor((n + 1) / 2))})
+                        edges[#edges].i = #edges
+                        table.insert(nodes[n1].edges, #edges)
+                        table.insert(nodes[n2].edges, #edges)
+                    end
+                    q1 = q2
+                end
+            end
         end
     end
     return nodes, edges, nicht_gerade
 end
 
 -- Zellenanalyse: freie Aeste abschneiden, Zellenzahl = Kanten - Knoten + Komponenten des Restes.
--- Bei genau einer Zelle: Umlauf mit A_m, Integral ds/t, t_min und Umlaufsinn je Kante.
+-- Bei genau einer Zelle: Umlauf mit A_m, Integral ds/t, t_min und Umlaufsinn je Kante. Bogensehnen
+-- tragen ihr Kreissegment (seg2) und ihre Bogenlaenge (L), A_m und Int ds/t sind damit exakt.
 local function duennZellen(nodes, edges)
     local aktiv = {}
     for i = 1, #edges do aktiv[i] = true end
@@ -862,8 +959,9 @@ local function duennZellen(nodes, edges)
         local forward = e.n1 == current
         local nxt = forward and e.n2 or e.n1
         local a, b = nodes[current], nodes[nxt]
-        area2 = area2 + (a.u * b.v - b.u * a.v)
-        sum_ds_t = sum_ds_t + math.sqrt((b.u - a.u)^2 + (b.v - a.v)^2) / e.t
+        -- Sehne eines Bogens: Kreissegment zwischen Sehne und Bogen dazu, Laenge = Bogenlaenge
+        area2 = area2 + (a.u * b.v - b.u * a.v) + (e.seg2 or 0) * (forward and 1 or -1)
+        sum_ds_t = sum_ds_t + (e.L or math.sqrt((b.u - a.u)^2 + (b.v - a.v)^2)) / e.t
         t_min = math.min(t_min, e.t)
         dirs[edge_i] = forward and 1 or -1
         current = nxt
@@ -912,8 +1010,9 @@ local function duennSymmetrie(nodes, edges, ys, zs)
     local function symmetrisch(spiegel)
         for _, e in ipairs(edges) do
             local a, b = nodes[e.n1], nodes[e.n2]
-            for k = 0, 12 do
-                local lambda = k / 12
+            local m = e.bogen and 2 or 12   -- kurze Bogensehnen: Enden und Mitte genuegen
+            for k = 0, m do
+                local lambda = k / m
                 local u, v = a.u + lambda * (b.u - a.u), a.v + lambda * (b.v - a.v)
                 local mu, mv = spiegel(u, v)
                 if not liegtAuf(mu, mv, e.t) then return false end
@@ -976,32 +1075,224 @@ function duennKurve.rohr()
     return C, R, duenn_elemente[1].t or default_t
 end
 
--- true, wenn Kreise/Boegen mit anderen duennwandigen Elementen zusammenhaengen (koennte eine Zelle
--- schliessen, die der Profilgraph -- nur gerade Elemente -- nicht sieht)
-function duennKurve.verbunden()
-    local skala = 1
-    for _, e in ipairs(duenn_elemente) do
-        for _, pt in ipairs(e.points) do skala = math.max(skala, math.abs(pt.u), math.abs(pt.v)) end
+-- ===== Kreise und Boegen im Profilgraph (duennGraph) =====
+-- Frueher kannte der Graph nur gerade Linien: Schub, Schubmittelpunkt, Verwoelbung lehnten Boegen ab,
+-- Torsion nahm nur das einzelne Kreisrohr oder freie Boegen. Jetzt geht jeder Bogen als Sehnenkette
+-- ein (Topologie, Symmetrie, Zellen); Laenge und Zellflaeche sind je Sehne korrigiert, die Stuetzstellen
+-- liegen auf dem Bogen und die statischen Momente bzw. Int r ds werden dort geschlossen integriert.
+duennKurve.sehne = math.pi / 12   -- groesste Sehne: 15 Grad
+duennKurve.stuetz = 16            -- Stuetzstellen je Bogensehne (gerade Zahl: Simpson)
+
+-- Bogen fuer den Graph: Mittelpunkt C, Radius R, Startwinkel a1, Oeffnung diff, Dicke t, Enden e1 (= P2)
+-- und e2 (auf dem Radius in Richtung P3, P3 selbst, wenn es auf dem Kreis liegt). Vollkreis ohne Enden.
+function duennKurve.bogenDaten(elem)
+    local C, R, a1, diff = duennKurve.kreis(elem)
+    if not (R > 1e-9) then return nil end
+    local b = {C = C, R = R, a1 = a1, diff = diff, voll = (elem.type == "duenn_kreis"), t = elem.t or default_t, links = {}}
+    if not b.voll then
+        local P2, P3 = elem.points[2], elem.points[3]
+        b.e1 = {u = P2.u, v = P2.v}
+        if math.abs(math.sqrt((P3.u - C.u)^2 + (P3.v - C.v)^2) - R) <= 1e-9 * R then b.e2 = {u = P3.u, v = P3.v}
+        else b.e2 = {u = C.u + R * math.cos(a1 + diff), v = C.v + R * math.sin(a1 + diff)} end
     end
-    local tol = 1e-6 * skala
-    local function enden(e)
-        if not duennKurve.gekruemmt(e) then return {e.points[1], e.points[2]} end
-        if e.type == "duenn_kreis" then return {} end
-        local pts = duennKurve.punkte(e)
-        return {pts[1], pts[#pts]}
-    end
-    for i, e in ipairs(duenn_elemente) do
-        if duennKurve.gekruemmt(e) then
-            for j, f in ipairs(duenn_elemente) do
-                if i ~= j then
-                    for _, pt in ipairs(enden(e)) do if duennKurve.abstand(f, pt.u, pt.v) <= tol then return true end end
-                    for _, pt in ipairs(enden(f)) do if duennKurve.abstand(e, pt.u, pt.v) <= tol then return true end end
-                    if e.type == "duenn_kreis" then return true end   -- Vollkreis neben weiteren Elementen
+    return b
+end
+
+-- Geraden an Boegen teilen: ein Bogenende im Inneren einer Geraden (T-Stoss), Kreuzungen und
+-- Beruehrung (Tangente) im Inneren beider. Je Bogen gemerkt (b.links), auf welcher Geraden bei welchem
+-- Parameter der Punkt liegt, damit der Bogenknoten genau auf dem Geradenknoten sitzt.
+function duennKurve.geradenTeilung(boegen, params, add_parameter, tol)
+    for _, b in pairs(boegen) do
+        for il, list in pairs(params) do
+            local p, q = duenn_elemente[il].points[1], duenn_elemente[il].points[2]
+            local du, dv = q.u - p.u, q.v - p.v
+            local L = math.sqrt(du * du + dv * dv)
+            if L > tol then
+                local function innen(s) return s * L > tol and (1 - s) * L > tol end
+                local function merke(s, ende)
+                    add_parameter(list, s)
+                    b.links[#b.links + 1] = {gerade = il, s = s, ende = ende}
+                end
+                if not b.voll then
+                    for k, E in ipairs({b.e1, b.e2}) do
+                        local s = ((E.u - p.u) * du + (E.v - p.v) * dv) / (L * L)
+                        if innen(s) and math.abs((E.u - p.u) * dv - (E.v - p.v) * du) / L <= tol then merke(s, k) end
+                    end
+                end
+                local s0 = ((b.C.u - p.u) * du + (b.C.v - p.v) * dv) / (L * L)
+                local abstand = math.abs((b.C.u - p.u) * dv - (b.C.v - p.v) * du) / L
+                local kandidaten = {}
+                if math.abs(abstand - b.R) <= tol then kandidaten = {s0}
+                elseif abstand < b.R then
+                    local h = math.sqrt(b.R * b.R - abstand * abstand) / L
+                    kandidaten = {s0 - h, s0 + h}
+                end
+                for _, s in ipairs(kandidaten) do
+                    if innen(s) then
+                        local w = (math.atan2(p.v + s * dv - b.C.v, p.u + s * du - b.C.u) - b.a1) % (2 * math.pi)
+                        if b.voll or (w * b.R > tol and (b.diff - w) * b.R > tol) then merke(s, nil) end
+                    end
                 end
             end
         end
     end
-    return false
+end
+
+-- Teilpunkte je Bogen (b.teil = {{w = Winkel ab a1, p = Knotenlage}, ...} von 0 bis diff): Enden,
+-- Kreuzungen und T-Stoesse mit Geraden (Lage = Geradenknoten), Kreuzungen mit anderen Boegen, Endpunkte
+-- anderer Elemente auf dem Bogen (Lage = Endpunkt), Schnitte mit den Achsen. Das Bogenende e2 faengt einen
+-- Endpunkt eines anderen Elements, der genau auf P3 liegt (Fangpunkt beim Zeichnen) oder bis 1e-4 R am
+-- berechneten Ende.
+-- Vollkreis: Start auf einem Teilpunkt (ein zusaetzlicher Knoten koennte die Spiegelsymmetrie stoeren).
+function duennKurve.bogenTeilung(boegen, params, achse_u, achse_v, tol)
+    local function geradenPunkt(il, s)   -- wie die Knoten in duennGraph (gleiche Rechnung, gleiche Zahlen)
+        local a, best = s, math.huge
+        for _, x in ipairs(params[il]) do if math.abs(x - s) < best then a, best = x, math.abs(x - s) end end
+        local p1, p2 = duenn_elemente[il].points[1], duenn_elemente[il].points[2]
+        return {u = p1.u + a * (p2.u - p1.u), v = p1.v + a * (p2.v - p1.v)}
+    end
+    local enden, anker = {}, {}
+    for i, e in ipairs(duenn_elemente) do
+        if params[i] then
+            for k = 1, 2 do
+                enden[#enden + 1] = {i = i, p = e.points[k]}; anker[#anker + 1] = {i = i, p = e.points[k]}
+            end
+        elseif boegen[i] and not boegen[i].voll then
+            enden[#enden + 1] = {i = i, p = boegen[i].e1}; enden[#enden + 1] = {i = i, p = boegen[i].e2}
+            anker[#anker + 1] = {i = i, p = e.points[2]}; anker[#anker + 1] = {i = i, p = e.points[3]}
+        end
+    end
+    -- Kreuzungen zweier Boegen im Inneren beider (Kreis-Kreis-Schnitt; Beruehrung: ein Punkt). Beide
+    -- bekommen denselben Punkt als Knoten. Schnitte nahe einem Bogenende macht die Endpunktpruefung.
+    local kreuz = {}
+    local function innen(b, p)
+        local w = (math.atan2(p.v - b.C.v, p.u - b.C.u) - b.a1) % (2 * math.pi)
+        return b.voll or (w * b.R > tol and (b.diff - w) * b.R > tol)
+    end
+    for i1, b1 in pairs(boegen) do
+        for i2, b2 in pairs(boegen) do
+            if i1 < i2 then
+                local du, dv = b2.C.u - b1.C.u, b2.C.v - b1.C.v
+                local d = math.sqrt(du * du + dv * dv)
+                if d > tol and d <= b1.R + b2.R + tol and d >= math.abs(b1.R - b2.R) - tol then
+                    local a = (b1.R * b1.R - b2.R * b2.R + d * d) / (2 * d)
+                    local h = math.sqrt(math.max(0, b1.R * b1.R - a * a))
+                    local mu, mv = b1.C.u + a * du / d, b1.C.v + a * dv / d
+                    local punkte = (h <= tol) and {{u = mu, v = mv}}
+                        or {{u = mu - h * dv / d, v = mv + h * du / d}, {u = mu + h * dv / d, v = mv - h * du / d}}
+                    for _, p in ipairs(punkte) do
+                        if innen(b1, p) and innen(b2, p) then
+                            kreuz[i1] = kreuz[i1] or {}; kreuz[i2] = kreuz[i2] or {}
+                            table.insert(kreuz[i1], p); table.insert(kreuz[i2], p)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for ib, b in pairs(boegen) do
+        local roh, e2_fest = {}, false
+        local function dazu(w, p) roh[#roh + 1] = {abs = w, p = p} end
+        for _, p in ipairs(kreuz[ib] or {}) do dazu(math.atan2(p.v - b.C.v, p.u - b.C.u), p) end
+        for _, ln in ipairs(b.links) do
+            local p = geradenPunkt(ln.gerade, ln.s)
+            if ln.ende == 1 then b.e1 = p
+            elseif ln.ende == 2 then b.e2, e2_fest = p, true
+            else dazu(math.atan2(p.v - b.C.v, p.u - b.C.u), p) end
+        end
+        for _, en in ipairs(enden) do
+            if en.i ~= ib then
+                local du, dv = en.p.u - b.C.u, en.p.v - b.C.v
+                if math.abs(math.sqrt(du * du + dv * dv) - b.R) <= tol then dazu(math.atan2(dv, du), en.p) end
+            end
+        end
+        if achse_u then
+            local x = (achse_u - b.C.u) / b.R
+            if math.abs(x) <= 1 then local w = math.acos(x); dazu(w); dazu(-w) end
+        end
+        if achse_v then
+            local x = (achse_v - b.C.v) / b.R
+            if math.abs(x) <= 1 then local w = math.asin(x); dazu(w); dazu(math.pi - w) end
+        end
+        local start_p, end_p
+        if b.voll then
+            local erster = nil
+            for _, x in ipairs(roh) do if x.p then erster = x; break end end
+            erster = erster or roh[1]
+            if erster then b.a1 = erster.abs end
+            start_p = (erster and erster.p) or {u = b.C.u + b.R * math.cos(b.a1), v = b.C.v + b.R * math.sin(b.a1)}
+            end_p = start_p
+        else
+            if not e2_fest then
+                local P3 = duenn_elemente[ib].points[3]
+                local best, bp = 1e-4 * b.R, nil
+                for _, a in ipairs(anker) do
+                    if a.i ~= ib then
+                        local d = math.sqrt((a.p.u - b.e2.u)^2 + (a.p.v - b.e2.v)^2)
+                        if math.abs(a.p.u - P3.u) <= tol and math.abs(a.p.v - P3.v) <= tol then d = 0 end
+                        if d <= best then best, bp = d, a.p end
+                    end
+                end
+                if bp then b.e2 = {u = bp.u, v = bp.v} end
+            end
+            start_p, end_p = b.e1, b.e2
+        end
+        local eps = tol / b.R
+        local teil = {{w = 0, p = start_p}}
+        for _, x in ipairs(roh) do
+            local w = (x.abs - b.a1) % (2 * math.pi)
+            if w > eps and w < b.diff - eps then teil[#teil + 1] = {w = w, p = x.p} end
+        end
+        table.sort(teil, function(l, r) return l.w < r.w end)
+        b.teil = {teil[1]}
+        for k = 2, #teil do
+            local last = b.teil[#b.teil]
+            if teil[k].w - last.w <= eps then
+                if teil[k].p and not last.p then last.p = teil[k].p end
+            else
+                b.teil[#b.teil + 1] = teil[k]
+            end
+        end
+        b.teil[#b.teil + 1] = {w = b.diff, p = end_p}
+        for _, x in ipairs(b.teil) do
+            x.p = x.p or {u = b.C.u + b.R * math.cos(b.a1 + x.w), v = b.C.v + b.R * math.sin(b.a1 + x.w)}
+        end
+    end
+end
+
+-- Punkt auf einer Bogenkante beim Anteil f (0..1), Lauf von n1 nach n2 (rueckwaerts: n2 nach n1):
+-- Lage, Tangente in Laufrichtung und Normale nach aussen (Anzeige des Verlaufs)
+function duennKurve.bogenpunkt(edge, rueckwaerts, f)
+    local bg = edge.bogen
+    local w1, w2 = bg.w1, bg.w2
+    if rueckwaerts then w1, w2 = w2, w1 end
+    local w = w1 + f * (w2 - w1)
+    local c, s = math.cos(w), math.sin(w)
+    local sg = (w2 > w1) and 1 or -1
+    return bg.C.u + bg.R * c, bg.C.v + bg.R * s, -sg * s, sg * c, c, s, w
+end
+
+-- Int (u - u0) ds und Int (v - v0) ds ueber eine Bogenkante von f1 bis f2 (Lauf wie bogenpunkt),
+-- geschlossen: ds = R |dw|
+function duennKurve.bogenMomente(edge, rueckwaerts, f1, f2, u0, v0)
+    local bg = edge.bogen
+    local w1, w2 = bg.w1, bg.w2
+    if rueckwaerts then w1, w2 = w2, w1 end
+    local wa, wb = w1 + f1 * (w2 - w1), w1 + f2 * (w2 - w1)
+    local k = bg.R * ((w2 > w1) and 1 or -1)
+    return k * ((bg.C.u - u0) * (wb - wa) + bg.R * (math.sin(wb) - math.sin(wa))),
+           k * ((bg.C.v - v0) * (wb - wa) - bg.R * (math.cos(wb) - math.cos(wa)))
+end
+
+-- Int r_perp ds von 0 bis f ueber eine Bogenkante um den Pol (pu, pv), Lauf wie bogenpunkt:
+-- r_perp ds = R [(C.u - pu) cos w + (C.v - pv) sin w + R] dw (dw mit Vorzeichen)
+function duennKurve.bogenR(edge, rueckwaerts, f, pu, pv)
+    local bg = edge.bogen
+    local w1, w2 = bg.w1, bg.w2
+    if rueckwaerts then w1, w2 = w2, w1 end
+    local w = w1 + f * (w2 - w1)
+    return bg.R * ((bg.C.u - pu) * (math.sin(w) - math.sin(w1)) - (bg.C.v - pv) * (math.cos(w) - math.cos(w1))
+        + bg.R * (w - w1))
 end
 
 -- Bredt fuer genau eine geschlossene Zelle. Rueckgabe: I_T, A_m, Zellenzahl, Info (t_min, ...)
@@ -1329,13 +1620,15 @@ local function autoZoom()
     
     local sw = platform.window:width()
     local sh = platform.window:height()
-    scale = math.min((sw - 60) / w, (sh - 60) / h)
-    
+    -- mit Bemassung unten und links Platz fuer die Massketten lassen
+    local extra = ((zeigeBemassung or 0) ~= 0) and 40 or 0
+    scale = math.min((sw - 60 - extra) / w, (sh - 60 - extra) / h)
+
     local cx = (max_u + min_u) / 2
     local cy = (max_v + min_v) / 2
-    
-    ox = sw/2 - cx * scale
-    oy = sh/2 + cy * scale
+
+    ox = (sw + extra) / 2 - cx * scale
+    oy = (sh - extra) / 2 + cy * scale
     platform.window:invalidate()
 end
 
@@ -1356,6 +1649,19 @@ end
 function qsHinweis.xiText()
     return "Offenes Profil: der Profilbeiwert steht auf ξ = 1 (Optionen o, Punkt 10). Laut Formelsammlung "
         .. "z. B. L 0,99 / C 1,12 / T 1,12 / I 1,31 / IPB 1,29 -- ist ξ = 1 so gewollt?"
+end
+
+-- Taste V geht nicht: frueher zwei Meldungen ("V gehoert zur Schubspannungsansicht" in der
+-- Verwoelbungsansicht und nach deren Schliessen "V ist nur im Schubspannungsmodus verfuegbar").
+-- Jetzt ein Text, der gleich alle noetigen Schritte nennt.
+function qsHinweis.vTaste()
+    local text = "V waehlt den Schubspannungsverlauf"
+    if woelb.visible and shear_results then
+        return text .. ". Die Verwoelbungsansicht ist noch offen: Esc schliesst sie, danach V."
+    end
+    text = text .. " und geht erst nach der Schubspannungsrechnung: "
+    if woelb.visible then text = text .. "Esc schliesst die Verwoelbungsansicht, dann " end
+    return text .. "b, 5. Schubspannung, danach V."
 end
 
 -- Alle duennwandigen Elemente in der Standarddicke: einmal darauf hinweisen. Der Hinweis kommt erst
@@ -1501,6 +1807,7 @@ function loescheAllesQS()
     shear_input_step, shear_Qa, shear_Qb, shear_results = 0, nil, nil, nil
     torsion_input_step, torsion_M, torsion_results = 0, nil, nil
     woelb.step, woelb.M, woelb.results, woelb.visible = 0, nil, nil, false
+    qsDreh.step, qsDreh.phi = 0, nil
     shear_profile_visible, shear_hover_index, shear_view_mode, shear_selector_open = false, nil, 0, false
     shear_external_input = false
     show_shear_center, show_shear_moment_table, shear_moment_table = false, false, nil
@@ -1743,13 +2050,16 @@ end
 --    einzigen Achse, Symmetrie nicht erkannt), folgt q0 aus der Vertraeglichkeit: die Zelle
 --    verdrillt sich unter einer Querkraft im Schubmittelpunkt nicht, ∮ q/(G t) ds = 0
 --  * mehrzellige Profile bleiben statisch unbestimmt und werden mit Begruendung abgelehnt.
+--  * Kreise und Boegen: Sehnenketten im Graph (duennGraph), die Stuetzstellen liegen auf dem Bogen,
+--    S wird dort geschlossen integriert (integrate_arc). Simpson ueber eine Bogensehne (16 Teile,
+--    hoechstens 15 Grad) ist fuer die glatten Integranden auf etwa 1e-10 genau.
 -- Qa, Qb: Querkraefte im internen KOS (u, v). Rueckgabe: maximum, samples, paths, fehler, info
 local function berechneDuenneSchubspannung(Qa, Qb)
     if not system_results or #duenn_elemente == 0 then return nil end
     local r = qsWerte.geoSicht(system_results)   -- Schub: Schwerpunkt der gezeichneten Waende
     local samples, paths = {}, {}
     local nodes, edges, nicht_gerade = duennGraph(r.ys, r.zs)
-    if nicht_gerade then return nil, nil, nil, "Schub nur fuer gerade duennwandige Elemente." end
+    if nicht_gerade then return nil, nil, nil, "Schub: unbekannter duennwandiger Elementtyp." end
     local zellen = duennZellen(nodes, edges)
     local sym_v, sym_h = duennSymmetrie(nodes, edges, r.ys, r.zs)
     local info = {cells = zellen.cells, sym_v = sym_v, sym_h = sym_h}
@@ -1777,8 +2087,34 @@ local function berechneDuenneSchubspannung(Qa, Qb)
         return result
     end
 
+    -- Bogensehne: Stuetzstellen auf dem Bogen, Tangente und Normale des Bogens, statische Momente
+    -- geschlossen integriert (duennKurve.bogenMomente), Laenge = Bogenlaenge
+    local function integrate_arc(path, item, first_moment_a, first_moment_b, path_s)
+        local edge, reverse = item.edge, item.reverse
+        local length, t, m = edge.L, edge.t, duennKurve.stuetz
+        if reverse then item.p1, item.p2 = edge.p2, edge.p1 else item.p1, item.p2 = edge.p1, edge.p2 end
+        if length <= 1e-9 then return first_moment_a, first_moment_b, path_s end
+        for sample = 0, m do
+            local f = sample / m
+            local u, v, tu, tv, nu, nv = duennKurve.bogenpunkt(edge, reverse, f)
+            local tau_a = -Qa * (r.Iy * first_moment_a + r.Iyz * first_moment_b) / (det * t)
+            local tau_b = -Qb * (r.Iz * first_moment_b + r.Iyz * first_moment_a) / (det * t)
+            table.insert(samples, {u = u, v = v, tau_a = tau_a, tau_b = tau_b, tau = tau_a + tau_b, Sy = first_moment_b, Sz = first_moment_a,
+                moment_y_density = (v - r.zs) * t, moment_z_density = (u - r.ys) * t, thickness = t, ds = length / m,
+                tangent_u = tu, tangent_v = tv, display_normal_u = nu, display_normal_v = nv,
+                segment = edge.index, edge_i = edge.i, fwd = reverse and -1 or 1, path_id = path.id, parameter = f,
+                s = path_s + f * length})
+            if sample < m then
+                local ma, mb = duennKurve.bogenMomente(edge, reverse, f, (sample + 1) / m, r.ys, r.zs)
+                first_moment_a, first_moment_b = first_moment_a + ma * t, first_moment_b + mb * t
+            end
+        end
+        return first_moment_a, first_moment_b, path_s + length
+    end
+
     local function integrate_edge(path, item, first_moment_a, first_moment_b, path_s)
         local edge, reverse = item.edge, item.reverse
+        if edge.bogen then return integrate_arc(path, item, first_moment_a, first_moment_b, path_s) end
         local segment_index, elem = edge.index, duenn_elemente[edge.index]
         local p1, p2 = edge.p1, edge.p2
         if reverse then p1, p2 = p2, p1 end
@@ -1812,7 +2148,7 @@ local function berechneDuenneSchubspannung(Qa, Qb)
                 moment_y_density = (v - r.zs) * t, moment_z_density = (u - r.ys) * t, thickness = t, ds = ds,
                 tangent_u = du / length, tangent_v = dv / length, display_normal_u = display_normal_u, display_normal_v = display_normal_v,
                 segment = segment_index, edge_i = edge.i, fwd = reverse and -1 or 1, path_id = path.id, parameter = f,
-                s = path_s + f * length, direction = reverse and -1 or 1})
+                s = path_s + f * length})
             if sample < sample_count then
                 local midpoint = (sample + 0.5) / sample_count
                 first_moment_a = first_moment_a + (p1.u + midpoint * du - r.ys) * area
@@ -2048,9 +2384,13 @@ local function berechneDuenneSchubspannung(Qa, Qb)
     return maximum, samples, paths, nil, info
 end
 
--- Schubmittelpunkt aus dem Moment der Schubfluesse fuer Einheitsquerkraefte.
--- Offen: immer bestimmt. Eine Zelle: nur die Koordinate(n), fuer die eine Symmetrieachse
--- parallel zur Querkraft existiert (known_u / known_v); sonst statisch unbestimmt.
+-- Schubmittelpunkt aus dem Moment der Schubfluesse fuer die Einheitsquerkraefte Q_u = 1 und Q_v = 1.
+-- Offen und einzellig immer mit beiden Koordinaten: in der Zelle kommt q0 je Lastrichtung aus der
+-- Symmetrie oder, wo die passende Achse fehlt, aus der Vertraeglichkeit (berechneDuenneSchubspannung,
+-- Schritt 4b). known_u und known_v sind deshalb entweder beide gesetzt oder beide nicht; nicht bestimmt
+-- nur, wenn der Schub abgelehnt wird (mehrzellig, singulaere Traegheitsmomente). Boegen gehen als
+-- Sehnenketten ein (duennGraph).
+-- Den Grund merkt sich result.grund (Meldung bei Torsion aus Kraeften).
 berechneSchubmittelpunkt = function()
     if shear_center_cache then return shear_center_cache end
     if not system_results or #duenn_elemente == 0 then return nil end
@@ -2061,9 +2401,10 @@ berechneSchubmittelpunkt = function()
                               closed = true, moment_a = 0, moment_b = 0}
         return shear_center_cache
     end
+    local grund = nil
     local function shear_torque(Qa, Qb)
-        local maximum, samples = berechneDuenneSchubspannung(Qa, Qb)
-        if not maximum then return nil end
+        local maximum, samples, _, fehler = berechneDuenneSchubspannung(Qa, Qb)
+        if not maximum then grund = grund or fehler; return nil end
         -- Simpson je Kante: der Hebelarm ist auf einer geraden Kante linear, q quadratisch, das
         -- Produkt kubisch -- damit ist das Moment exakt (Trapez liess den Schubmittelpunkt um ~1e-5 wandern)
         local moment = 0
@@ -2097,6 +2438,7 @@ berechneSchubmittelpunkt = function()
         known_v = moment_a ~= nil,
         closed = cells >= 1,
         moment_a = moment_a, moment_b = moment_b,
+        grund = grund,
     }
     result.known = result.known_u and result.known_v
     shear_center_cache = result
@@ -2207,24 +2549,165 @@ local function massiv_outline_polygon(elem)
     return pts
 end
 
+-- ===== Schub massiver Querschnitte: tau = Q S / (I b) =====
+-- Frueher: 160 gleiche Streifen, tau an der Streifenmitte mit der Breite dort, aber mit S bis zur
+-- Streifenunterkante (halber Streifen versetzt). Der oberste Wert war deshalb nie null (Rechteck: 2,5 %,
+-- Kreis: 3,7 % von tau_max), der Rand selbst kam als Stuetzstelle nie vor, und Breitenspruenge innerhalb
+-- eines Streifens (Flansch/Steg) verfaelschten S. Jetzt:
+--  * Schnittlaengen exakt je Element (Kreisausschnitt und -abschnitt ohne 96-Eck)
+--  * Stuetzstellen auf den Streifengrenzen; alle Knickstellen der Breite (Ecken, Rechteckkanten,
+--    Kreisscheitel, Lochraender) und die Schwerachse sind Grenzen, dazwischen gleich geteilt
+--  * S je Streifen mit 3-Punkt-Gauss (in einem Streifen ist die Breite glatt), am Rand S = 0 genau:
+--    der Quadraturrest wird anteilig nach der Flaeche abgezogen (S auf den Schwerpunkt der Breitenfunktion)
+--  * tau am Rand also genau 0, auch an Spitzen (b -> 0: Grenzwert 0); an Breitenspruengen zwei
+--    Stuetzstellen mit der Breite darunter und darueber
+qsMassiv = {}
+
+-- Laenge der Schnittgeraden mit einem Element (Loch wie Flaeche). senkrecht = false: waagerechte
+-- Gerade v = c (Breite b), senkrecht = true: senkrechte Gerade u = c (Hoehe h).
+function qsMassiv.laenge(elem, c, senkrecht)
+    local typ, p = elem.type, elem.points
+    if typ == "rect" then
+        local q1, q2 = (senkrecht and p[1].u or p[1].v), (senkrecht and p[2].u or p[2].v)
+        if c >= math.min(q1, q2) and c <= math.max(q1, q2) then
+            return math.abs(senkrecht and (p[2].v - p[1].v) or (p[2].u - p[1].u))
+        end
+        return 0
+    elseif typ == "triangle" or typ == "trapezoid" or typ == "massiv_linie" then
+        local poly = (typ == "massiv_linie") and massiv_outline_polygon(elem) or p
+        return senkrecht and polygon_height_at_u(poly, c) or polygon_width_at_v(poly, c)
+    elseif typ ~= "circle" and typ ~= "sector" and typ ~= "segment" then
+        return 0
+    end
+    -- Kreis: Intervall [lo, hi] entlang der Geraden
+    local C = p[1]
+    local R = math.sqrt((p[2].u - C.u)^2 + (p[2].v - C.v)^2)
+    local quer = senkrecht and (c - C.u) or (c - C.v)
+    if math.abs(quer) >= R then return 0 end
+    local w = math.sqrt(R * R - quer * quer)
+    local mitte = senkrecht and C.v or C.u
+    local lo, hi = mitte - w, mitte + w
+    if typ == "circle" then return hi - lo end
+    -- Halbebene n . (P - Q) >= 0 auf der Geraden P(x) = (x, c) bzw. (c, x): a + b x >= 0
+    local function clip(l, h, nu, nv, Q)
+        local a, b
+        if senkrecht then a, b = nu * (c - Q.u) - nv * Q.v, nv else a, b = nv * (c - Q.v) - nu * Q.u, nu end
+        if math.abs(b) < 1e-15 then if a >= 0 then return l, h end return 1, 0 end
+        if b > 0 then return math.max(l, -a / b), h end
+        return l, math.min(h, -a / b)
+    end
+    local a1 = math.atan2(p[2].v - C.v, p[2].u - C.u)
+    local sweep = math.atan2(p[3].v - C.v, p[3].u - C.u) - a1
+    if sweep <= 0 then sweep = sweep + 2 * math.pi end
+    local a2 = a1 + sweep
+    if typ == "sector" then
+        -- links des Startstrahls (H1) und rechts des Endstrahls (H2); ueber 180 Grad: H1 oder H2
+        local n1u, n1v, n2u, n2v = -math.sin(a1), math.cos(a1), math.sin(a2), -math.cos(a2)
+        local l1, h1 = clip(lo, hi, n1u, n1v, C)
+        if sweep <= math.pi then
+            local l, h = clip(l1, h1, n2u, n2v, C)
+            return math.max(0, h - l)
+        end
+        local l2, h2 = clip(lo, hi, n2u, n2v, C)
+        local l3, h3 = clip(l1, h1, n2u, n2v, C)
+        return math.max(0, h1 - l1) + math.max(0, h2 - l2) - math.max(0, h3 - l3)
+    end
+    -- Kreisabschnitt: Kreis auf der Bogenseite der Sehne
+    local E = { u = C.u + R * math.cos(a1), v = C.v + R * math.sin(a1) }
+    local su, sv = R * math.cos(a2) - R * math.cos(a1), R * math.sin(a2) - R * math.sin(a1)
+    local sl = math.sqrt(su * su + sv * sv)
+    if sl < 1e-12 * R then return hi - lo end
+    local nu, nv = -sv / sl, su / sl
+    local mu, mv = C.u + R * math.cos(a1 + sweep / 2) - E.u, C.v + R * math.sin(a1 + sweep / 2) - E.v
+    if nu * mu + nv * mv < 0 then nu, nv = -nu, -nv end
+    local l, h = clip(lo, hi, nu, nv, E)
+    return math.max(0, h - l)
+end
+
+-- Knickstellen der Schnittlaenge eines Elements (v-Werte, senkrecht: u-Werte) an liste anhaengen
+function qsMassiv.knicke(elem, senkrecht, liste)
+    local function dazu(u, v) liste[#liste + 1] = senkrecht and u or v end
+    local typ, p = elem.type, elem.points
+    if typ == "rect" or typ == "triangle" or typ == "trapezoid" then
+        for _, q in ipairs(p) do dazu(q.u, q.v) end
+    elseif typ == "massiv_linie" then
+        for _, q in ipairs(massiv_outline_polygon(elem)) do dazu(q.u, q.v) end
+    elseif typ == "circle" or typ == "sector" or typ == "segment" then
+        local C = p[1]
+        local R = math.sqrt((p[2].u - C.u)^2 + (p[2].v - C.v)^2)
+        if typ == "circle" then dazu(C.u - R, C.v - R); dazu(C.u + R, C.v + R); return end
+        local a1 = math.atan2(p[2].v - C.v, p[2].u - C.u)
+        local sweep = math.atan2(p[3].v - C.v, p[3].u - C.u) - a1
+        if sweep <= 0 then sweep = sweep + 2 * math.pi end
+        if typ == "sector" then dazu(C.u, C.v) end
+        dazu(C.u + R * math.cos(a1), C.v + R * math.sin(a1))
+        dazu(C.u + R * math.cos(a1 + sweep), C.v + R * math.sin(a1 + sweep))
+        for k = 0, 3 do
+            local a = k * math.pi / 2
+            if (a - a1) % (2 * math.pi) <= sweep then dazu(C.u + R * math.cos(a), C.v + R * math.sin(a)) end
+        end
+    end
+end
+
+-- Stuetzstellen von lo bis hi mit statischem Moment S (Flaeche jenseits der Stelle, bezogen auf s0)
+-- und den Breiten links/unten (bm) und rechts/oben (bp) der Stelle. breite(x): Schnittlaenge bei x.
+function qsMassiv.verlauf(lo, hi, s0, senkrecht, breite)
+    local H = hi - lo
+    if not (H > 1e-12) then return {} end
+    local roh = { lo, hi, s0 }
+    for _, elem in ipairs(massiv_elemente) do qsMassiv.knicke(elem, senkrecht, roh) end
+    table.sort(roh)
+    local grenzen = { lo }
+    for _, x in ipairs(roh) do
+        if x > grenzen[#grenzen] + 1e-9 * H and x < hi - 1e-9 * H then grenzen[#grenzen + 1] = x end
+    end
+    grenzen[#grenzen + 1] = hi
+    -- je Intervall gleich geteilt, zusammen etwa 160 Streifen, mindestens 2 je Intervall
+    local knoten = {}
+    for k = 1, #grenzen - 1 do
+        local a, c = grenzen[k], grenzen[k + 1]
+        local n = math.max(2, math.ceil(160 * (c - a) / H - 1e-9))
+        for j = 0, n - 1 do knoten[#knoten + 1] = { x = a + (c - a) * j / n, grenze = (j == 0) } end
+    end
+    knoten[#knoten + 1] = { x = hi, grenze = true }
+    local n = #knoten
+    local g = math.sqrt(0.6)
+    knoten[n].S, knoten[n].A = 0, 0
+    for k = n - 1, 1, -1 do
+        -- Streifen an einer Knickstelle zu ihr hin fein unterteilt (Kreisscheitel: b ~ Wurzel)
+        local a, c = knoten[k].x, knoten[k + 1].x
+        local teile = { 0, 1 }
+        if knoten[k].grenze and knoten[k + 1].grenze then teile = { 0, 1 / 256, 1 / 32, 1 / 4, 1 / 2, 3 / 4, 31 / 32, 255 / 256, 1 }
+        elseif knoten[k].grenze then teile = { 0, 1 / 256, 1 / 32, 1 / 4, 1 }
+        elseif knoten[k + 1].grenze then teile = { 0, 3 / 4, 31 / 32, 255 / 256, 1 } end
+        local dA, dS = 0, 0
+        for t = 1, #teile - 1 do
+            local x1, x2 = a + (c - a) * teile[t], a + (c - a) * teile[t + 1]
+            local m, h = (x1 + x2) / 2, (x2 - x1) / 2
+            for j = -1, 1 do
+                local x = m + j * g * h
+                local b = breite(x) * ((j == 0) and 8 / 9 or 5 / 9) * h
+                dA, dS = dA + b, dS + (x - s0) * b
+            end
+        end
+        knoten[k].A, knoten[k].S = knoten[k + 1].A + dA, knoten[k + 1].S + dS
+    end
+    -- Rest am anderen Rand (Quadraturfehler, s0 nicht genau der Schwerpunkt der Breitenfunktion)
+    local A_ges, rest = knoten[1].A, knoten[1].S
+    local eps = 1e-9 * H
+    for k, kn in ipairs(knoten) do
+        kn.S = (A_ges > 0) and (kn.S - rest * kn.A / A_ges) or 0
+        kn.bm = (k > 1) and breite(kn.x - eps) or 0
+        kn.bp = (k < n) and breite(kn.x + eps) or 0
+    end
+    knoten[1].S, knoten[n].S = 0, 0
+    return knoten
+end
+
 local function massiv_width_at_v(v)
     local width = 0
     for _, elem in ipairs(massiv_elemente) do
-        local sign = elem.is_hole and -1 or 1
-        if elem.type == "rect" then
-            local p = elem.points
-            local min_v, max_v = math.min(p[1].v, p[2].v), math.max(p[1].v, p[2].v)
-            if v >= min_v and v <= max_v then width = width + sign * math.abs(p[2].u - p[1].u) end
-        elseif elem.type == "circle" then
-            local c, p = elem.points[1], elem.points[2]
-            local radius = math.sqrt((p.u-c.u)^2 + (p.v-c.v)^2)
-            local dv = v - c.v
-            if math.abs(dv) < radius then width = width + sign * 2 * math.sqrt(radius^2 - dv^2) end
-        elseif elem.type == "triangle" or elem.type == "trapezoid" then
-            width = width + sign * polygon_width_at_v(elem.points, v)
-        elseif elem.type == "sector" or elem.type == "segment" or elem.type == "massiv_linie" then
-            width = width + sign * polygon_width_at_v(massiv_outline_polygon(elem), v)
-        end
+        width = width + (elem.is_hole and -1 or 1) * qsMassiv.laenge(elem, v, false)
     end
     return math.max(0, width)
 end
@@ -2232,21 +2715,7 @@ end
 local function massiv_height_at_u(u)
     local height = 0
     for _, elem in ipairs(massiv_elemente) do
-        local sign = elem.is_hole and -1 or 1
-        if elem.type == "rect" then
-            local p = elem.points
-            local min_u, max_u = math.min(p[1].u, p[2].u), math.max(p[1].u, p[2].u)
-            if u >= min_u and u <= max_u then height = height + sign * math.abs(p[2].v - p[1].v) end
-        elseif elem.type == "circle" then
-            local c, p = elem.points[1], elem.points[2]
-            local radius = math.sqrt((p.u-c.u)^2 + (p.v-c.v)^2)
-            local du = u - c.u
-            if math.abs(du) < radius then height = height + sign * 2 * math.sqrt(radius^2 - du^2) end
-        elseif elem.type == "triangle" or elem.type == "trapezoid" then
-            height = height + sign * polygon_height_at_u(elem.points, u)
-        elseif elem.type == "sector" or elem.type == "segment" or elem.type == "massiv_linie" then
-            height = height + sign * polygon_height_at_u(massiv_outline_polygon(elem), u)
-        end
+        height = height + (elem.is_hole and -1 or 1) * qsMassiv.laenge(elem, u, true)
     end
     return math.max(0, height)
 end
@@ -2266,7 +2735,8 @@ end
 --  * offene Profile: kein umlaufender Schubfluss, der Bredt-Term entfaellt, u_x = -theta Int r ds + c.
 --    Das ist Standardtheorie, steht aber nicht in der Formelsammlung -> Warnung beim Aufruf.
 --  * r_perp ist auf einer geraden Kante linear, u_x also quadratisch: beides wird geschlossen
---    integriert, die Stuetzstellen dienen nur der Darstellung.
+--    integriert, die Stuetzstellen dienen nur der Darstellung. Bogensehnen: Stuetzstellen auf dem
+--    Bogen, Int r_perp ds geschlossen (duennKurve.bogenR), Laenge = Bogenlaenge.
 function woelb.berechne(M, G)
     if not system_results then return nil, "Kein Querschnitt vorhanden." end
     if #duenn_elemente == 0 or #massiv_elemente > 0 then
@@ -2275,7 +2745,7 @@ function woelb.berechne(M, G)
     if not G or G <= 0 then return nil, "Der Schubmodul G muss positiv sein." end
     local r = qsWerte.geoSicht(system_results)
     local nodes, edges, nicht_gerade = duennGraph(r.ys, r.zs)
-    if nicht_gerade then return nil, "Verwoelbung nur fuer gerade duennwandige Elemente." end
+    if nicht_gerade then return nil, "Verwoelbung: unbekannter duennwandiger Elementtyp." end
     if #edges == 0 then return nil, "Kein Profilgraph vorhanden." end
     local zellen = duennZellen(nodes, edges)
     if zellen.cells >= 2 then return nil, "Mehrzelliges Profil: Torsion statisch unbestimmt, keine Verwoelbung." end
@@ -2316,7 +2786,7 @@ function woelb.berechne(M, G)
                     local p1 = vorwaerts and e.p1 or e.p2
                     local p2 = vorwaerts and e.p2 or e.p1
                     local du, dv = p2.u - p1.u, p2.v - p1.v
-                    local L = math.sqrt(du^2 + dv^2)
+                    local L = e.L or math.sqrt(du^2 + dv^2)   -- Bogensehne: Bogenlaenge
                     if L > 1e-9 then
                         local tu, tv = du / L, dv / L
                         local h = e.t
@@ -2326,7 +2796,12 @@ function woelb.berechne(M, G)
                         local r1 = (p1.u - pol.u) * tv - (p1.v - pol.v) * tu   -- r_perp am Kantenanfang
                         local r2 = (p2.u - pol.u) * tv - (p2.v - pol.v) * tu   -- r_perp am Kantenende (linear)
                         local u0 = u_knoten[n]
-                        local function u_bei(sx) return u0 + bredt * sx - theta * (r1 * sx + (r2 - r1) * sx * sx / (2 * L)) end
+                        local function u_bei(sx)
+                            if e.bogen then   -- Bogen: Int r_perp ds geschlossen (duennKurve.bogenR)
+                                return u0 + bredt * sx - theta * duennKurve.bogenR(e, not vorwaerts, sx / L, pol.u, pol.v)
+                            end
+                            return u0 + bredt * sx - theta * (r1 * sx + (r2 - r1) * sx * sx / (2 * L))
+                        end
                         local u_ende = u_bei(L)
                         if u_knoten[ziel] == nil then
                             u_knoten[ziel] = u_ende
@@ -2342,15 +2817,25 @@ function woelb.berechne(M, G)
                         local oL = math.sqrt(odu^2 + odv^2)
                         local nu_, nv_ = (oL > 1e-9) and -odv / oL or 0, (oL > 1e-9) and odu / oL or 0
                         local m = math.max(64, math.ceil(L / step))
+                        if e.bogen then m = duennKurve.stuetz end
                         if m % 2 == 1 then m = m + 1 end
                         local path = { id = #paths + 1, items = { { p1 = p1, p2 = p2, edge = e } } }
                         table.insert(paths, path)
                         for k = 0, m do
                             local f = k / m
-                            table.insert(samples, { u = p1.u + f * du, v = p1.v + f * dv, ux = u_bei(f * L), s = f * L,
+                            local sm = { u = p1.u + f * du, v = p1.v + f * dv, ux = u_bei(f * L), s = f * L,
                                 parameter = f, ds = L / m, thickness = h, tangent_u = tu, tangent_v = tv,
                                 display_normal_u = nu_, display_normal_v = nv_, segment = e.index, edge_i = ei,
-                                path_id = path.id, r_perp = r1 + (r2 - r1) * f })
+                                path_id = path.id, r_perp = r1 + (r2 - r1) * f }
+                            if e.bogen then
+                                -- auf dem Bogen; gezeichnet je Bogenstueck als ein Verlauf, nach dem Winkel geordnet
+                                local w
+                                sm.u, sm.v, sm.tangent_u, sm.tangent_v, sm.display_normal_u, sm.display_normal_v, w =
+                                    duennKurve.bogenpunkt(e, not vorwaerts, f)
+                                sm.r_perp = (sm.u - pol.u) * sm.tangent_v - (sm.v - pol.v) * sm.tangent_u
+                                sm.abschnitt, sm.ordnung = "b" .. e.index .. ":" .. e.stueck, w
+                            end
+                            table.insert(samples, sm)
                         end
                     end
                 end
@@ -2537,44 +3022,45 @@ berechneSchubspannungsResultate = function(input_Qa, input_Qb)
     end
     if min_u == math.huge then return nil end
 
-    -- eindimensionale Schnittintegration: S(v) ueber waagerechte, S(u) ueber senkrechte Schnitte
-    local slices = 160
-    local dv = math.max((max_v - min_v) / slices, 1e-9)
-    local du = math.max((max_u - min_u) / slices, 1e-9)
-    local tau_b, tau_a = {}, {}
-    local moment_b, moment_a = 0, 0
-    for row = slices, 1, -1 do
-        local v = min_v + (row - 0.5) * dv
-        local width = massiv_width_at_v(v)
-        moment_b = moment_b + (v - r.zs) * width * dv
-        tau_b[row] = (width > 1e-9 and math.abs(r.Iy) > 1e-12) and math.abs(Qb * moment_b / (r.Iy * width)) or 0
-    end
-    for column = slices, 1, -1 do
-        local u = min_u + (column - 0.5) * du
-        local height = massiv_height_at_u(u)
-        moment_a = moment_a + (u - r.ys) * height * du
-        tau_a[column] = (height > 1e-9 and math.abs(r.Iz) > 1e-12) and math.abs(Qa * moment_a / (r.Iz * height)) or 0
+    -- tau = Q S / (I b) auf den Streifengrenzen (qsMassiv.verlauf): S(v) ueber waagerechte Schnitte
+    -- (Querkraft b-Richtung), S(u) ueber senkrechte (a-Richtung). Am Rand ist S = 0 und damit tau = 0,
+    -- an Spitzen (b -> 0) der Grenzwert 0. An Breitenspruengen (Flansch/Steg, Lochrand) zwei
+    -- Stuetzstellen, unter und ueber dem Sprung; innen ohne Material (b = 0) keine Stuetzstelle.
+    local max_tau_a, max_tau_b, best_u, best_v = 0, 0, r.ys, r.zs
+    local profile_samples = {}
+    for _, senkrecht in ipairs({ false, true }) do
+        local Q, I = (senkrecht and Qa or Qb), (senkrecht and r.Iz or r.Iy)
+        local lo, hi = (senkrecht and min_u or min_v), (senkrecht and max_u or max_v)
+        local s0 = senkrecht and r.ys or r.zs
+        local knoten = qsMassiv.verlauf(lo, hi, s0, senkrecht, senkrecht and massiv_height_at_u or massiv_width_at_v)
+        local bmax = 0
+        for _, kn in ipairs(knoten) do bmax = math.max(bmax, kn.bm, kn.bp) end
+        for k, kn in ipairs(knoten) do
+            local seiten
+            if k == 1 then seiten = { kn.bp }
+            elseif k == #knoten then seiten = { kn.bm }
+            elseif math.abs(kn.bp - kn.bm) <= 1e-3 * math.max(kn.bp, kn.bm) then seiten = { (kn.bp + kn.bm) / 2 }
+            else seiten = { kn.bm, kn.bp } end
+            for j, b in ipairs(seiten) do
+                local tau = 0
+                if b > 1e-12 * bmax and math.abs(I) > 1e-12 then tau = math.abs(Q * kn.S / (I * b)) end
+                if b > 1e-12 * bmax or k == 1 or k == #knoten then
+                    local param = (kn.x - lo) / (hi - lo) + ((#seiten == 2) and (j - 1.5) * 1e-9 or 0)
+                    if senkrecht then
+                        table.insert(profile_samples, {u = kn.x, v = r.zs, tau_a = tau, tau_b = 0, tau = tau, Sz = kn.S,
+                            moment_y_density = 0, moment_z_density = (kn.x - r.ys) * b, parameter = param, profile = "massiv_a"})
+                        if tau > max_tau_a then max_tau_a, best_u = tau, kn.x end
+                    else
+                        table.insert(profile_samples, {u = r.ys, v = kn.x, tau_a = 0, tau_b = tau, tau = tau, Sy = kn.S,
+                            moment_y_density = (kn.x - r.zs) * b, moment_z_density = 0, parameter = param, profile = "massiv_b"})
+                        if tau > max_tau_b then max_tau_b, best_v = tau, kn.x end
+                    end
+                end
+            end
+        end
     end
     -- Maximum: groesste Werte beider Richtungen (Vektorsumme wie bisher)
-    local max_tau_a, max_tau_b, best_u, best_v = 0, 0, r.ys, r.zs
-    for column = 1, slices do if tau_a[column] > max_tau_a then max_tau_a, best_u = tau_a[column], min_u + (column - 0.5) * du end end
-    for row = 1, slices do if tau_b[row] > max_tau_b then max_tau_b, best_v = tau_b[row], min_v + (row - 0.5) * dv end end
     local max_tau = math.sqrt(max_tau_a^2 + max_tau_b^2)
-    local profile_samples = {}
-    for row = 1, slices do
-        local v = min_v + (row - 0.5) * dv
-        local width = massiv_width_at_v(v)
-        if width > 1e-12 then
-            table.insert(profile_samples, {u = r.ys, v = v, tau_a = 0, tau_b = tau_b[row] or 0, tau = tau_b[row] or 0, moment_y_density = (v - r.zs) * width, moment_z_density = 0, parameter = row / slices, profile = "massiv_b"})
-        end
-    end
-    for column = 1, slices do
-        local u = min_u + (column - 0.5) * du
-        local height = massiv_height_at_u(u)
-        if height > 1e-12 then
-            table.insert(profile_samples, {u = u, v = r.zs, tau_a = tau_a[column] or 0, tau_b = 0, tau = tau_a[column] or 0, moment_y_density = 0, moment_z_density = (u - r.ys) * height, parameter = column / slices, profile = "massiv_a"})
-        end
-    end
     return {
         Qa = Qa_d, Qb = Qb_d, force_Qa = force_Qa_d, force_Qb = force_Qb_d,
         max_tau = max_tau, max_u = (max_tau_a > 0) and best_u or r.ys, max_v = (max_tau_b > 0) and best_v or r.zs,
@@ -2678,8 +3164,10 @@ local function drawAxes(gc)
         gc:drawLine(sx-5, sy, sx+5, sy)
         gc:drawLine(sx, sy-5, sx, sy+5)
         
-        -- Hauptachsen 1 (η) und 2 (ζ) in den Richtungen des HAS (σx-Tabelle, Kernflaeche)
-        local HA_len = 1.0 * scale
+        -- Hauptachsen 1 (η) und 2 (ζ) in den Richtungen des HAS (σx-Tabelle, Kernflaeche). Wie das KOS
+        -- in fester Bildschirmgroesse (35 % der KOS-Achsen): frueher 1 Laengeneinheit mal Zoom, beim
+        -- Herauszoomen schrumpfte das HAS auf wenige Pixel und verschwand.
+        local HA_len = 0.35 * kos_pixel_length
         local e1u, e1v, e2u, e2v = kernHAS.richtungen()
         local hx1, hy1 = sx + HA_len * e1u, sy - HA_len * e1v   -- Bildschirm-y nach unten
         local hx2, hy2 = sx + HA_len * e2u, sy - HA_len * e2v
@@ -2691,11 +3179,16 @@ local function drawAxes(gc)
         gc:setFont("sansserif", "r", 8)
         gc:drawString("1", hx1+2, hy1-8)
         gc:drawString("2", hx2+2, hy2-8)
+        qsDreh.zeichneAchsen(gc)   -- gedrehtes System (b, 8), falls gerechnet
     end
 end
 
 local function drawGrid(gc, w, h)
     if rasterPunkte == 0 then return end
+    -- unter 5 Pixel Abstand keine Punkte: weit herausgezoomt waere das nur noch graue Flaeche
+    local x0 = toScreen(0, 0)
+    local x1 = toScreen(raster, 0)
+    if math.abs(x1 - x0) < 5 then return end
     local d = (rasterPunkte == 2) and 2 or 1
     gc:setColorRGB(180, 180, 180)
     for i = -30, 30 do
@@ -2871,18 +3364,29 @@ local function drawSpreadsheet(gc, w, h)
             string.format("I_2,S = %.4g [%s]", display_inertia(r.I2), unit_label(4)),
             string.format("alpha = %.2f [deg]", math.deg(alphaForDisplay(r.alpha))),
         }
+        qsDreh.zeilen(lines)   -- Gedrehtes System (b, 8): direkt unter den Hauptachsen
         if #duenn_elemente > 0 then
             table.insert(lines, string.format("I_T(offen) = %.4g [%s]", display_inertia(r.It), unit_label(4)))
             if r.It_closed > 1e-9 then
                 table.insert(lines, string.format("I_T(geschlossen) = %.4g [%s]", display_inertia(r.It_closed), unit_label(4)))
                 table.insert(lines, string.format("A_m = %.4g [%s]", display_area(r.Am), unit_label(2)))
-                -- Zellsymmetrie: davon haengt ab, ob der Schubfluss q0 bestimmbar ist
+                -- Zellsymmetrie: davon haengt ab, woher der Umlaufschubfluss q0 kommt. Bestimmt ist er
+                -- immer: mit Achse parallel zur Querkraft aus der Symmetrie, sonst aus der Vertraeglichkeit.
+                -- (Frueher "keine erkannt (q0 offen)", das wurde als "offenes Profil" gelesen.)
                 local u_ist_a = (rotation == 0 or rotation == 180)
                 local namen = {}
                 if r.sym_v then namen[#namen + 1] = u_ist_a and b or a end
                 if r.sym_h then namen[#namen + 1] = u_ist_a and a or b end
-                table.insert(lines, #namen > 0 and ("Zellsymmetrie: " .. table.concat(namen, ", ") .. "-Achse")
-                    or "Zellsymmetrie: keine erkannt (q0 offen)")
+                if #namen == 2 then
+                    table.insert(lines, "Zellsymmetrie: " .. table.concat(namen, ", ") .. "-Achse")
+                elseif #namen == 1 then
+                    -- Querkraft parallel zur Achse: q0 aus der Symmetrie, quer dazu aus der Vertraeglichkeit
+                    table.insert(lines, "Zellsymmetrie: " .. namen[1] .. "-Achse")
+                    table.insert(lines, "  q0 fuer Q_" .. ((namen[1] == a) and b or a) .. " aus Vertraeglichkeit")
+                else
+                    table.insert(lines, "Zellsymmetrie: keine erkannt")
+                    table.insert(lines, "  q0 aus Vertraeglichkeit")
+                end
             end
         end
         if shear_results then
@@ -2936,9 +3440,9 @@ local function drawSpreadsheet(gc, w, h)
             table.insert(lines, string.format("G = %.4g [N/mm^2]", wr.G))
             table.insert(lines, string.format("I_T = %.4g [%s]", display_inertia(wr.It), unit_label(4)))
             if wr.closed then table.insert(lines, string.format("A_m = %.4g [%s]", display_area(wr.Am), unit_label(2))) end
-            table.insert(lines, string.format("theta = %.4g [1/%s]", wr.theta * unit_factor(length_unit), length_unit))
+            table.insert(lines, "theta = " .. formatKlein(wr.theta * unit_factor(length_unit)) .. " [1/" .. length_unit .. "]")
             local mu, mv = coordinatesForDisplay(wr.max_u, wr.max_v)
-            table.insert(lines, string.format("u_x,max = %.4g [%s]", display_length(wr.max_abs), length_unit))
+            table.insert(lines, "u_x,max = " .. formatKlein(display_length(wr.max_abs)) .. " [" .. length_unit .. "]")
             table.insert(lines, string.format("bei (%s,%s) = (%.4g,%.4g)", a, b, display_length(mu), display_length(mv)))
             local pu, pv = coordinatesForDisplay(wr.pol.u, wr.pol.v)
             table.insert(lines, string.format("Pol M = (%.4g, %.4g) [%s]", display_length(pu), display_length(pv), length_unit))
@@ -2971,7 +3475,10 @@ local function drawSpreadsheet(gc, w, h)
             gc:setFont("sansserif", "b", 9)
             gc:drawString("Warnung: Numerisch berechnet!", left + 5, top + 20 + (#lines + 4) * 16)
         end
+        -- Hoehe des Inhalts fuer die Scrollgrenze (on.arrowKey): letzte Zeile plus eine Zeile Luft
+        ergebnisHoehe = 20 + (#lines + (is_numeric_system and 5 or 3)) * 16
     else
+        ergebnisHoehe = 40
         gc:drawString("Keine Flaechen gezeichnet.", left + 5, top + 25)
     end
     gc:clipRect("reset")
@@ -3083,15 +3590,28 @@ local function verlaufAbschnitte(quelle)
     local schluessel = table.concat({ tostring(quelle.id), tostring(quelle.key), tostring(rotation),
         tostring(quelle.hovered or "-") }, "|")
     if verlauf.cache and verlauf.cache.schluessel == schluessel then return verlauf.cache end
-    local abschnitte, aktuell, aktuell_key = {}, nil, nil
+    -- Abschnitt: aufeinanderfolgende Stuetzstellen desselben Pfads und Elements (ein Pfad kann ein
+    -- Element zweimal durchlaufen, z. B. den aufgeschnittenen Gurt einer Zelle: zwei Abschnitte).
+    -- Verwoelbung auf Boegen (sample.abschnitt): alle Sehnen eines Bogenstuecks ein Abschnitt, auch
+    -- wenn sie nicht hintereinander kommen.
+    local abschnitte, nach_key, aktuell, aktuell_key = {}, {}, nil, nil
     for index, sample in ipairs(quelle.samples) do
         if not quelle.hovered or sample.segment == quelle.hovered then
-            local k = tostring(sample.path_id or 1) .. ":" .. tostring(sample.segment or sample.profile or 1)
-            if not aktuell or aktuell_key ~= k then
+            local k = tostring(sample.abschnitt or sample.path_id or 1) .. ":" .. tostring(sample.segment or sample.profile or 1)
+            if sample.abschnitt then
+                aktuell, aktuell_key = nach_key[k], k
+                if not aktuell then
+                    aktuell = {}
+                    nach_key[k] = aktuell
+                    abschnitte[#abschnitte + 1] = aktuell
+                end
+            elseif not aktuell or aktuell_key ~= k then
                 aktuell, aktuell_key = {}, k
                 abschnitte[#abschnitte + 1] = aktuell
             end
             aktuell[#aktuell + 1] = { index = index, sample = sample, wert = quelle.wert(sample) }
+        else
+            aktuell = nil   -- ausgeblendetes Stueck (Hover): danach ein neuer Abschnitt, keine Bruecke
         end
     end
     local gesamt_max = 1e-9
@@ -3102,7 +3622,8 @@ local function verlaufAbschnitte(quelle)
     local hover_max, hover_max_eintrag = -math.huge, nil
     for _, ab in ipairs(abschnitte) do
         table.sort(ab, function(l, r)
-            return (l.sample.s or l.sample.parameter or l.index) < (r.sample.s or r.sample.parameter or r.index)
+            return (l.sample.ordnung or l.sample.s or l.sample.parameter or l.index)
+                < (r.sample.ordnung or r.sample.s or r.sample.parameter or r.index)
         end)
         ab.min, ab.max = nil, nil
         for _, e in ipairs(ab) do
@@ -3146,7 +3667,7 @@ local function drawVerlauf(gc, quelle)
         gc:setColorRGB(color[1], color[2], color[3])
         gc:fillArc(x - 2, y - 2, 4, 4, 0, 360)
         gc:setFont("sansserif", "r", 8)
-        gc:drawString((label ~= "" and (label .. " ") or "") .. formatLabel(quelle.anzeige(e.wert)), x + 4, y - 10)
+        gc:drawString((label ~= "" and (label .. " ") or "") .. (quelle.format or formatLabel)(quelle.anzeige(e.wert)), x + 4, y - 10)
     end
     for _, ab in ipairs(cache.abschnitte) do
         local n = #ab
@@ -3206,7 +3727,9 @@ local function drawLaufrichtung(gc, paths, hovered_segment, korrigiert)
             gc:drawString(text, start_x + 5, start_y - 10)
         end
         for _, item in ipairs(path.items) do
-            if item.p1 and item.p2 and (not hovered_segment or item.edge.index == hovered_segment) then
+            -- Bogen: ein Pfeil je Bogenstueck (auf der mittleren Sehne), nicht auf jeder Sehne
+            if item.p1 and item.p2 and (not hovered_segment or item.edge.index == hovered_segment)
+                and (not item.edge.bogen or item.edge.pfeil) then
                 local mx = (item.p1.u + item.p2.u) / 2
                 local mv = (item.p1.v + item.p2.v) / 2
                 local dx, dv = item.p2.u - item.p1.u, item.p2.v - item.p1.v
@@ -3306,7 +3829,7 @@ function woelb.zeichne(gc)
     local hovered_segment = hover_type == "duenn" and hover_idx or nil
     drawVerlauf(gc, {
         id = wr, key = "woelb", samples = wr.samples, hovered = hovered_segment,
-        wert = function(sm) return sm.ux end, anzeige = function(v) return display_length(v) end,
+        wert = function(sm) return sm.ux end, anzeige = function(v) return display_length(v) end, format = formatKlein,
         titel = "Verwölbung u_x [" .. length_unit .. "]   MT = " .. formatLabel(display_moment(wr.M)) .. " " .. moment_unit
             .. "   G = " .. formatLabel(wr.G) .. " N/mm^2",
         farbe = { 30, 130, 90 },
@@ -3337,6 +3860,127 @@ function woelb.zeichne(gc)
     gc:setFont("sansserif", "r", 8); gc:setColorRGB(60, 60, 60)
     gc:drawString(wr.closed and "geschlossen: Bredt-Anteil - r*theta (Formelsammlung Kap. 6), Pol = Schubmittelpunkt"
         or "offen: u = -theta*Int(r ds) + c um den Schubmittelpunkt (nicht in der Formelsammlung)", 6, platform.window:height() - 12)
+end
+
+-- ===== Traegheitsmomente im gedrehten System (Berechnungsmenue b, 8) =====
+-- Achsen η, ζ um φ gegen die angezeigten Achsen gedreht, φ positiv von y nach z. Jede KOS-Drehung
+-- (0/90/180/270) ist eine reine Drehung, y -> z ist auf dem Bildschirm also immer gegen den
+-- Uhrzeigersinn. Ursprung und Bezug wie die Traegheitsmomente im Ergebnisfeld (FTM-Bezug:
+-- Schwerpunkt oder KOS-Ursprung). Mit I_yz = -Int yz dA (Gross) und η = y cosφ + z sinφ,
+-- ζ = -y sinφ + z cosφ:
+--   I_η  = (I_y+I_z)/2 + (I_y-I_z)/2 cos2φ + I_yz sin2φ
+--   I_ζ  = (I_y+I_z)/2 - (I_y-I_z)/2 cos2φ - I_yz sin2φ
+--   I_ηζ = -(I_y-I_z)/2 sin2φ + I_yz cos2φ
+-- Bei φ = φ* = 1/2 atan2(2 I_yz, I_y - I_z) (wie alpha in berechneSystem) ist I_ηζ = 0, I_η = I_1;
+-- gleiche Formel wie I_η, I_ζ in sigmaEingabe.kennwerte. Gespeichert wird nur φ, die Werte folgen bei
+-- jedem Zeichnen aus system_results (Geometrie, Bezug, Einheiten, KOS-Drehung bleiben aktuell).
+-- Esc (Abbruch) und alles loeschen setzen φ zurueck.
+qsDreh = { step = 0, phi = nil }
+
+-- Traegheitsmomente des Bezugs im angezeigten KOS (I_y, I_z, I_yz) und im gedrehten System, intern mm^4
+function qsDreh.werte(phi_grad)
+    local r = system_results
+    if not r or not phi_grad then return nil end
+    local Iy, Iz, Iyz = inertiaForDisplay(r.IyS, r.IzS, r.IyzS)
+    if ftm_bezug == "kos" then
+        local y, z = coordinatesForDisplay(r.ys, r.zs)
+        Iy, Iz, Iyz = Iy + r.A * z ^ 2, Iz + r.A * y ^ 2, Iyz - r.A * y * z
+    end
+    local p = math.rad(phi_grad)
+    local c2, s2 = math.cos(2 * p), math.sin(2 * p)
+    local m, d = (Iy + Iz) / 2, (Iy - Iz) / 2
+    local w = { eta = m + d * c2 + Iyz * s2, zeta = m - d * c2 - Iyz * s2, etazeta = -d * s2 + Iyz * c2,
+                Iy = Iy, Iz = Iz, Iyz = Iyz,
+                -- Winkel, bei dem I_ηζ = 0 und I_η maximal ist (Hauptachse 1 des Bezugspunkts)
+                phi0 = math.deg(0.5 * math.atan2(2 * Iyz, Iy - Iz)) }
+    -- numerischen Rest (I_ηζ bei φ = φ*, I_ηζ = 1e-13; φ* = -0) als 0 zeigen
+    local skala = math.abs(Iy) + math.abs(Iz) + math.abs(Iyz)
+    for _, k in ipairs({ "eta", "zeta", "etazeta" }) do
+        if math.abs(w[k]) <= 1e-12 * skala then w[k] = 0 end
+    end
+    if math.abs(Iyz) <= 1e-12 * skala then w.phi0 = (Iy >= Iz) and 0 or 90 end
+    return w
+end
+
+function qsDreh.oeffnen()
+    qsMeldung = nil
+    if not system_results then meldung("Kein Querschnitt vorhanden.", "Hinweis", true); return end
+    qsDreh.step, inputText = 1, ""
+    menuOpen, showResults, showTable = false, false, false
+    local a, b = axes()
+    status = "Gedrehtes System: Winkel φ in Grad (von " .. a .. " nach " .. b .. "), dann Enter."
+end
+
+function qsDreh.eingabe()
+    local val = evaluate_input(inputText)
+    if not val then
+        meldung("Ungueltige Eingabe fuer den Winkel φ.", "Eingabe", true)
+        inputText = ""
+        return true
+    end
+    qsDreh.phi, qsDreh.step, inputText = val, 0, ""
+    showResults, showTable, menuOpen = true, false, false
+    -- Ergebnisfeld so weit scrollen, dass der Block (Zeilen 14 bis 18, unter alpha) sichtbar ist;
+    -- das ist hoechstens die Scrollgrenze von on.arrowKey bei der kuerzesten Liste (18 Zeilen)
+    results_scroll_y = math.max(0, 20 + 21 * 16 + 8 - platform.window:height())
+    status = "Gedrehtes System im Ergebnisfeld (E). Esc beendet."
+    return true
+end
+
+-- Zeilen fuer das Ergebnisfeld, Bezug und Einheiten wie die Traegheitsmomente darueber
+function qsDreh.zeilen(lines)
+    local w = qsDreh.werte(qsDreh.phi)
+    if not w then return end
+    local a = axes()
+    local bezug = (ftm_bezug == "kos") and " (KOS)" or ",S"
+    local e = " [" .. unit_label(4) .. "]"
+    table.insert(lines, "--- Gedrehtes System ---")
+    table.insert(lines, string.format("φ = %.4g [°] (%s → η)", qsDreh.phi, a))
+    table.insert(lines, "I_η" .. bezug .. " = " .. formatKlein(display_inertia(w.eta)) .. e)
+    table.insert(lines, "I_ζ" .. bezug .. " = " .. formatKlein(display_inertia(w.zeta)) .. e)
+    table.insert(lines, "I_ηζ" .. bezug .. " = " .. formatKlein(display_inertia(w.etazeta)) .. e)
+end
+
+-- Achsen η, ζ im Bezugspunkt, feste Bildschirmgroesse (70 % der KOS-Achsen), orange
+function qsDreh.zeichneAchsen(gc)
+    local r = system_results
+    if not qsDreh.phi or not r then return end
+    local ou, ov = r.ys, r.zs
+    if ftm_bezug == "kos" then ou, ov = 0, 0 end
+    local x0, y0 = toScreen(ou, ov)
+    local p = math.rad(qsDreh.phi)
+    local L = 0.7 * kos_pixel_length
+    gc:setColorRGB(230, 120, 0)
+    gc:setPen("thin", "smooth")
+    gc:setFont("sansserif", "r", 9)
+    for _, achse in ipairs({ { math.cos(p), math.sin(p), "η" }, { -math.sin(p), math.cos(p), "ζ" } }) do
+        local eu, ev = coordinatesFromDisplay(achse[1], achse[2])
+        local x1, y1 = x0 + L * eu, y0 - L * ev   -- Bildschirm-y nach unten
+        gc:drawLine(x0, y0, x1, y1)
+        gc:drawString(achse[3], x1 + 2, y1 - 9)
+    end
+end
+
+-- Eingabemaske im Stil der Torsions- und Verwoelbungsabfrage
+function qsDreh.zeichneDialog(gc, w, h)
+    local a, b = axes()
+    local left, top, width = 12, 28, math.min(280, w - 24)
+    local field_left, field_width = left + 72, width - 84
+    gc:setColorRGB(255, 255, 255); gc:fillRect(0, 0, w, h)
+    gc:setColorRGB(248, 248, 248); gc:fillRect(left, top, width, 104)
+    gc:setColorRGB(0, 0, 0); gc:drawRect(left, top, width, 104)
+    gc:setFont("sansserif", "b", 10); gc:drawString("Gedrehtes System", left + 8, top + 8)
+    gc:setFont("sansserif", "r", 9); gc:drawString("φ [°]", left + 8, top + 36)
+    gc:drawRect(field_left, top + 28, field_width, 20)
+    gc:drawString(inputText .. "_", field_left + 5, top + 33)
+    gc:setFont("sansserif", "r", 8)
+    gc:drawString("positiv von " .. a .. " nach " .. b .. " (gegen den Uhrzeigersinn)", left + 8, top + 56)
+    local w0 = qsDreh.werte(0)
+    if w0 then
+        gc:drawString(string.format("Hauptachse 1 (%s): φ* = %.4g°", (ftm_bezug == "kos") and "KOS" or "S", w0.phi0),
+            left + 8, top + 70)
+    end
+    gc:drawString("Enter bestaetigen, Esc abbrechen", left + 8, top + 86)
 end
 
 local function drawShearSelector(gc, w, h)
@@ -3572,6 +4216,112 @@ local function drawSigmaResultsTable(gc, w, h)
     gc:clipRect("reset")
 end
 
+-- ===== Spannungseinfaerbung massiver Querschnitte =====
+-- sigma ist linear in (u, v), die Linien gleicher Spannung sind Parallelen zur Nulllinie. Statt eines
+-- Rasters (Treppen am Rand, sichtbare Farbstufen) werden schmale Baender parallel zur Nulllinie exakt
+-- mit dem Umriss jedes Elements geschnitten und als Vieleck gefuellt: glatte Raender, feiner Verlauf
+-- und weniger Zeichenbefehle als das Raster.
+qsFarbe = {}
+
+-- Umriss eines Massivelements als Punktliste { u, v } (Kreis als 96-Eck wie Sektor und Segment)
+function qsFarbe.umriss(elem)
+    local p = elem.points
+    if elem.type == "rect" then
+        return { { u = p[1].u, v = p[1].v }, { u = p[2].u, v = p[1].v }, { u = p[2].u, v = p[2].v }, { u = p[1].u, v = p[2].v } }
+    elseif elem.type == "circle" then
+        local R = math.sqrt((p[2].u - p[1].u)^2 + (p[2].v - p[1].v)^2)
+        local pts = {}
+        for i = 0, 95 do
+            local a = 2 * math.pi * i / 96
+            pts[#pts + 1] = { u = p[1].u + R * math.cos(a), v = p[1].v + R * math.sin(a) }
+        end
+        return pts
+    elseif elem.type == "triangle" or elem.type == "trapezoid" then
+        local pts = {}
+        for i, q in ipairs(p) do pts[i] = { u = q.u, v = q.v } end
+        return pts
+    elseif elem.type == "massiv_linie" or elem.type == "sector" or elem.type == "segment" then
+        return massiv_outline_polygon(elem)
+    end
+    return {}
+end
+
+-- Teil des Vielecks mit a*u + b*v + c >= 0 (Sutherland-Hodgman an einer Geraden)
+function qsFarbe.schneide(poly, a, b, c)
+    local aus, n = {}, #poly
+    for i = 1, n do
+        local P, Q = poly[i], poly[i % n + 1]
+        local fp, fq = a * P.u + b * P.v + c, a * Q.u + b * Q.v + c
+        if fp >= 0 then aus[#aus + 1] = P end
+        if (fp >= 0) ~= (fq >= 0) then
+            local t = fp / (fp - fq)
+            aus[#aus + 1] = { u = P.u + t * (Q.u - P.u), v = P.v + t * (Q.v - P.v) }
+        end
+    end
+    return aus
+end
+
+function qsFarbe.fuelle(gc, poly, bild)
+    if #poly < 3 then return end
+    local q = {}
+    for _, P in ipairs(poly) do
+        local x, y = bild(P.u, P.v)
+        q[#q + 1] = x; q[#q + 1] = y
+    end
+    gc:fillPolygon(q)
+end
+
+-- Alle Massivelemente in der Reihenfolge der Eingabe einfaerben (Loch weiss, spaetere Elemente
+-- liegen oben, wie beim frueheren Raster). stress(u, v) linear, farbe(sigma) -> r, g, b,
+-- bild(u, v) -> Bildschirm, px = Pixel je Laengeneinheit. Baender etwa 3 Pixel breit, Grenzen bei
+-- Vielfachen der Bandbreite, damit die Nulllinie immer eine Bandgrenze ist.
+function qsFarbe.zeichne(gc, stress, farbe, bild, px)
+    local s0 = stress(0, 0)
+    local gu, gv = stress(1, 0) - s0, stress(0, 1) - s0
+    local g = math.sqrt(gu^2 + gv^2)
+    local smin, smax = math.huge, -math.huge
+    for _, elem in ipairs(massiv_elemente) do
+        if not elem.is_hole then
+            for _, P in ipairs(qsFarbe.umriss(elem)) do
+                local s = stress(P.u, P.v)
+                smin, smax = math.min(smin, s), math.max(smax, s)
+            end
+        end
+    end
+    if smin > smax then return end
+    -- Ausdehnung quer zur Nulllinie in Pixeln; ohne Gradient (nur N) eine Farbe
+    local hoehe = (g > 0) and (smax - smin) / g * px or 0
+    local ds = (hoehe > 1) and (smax - smin) / math.min(160, math.max(1, math.ceil(hoehe / 3))) or nil
+    -- ein halbes Pixel Ueberlappung, damit zwischen den Baendern keine weissen Haarlinien bleiben
+    local ueber = ds and 0.6 * g / px or 0
+    for _, elem in ipairs(massiv_elemente) do
+        local poly = qsFarbe.umriss(elem)
+        if elem.is_hole then
+            gc:setColorRGB(255, 255, 255)
+            qsFarbe.fuelle(gc, poly, bild)
+        elseif not ds then
+            gc:setColorRGB(farbe((smin + smax) / 2))
+            qsFarbe.fuelle(gc, poly, bild)
+        else
+            local emin, emax = math.huge, -math.huge
+            for _, P in ipairs(poly) do
+                local s = stress(P.u, P.v)
+                emin, emax = math.min(emin, s), math.max(emax, s)
+            end
+            for k = math.floor(emin / ds), math.ceil(emax / ds) - 1 do
+                local a, b = k * ds, (k + 1) * ds
+                -- sigma >= a und sigma <= b, je um die Ueberlappung erweitert
+                local teil = qsFarbe.schneide(poly, gu, gv, s0 - a + ueber)
+                teil = qsFarbe.schneide(teil, -gu, -gv, b + ueber - s0)
+                if #teil >= 3 then
+                    gc:setColorRGB(farbe((a + b) / 2))
+                    qsFarbe.fuelle(gc, teil, bild)
+                end
+            end
+        end
+    end
+end
+
 local function drawSigmaCrossSection(gc, w, h)
     if not sigma_results then return end
 
@@ -3604,8 +4354,6 @@ local function drawSigmaCrossSection(gc, w, h)
     local section_width, section_height = span_u * factor, span_v * factor
     local section_left = draw_left + (draw_width - section_width) / 2
     local section_top = draw_top + (draw_height - section_height) / 2
-    local columns, rows = 28, 22
-    local cell_width, cell_height = section_width / columns, section_height / rows
     local denominator = r.Iy * r.Iz - r.Iyz^2
 
     local function screen(u, v)
@@ -3643,23 +4391,7 @@ local function drawSigmaCrossSection(gc, w, h)
     gc:fillRect(left + 76, top + 13, 9, 8)
     gc:setColorRGB(0, 0, 0)
 
-    for row = 0, rows - 1 do
-        for column = 0, columns - 1 do
-            local u = min_u + (column + 0.5) * span_u / columns
-            local v = max_v - (row + 0.5) * span_v / rows
-            local inside = false
-            for _, elem in ipairs(massiv_elemente) do
-                if is_point_inside(elem, u, v) then
-                    inside = not elem.is_hole
-                end
-            end
-            if inside then
-                local sr, sg, sb = color(stress(u, v))
-                gc:setColorRGB(sr, sg, sb)
-                gc:fillRect(section_left + column * cell_width, section_top + row * cell_height, cell_width + 1, cell_height + 1)
-            end
-        end
-    end
+    qsFarbe.zeichne(gc, stress, color, screen, factor)
 
     local slope_u = -((r.Mz_Nmm * r.Iy - r.My_Nmm * r.Iyz) / denominator)
     local slope_v = (r.My_Nmm * r.Iz - r.Mz_Nmm * r.Iyz) / denominator
@@ -3795,30 +4527,7 @@ local function drawSigmaOverlay(gc, w, h)
 
     local span_u = math.max(max_u - min_u, 1e-9)
     local span_v = math.max(max_v - min_v, 1e-9)
-    local columns = math.max(12, math.min(60, math.floor(span_u * scale / 8)))
-    local rows = math.max(12, math.min(60, math.floor(span_v * scale / 8)))
-    local du, dv = span_u / columns, span_v / rows
-
-    for row = 0, rows - 1 do
-        for column = 0, columns - 1 do
-            local u = min_u + (column + 0.5) * du
-            local v = min_v + (row + 0.5) * dv
-            local section_state = 0
-            for _, elem in ipairs(massiv_elemente) do
-                if is_point_inside(elem, u, v) then
-                    section_state = elem.is_hole and -1 or 1
-                end
-            end
-            if section_state ~= 0 then
-                local x1, y1 = toScreen(min_u + column * du, min_v + row * dv)
-                local x2, y2 = toScreen(min_u + (column + 1) * du, min_v + (row + 1) * dv)
-                local sr, sg, sb = 255, 255, 255
-                if section_state > 0 then sr, sg, sb = stress_color(stress(u, v)) end
-                gc:setColorRGB(sr, sg, sb)
-                gc:fillRect(math.min(x1, x2), math.min(y1, y2), math.abs(x2 - x1) + 1, math.abs(y2 - y1) + 1)
-            end
-        end
-    end
+    qsFarbe.zeichne(gc, stress, stress_color, toScreen, scale)
 
     gc:setColorRGB(40, 40, 40)
     gc:setPen("thin", "smooth")
@@ -3976,9 +4685,10 @@ local function buildMenuItems()
                 "3. KOS entlang " .. b .. " verschieben (Δ" .. b .. " in " .. length_unit .. ": Eingabe)",
                 "4. FTM-Bezug (" .. (ftm_bezug == "kos" and "KOS-Ursprung" or "Schwerpunkt") .. ")",
                 "5. Rasterpunkte (" .. ((rasterPunkte == 0) and "Keine" or ((rasterPunkte == 2) and "Dick" or "Normal")) .. ")",
-                "6. < Zurueck"}
+                "6. Bemassung (" .. (({ [0] = "Aus", "An", "mit Schwerpunkt" })[zeigeBemassung or 1] or "An") .. ")",
+                "7. < Zurueck"}
     elseif menuPage == 5 then
-        return {"1. Querschnittswerte", "2. Einzelwerte-Tabelle", "3. σx-Berechnung", "4. Kernflaeche", "5. Schubspannung", "6. Schubmittelpunkt", "7. Verwölbung", "8. Schliessen"}
+        return {"1. Querschnittswerte", "2. Einzelwerte-Tabelle", "3. σx-Berechnung", "4. Kernflaeche", "5. Schubspannung", "6. Schubmittelpunkt", "7. Verwölbung", "8. Gedrehtes System (I_η, I_ζ)", "9. Schliessen"}
     elseif menuPage == 8 then
         return {"1. Äussere Belastungen hinzufügen", "2. Schliessen"}
     elseif menuPage == 6 then
@@ -4636,6 +5346,87 @@ local function drawKern(gc, w, h)
     end
 end
 
+-- Bemassung wie im Tragwerksskript: eine Masskette unter dem Querschnitt (Abstaende in u, waagerecht) und
+-- eine links daneben (in v, senkrecht) zwischen allen Ecken, Endpunkten, Mittelpunkten und Randpunkten der
+-- Elemente (duennwandig: Mittellinie), Werte in der eingestellten Laengeneinheit. zeigeBemassung = 2: der
+-- Schwerpunkt kommt als violette Marke S dazu. Aus in den Ansichten, die selbst ueber den Querschnitt
+-- zeichnen (Schub, Verwoelbung, sigma, Kern). Global: on.paint hat kaum freie Upvalues.
+function zeichneBemassungQS(gc, w, h)
+    if (zeigeBemassung or 0) == 0 or shear_profile_visible or woelb.visible or sigma_results or (kernMode or 0) > 0 then return end
+    local us, vs = {}, {}
+    local function dazu(u, v) us[#us + 1] = u; vs[#vs + 1] = v end
+    local function element(e)
+        local typ, pt = e.type, e.points or {}
+        if typ == "massiv_linie" then
+            for _, q in ipairs(massiv_outline_polygon(e)) do dazu(q.u, q.v) end
+            return
+        end
+        if typ == "circle" or typ == "duenn_kreis" then
+            dazu(pt[1].u, pt[1].v)
+        elseif typ == "sector" or typ == "segment" or typ == "duenn_kreis_bogen" then
+            -- Bogenanfang P2, Bogenende in Richtung P3 auf dem Radius, Mittelpunkt (nicht beim Kreisabschnitt)
+            local C = pt[1]
+            local R = math.sqrt((pt[2].u - C.u)^2 + (pt[2].v - C.v)^2)
+            local a2 = math.atan2(pt[3].v - C.v, pt[3].u - C.u)
+            dazu(pt[2].u, pt[2].v)
+            dazu(C.u + R * math.cos(a2), C.v + R * math.sin(a2))
+            if typ ~= "segment" then dazu(C.u, C.v) end
+        else
+            for _, q in ipairs(pt) do dazu(q.u, q.v) end   -- Rechteck, Dreieck, Viereck, duenne Linie
+        end
+        if typ == "circle" or typ == "duenn_kreis" or typ == "sector" or typ == "segment" or typ == "duenn_kreis_bogen" then
+            local a, b, c, d = getBoundingBox(e)   -- aeusserste Punkte des Bogens
+            if a then dazu(a, c); dazu(b, d) end
+        end
+    end
+    for _, e in ipairs(massiv_elemente) do element(e) end
+    for _, e in ipairs(duenn_elemente) do element(e) end
+    if #us < 2 then return end
+    local su, sv = nil, nil
+    if zeigeBemassung == 2 and system_results then su, sv = system_results.ys, system_results.zs end
+    -- Bildschirmlage der Ketten: unter dem tiefsten bzw. links vom linkesten Punkt
+    local unten, links = -1e9, 1e9
+    for j = 1, #us do
+        local x, y = toScreen(us[j], vs[j])
+        unten, links = math.max(unten, y), math.min(links, x)
+    end
+    local function kette(werte, s0, waagerecht)
+        if s0 then werte[#werte + 1] = s0 end
+        table.sort(werte)
+        local r = {}
+        for _, x in ipairs(werte) do if #r == 0 or x - r[#r] > 1e-6 then r[#r + 1] = x end end
+        if #r < 2 then return end
+        local function bild(x) if waagerecht then return (toScreen(x, 0)) end return select(2, toScreen(0, x)) end
+        local lage = waagerecht and math.min(unten + 38, h - 12) or math.max(links - 30, 15)
+        gc:setPen("thin", "smooth")
+        gc:setColorRGB(100, 150, 100)
+        if waagerecht then gc:drawLine(bild(r[1]), lage, bild(r[#r]), lage) else gc:drawLine(lage, bild(r[1]), lage, bild(r[#r])) end
+        gc:setFont("sansserif", "r", 8)
+        for j, x in ipairs(r) do
+            local a = bild(x)
+            local schwer = s0 and math.abs(x - s0) <= 1e-6
+            if schwer then gc:setColorRGB(150, 50, 200) else gc:setColorRGB(100, 150, 100) end
+            if waagerecht then gc:drawLine(a - 4, lage + 4, a + 4, lage - 4) else gc:drawLine(lage - 4, a + 4, lage + 4, a - 4) end
+            if schwer then
+                if waagerecht then gc:drawString("S", a - 3, lage + 3) else gc:drawString("S", lage + 5, a - 6) end
+            end
+            gc:setColorRGB(100, 150, 100)
+            if j < #r then
+                local b = bild(r[j + 1])
+                local text = string.format("%.4g", display_length(r[j + 1] - x))
+                local tw = gc:getStringWidth(text)
+                -- zu kurze Abschnitte ohne Zahl, sonst ueberlappen die Beschriftungen
+                if math.abs(b - a) >= tw + 4 or not waagerecht then
+                    if waagerecht then gc:drawString(text, (a + b) / 2 - tw / 2, lage - 14)
+                    elseif math.abs(b - a) >= 12 then gc:drawString(text, lage - tw - 6, (a + b) / 2 - 6) end
+                end
+            end
+        end
+    end
+    kette(us, su, true)
+    kette(vs, sv, false)
+end
+
 function on.paint(gc)
     local w, h = platform.window:width(), platform.window:height()
     
@@ -4651,26 +5442,16 @@ function on.paint(gc)
         end
         return
     end
-    if sigma_input_step > 0 then
-        gc:setColorRGB(255, 255, 255)
-        gc:fillRect(0, 0, w, h)
-        drawSigmaInput(gc, w, h)
-        return
-    end
-    if shear_input_step > 0 then
-        gc:setColorRGB(255, 255, 255)
-        gc:fillRect(0, 0, w, h)
-        drawShearInput(gc, w, h)
-        return
-    end
-    if torsion_input_step > 0 then
+    -- Eingabemasken (sigma, Schub, Torsion, Verwoelbung, gedrehtes System): weisse Flaeche, Maske und
+    -- darueber eine offene Meldung. Frueher kehrte on.paint vor der Meldungsbox zurueck: "Ungueltige
+    -- Eingabe" blieb unsichtbar, solange die Maske offen war.
+    local maske = (sigma_input_step > 0 and drawSigmaInput) or (shear_input_step > 0 and drawShearInput)
+        or (torsion_input_step > 0 and drawTorsionInput) or (woelb.step > 0 and woelb.zeichneDialog)
+        or (qsDreh.step > 0 and qsDreh.zeichneDialog)
+    if maske then
         gc:setColorRGB(255, 255, 255); gc:fillRect(0, 0, w, h)
-        drawTorsionInput(gc, w, h)
-        return
-    end
-    if woelb.step > 0 then
-        gc:setColorRGB(255, 255, 255); gc:fillRect(0, 0, w, h)
-        woelb.zeichneDialog(gc, w, h)
+        maske(gc, w, h)
+        if qsMeldung then zeichneQsMeldung(gc, w, h) end
         return
     end
     gc:setColorRGB(255, 255, 255)
@@ -4783,6 +5564,7 @@ function on.paint(gc)
         end
     end
 
+    zeichneBemassungQS(gc, w, h)
     drawShearProfile(gc)
     woelb.zeichne(gc)
 
@@ -4804,7 +5586,9 @@ function on.paint(gc)
     if not shear_profile_visible and not woelb.visible then for i, kraft in ipairs(kraefte) do
         local is_sel = (selected_type == "kraft" and selected_idx == i)
         local is_hov = (hover_type == "kraft" and hover_idx == i)
-        gc:setColorRGB(is_sel and 255 or (is_hov and 150 or 0), 0, is_sel and 0 or (is_hov and 250 or 255)) 
+        -- Kraefte immer rot, unter dem Zeiger bzw. ausgewaehlt violett und etwas dicker
+        if is_sel or is_hov then gc:setColorRGB(150, 0, 250); gc:setPen("medium", "smooth")
+        else gc:setColorRGB(220, 0, 0); gc:setPen("thin", "smooth") end
         local sx, sy = toScreen(kraft.u, kraft.v)
         
         if math.abs(kraft.fc) > 1e-9 then
@@ -4839,7 +5623,8 @@ function on.paint(gc)
             gc:drawString("K" .. i, sx + 5, sy - 15)
         end
     end end
-    
+    gc:setPen("thin", "smooth")
+
     -- Draw Pending
     gc:setColorRGB(255, 100, 0)
     for i, p in ipairs(pending) do
@@ -5030,17 +5815,17 @@ function on.charIn(c)
     if c == "-" or c == "?" or c == string.char(226, 136, 146) or c == string.char(226, 129, 187) or c == string.char(173) or c == string.char(226, 128, 147) or c == "-" or c == "-" then c = "-" end
     c = string.lower(c)
     if sigma_input_step > 0 then
-        if c:match("[%w%.,%-%+%*/%(%)]") then inputText = inputText .. c end
+        inputText = inputText .. qsEingabeZeichen(c)
         platform.window:invalidate()
         return
     end
-    if shear_input_step > 0 or torsion_input_step > 0 or woelb.step > 0 then
-        if c:match("[%w%.,%-%+%*/%(%)]") then inputText = inputText .. c end
+    if shear_input_step > 0 or torsion_input_step > 0 or woelb.step > 0 or qsDreh.step > 0 then
+        inputText = inputText .. qsEingabeZeichen(c)
         platform.window:invalidate()
         return
     end
     if inputMode then
-        if c:match("[%w%.,%-%+%*/%(%)]") then inputText = inputText .. c end
+        inputText = inputText .. qsEingabeZeichen(c)
         platform.window:invalidate()
         return
     end
@@ -5075,7 +5860,7 @@ function on.charIn(c)
 
     if menuOpen and menuPage ~= 3 then
         local menu_number = tonumber(c)
-        local menu_count = menuPage == 1 and 9 or menuPage == 2 and 5 or menuPage == 5 and 8 or menuPage == 6 and 4 or menuPage == 8 and 2 or menuPage == 9 and 6 or menuPage == 10 and 8 or menuPage == 4 and 10 or 6
+        local menu_count = menuPage == 1 and 9 or menuPage == 2 and 5 or menuPage == 5 and 9 or menuPage == 6 and 4 or menuPage == 8 and 2 or menuPage == 9 and 7 or menuPage == 10 and 8 or menuPage == 4 and 10 or 6
         if menu_number and menu_number >= 1 and menu_number <= menu_count then
             menuRow = menu_number
             on.enterKey()
@@ -5107,13 +5892,11 @@ function on.charIn(c)
         menuOpen = false
         showResults = sigma_results ~= nil and not showTable
     elseif c == "v" then
-        if woelb.visible then
-            meldung("V gehoert zur Schubspannungsansicht. Esc schliesst die Verwoelbung.", "Hinweis")
-        elseif shear_results then
+        if shear_results and not woelb.visible then
             shear_selector_open = true
             status = "Schubverlauf waehlen: 0 bis 9. Esc schliesst."
         else
-            meldung("V ist nur im Schubspannungsmodus verfuegbar.", "Hinweis")
+            meldung(qsHinweis.vTaste(), "Hinweis")   -- ein Text fuer alle Faelle, in denen V nicht geht
         end
     elseif shear_selector_open and (c == "0" or c == "1" or c == "2" or c == "3" or c == "4" or c == "5" or c == "6" or c == "7" or c == "8" or c == "9") then
         local choice = c == "0" and 10 or tonumber(c)
@@ -5176,7 +5959,9 @@ function on.arrowKey(k)
         return
     end
     if showResults and not sigma_results then
-        local max_scroll = math.max(0, 20 + (15 + 4) * 16 - platform.window:height())
+        -- Grenze aus der Hoehe, die drawSpreadsheet zuletzt gezeichnet hat (Schub, Verwoelbung, Torsion
+        -- haengen Zeilen an; vorher fest 19 Zeilen, dann war das Ende nicht erreichbar)
+        local max_scroll = math.max(0, (ergebnisHoehe or (20 + 19 * 16)) - platform.window:height() + 8)
         if k == "up" then results_scroll_y = math.max(0, results_scroll_y - 20)
         elseif k == "down" then results_scroll_y = math.min(max_scroll, results_scroll_y + 20)
         end
@@ -5198,10 +5983,10 @@ function on.arrowKey(k)
         local n = 1
         if menuPage == 1 then n = 9
         elseif menuPage == 2 then n = 5
-        elseif menuPage == 5 then n = 8
+        elseif menuPage == 5 then n = 9
         elseif menuPage == 6 then n = 4
         elseif menuPage == 8 then n = 2
-        elseif menuPage == 9 then n = 6
+        elseif menuPage == 9 then n = 7
         elseif menuPage == 10 then n = 8
         elseif menuPage == 4 then n = 10
         elseif menuPage == 3 then
@@ -5364,7 +6149,8 @@ local function enterMenuAction()
             menuOpen = false
             status = show_shear_center and "Schubmittelpunkt angezeigt. T: Momententabelle." or "Schubmittelpunkt ausgeblendet."
         elseif menuRow == 7 then woelb.oeffnen()
-        elseif menuRow == 8 then menuOpen = false end
+        elseif menuRow == 8 then qsDreh.oeffnen()
+        elseif menuRow == 9 then menuOpen = false end
     elseif menuPage == 8 then
         if menuRow == 1 then
             shear_external_input = true
@@ -5413,7 +6199,8 @@ local function enterMenuAction()
             ftm_bezug = (ftm_bezug == "kos") and "schwerpunkt" or "kos"
             status = "Traegheitsmomente bezogen auf " .. (ftm_bezug == "kos" and "den KOS-Ursprung" or "den Schwerpunkt")
         elseif menuRow == 5 then rasterPunkte = ((rasterPunkte or 1) + 1) % 3
-        elseif menuRow == 6 then menuPage, menuRow = 4, 1 end
+        elseif menuRow == 6 then zeigeBemassung = ((zeigeBemassung or 1) + 1) % 3
+        elseif menuRow == 7 then menuPage, menuRow = 4, 1 end
     elseif menuPage == 3 then
         local elem = selected_type == "massiv" and massiv_elemente[selected_idx] or selected_type == "duenn" and duenn_elemente[selected_idx] or kraefte[selected_idx]
         if not elem then
@@ -5445,6 +6232,7 @@ function on.enterKey()
     if shear_input_step > 0 then enterShearInput(); return end
     if torsion_input_step > 0 then enterTorsionInput(); platform.window:invalidate(); return end
     if woelb.step > 0 then woelb.eingabe(); return end
+    if qsDreh.step > 0 then qsDreh.eingabe(); platform.window:invalidate(); return end
     -- Wie im Tragwerksskript: Hovern genuegt, vorher anklicken ist nicht noetig.
     -- Liegt der Zeiger auf einem Objekt, gilt dieses; sonst das zuletzt ausgewaehlte.
     if not menuOpen and mode == "idle" and (hover_idx or selected_idx) then
@@ -5482,6 +6270,13 @@ function on.escapeKey()
         platform.window:invalidate()
         return
     end
+    if qsDreh.step > 0 then
+        -- Winkelabfrage fuer das gedrehte System abbrechen (ein schon gerechnetes System bleibt)
+        qsDreh.step, inputText = 0, ""
+        status = "Eingabe abgebrochen."
+        platform.window:invalidate()
+        return
+    end
     if woelb.step > 0 or woelb.visible then
         -- Verwoelbung schliessen: das dort eingegebene MT gilt nur in dieser Ansicht
         woelb.step, woelb.visible, woelb.results = 0, false, nil
@@ -5499,6 +6294,7 @@ function on.escapeKey()
     show_shear_center, show_shear_moment_table, shear_moment_table = false, false, nil
     torsion_input_step, torsion_M, torsion_results = 0, nil, nil
     woelb.step, woelb.M, woelb.results, woelb.visible = 0, nil, nil, false
+    qsDreh.step, qsDreh.phi = 0, nil
     shear_profile_visible, shear_hover_index, shear_view_mode, shear_selector_open = false, nil, 0, false
     sigma_results = nil
     sigma_oblique = false
@@ -5514,13 +6310,72 @@ function on.escapeKey()
     platform.window:invalidate()
 end
 
-function on.backspaceKey()
-    if escape_clear_pending then
-        escape_clear_pending = false
-        on.clearKey()
+-- ===== Del: Element unter dem Zeiger loeschen =====
+-- Wie im Tragwerksskript loescht Del das hervorgehobene Objekt (Massivelement, Loch, duennwandiges
+-- Element, Kreis, Bogen, Kraft). Auf dem Rechner loest die Taste del on.backspaceKey aus, deshalb sitzt
+-- das hier (on.deleteKey ruft dasselbe). Frueher verschwand das zuletzt gezeichnete Element, auch wenn
+-- der Zeiger woanders stand. Ohne Objekt unter dem Zeiger loescht Del jetzt nichts und sagt, wie es
+-- geht: ein Rueckfall auf "das zuletzt gezeichnete" wuerde wieder etwas Unsichtbares entfernen.
+-- Nach Esc (escape_clear_pending) und ohne Hover fragt Del wie bisher, ob alles geloescht werden soll.
+qsLoeschen = {}
+function qsLoeschen.unterZeiger()
+    local nach_esc = escape_clear_pending
+    escape_clear_pending = false
+    if menuOpen or showTable then
+        meldung("Del loescht das Element unter dem Zeiger, nicht im offenen Menue bzw. in der Tabelle. Esc (Menue) "
+            .. "bzw. t (Tabelle) schliesst, im Elementmenue gibt es auch \"Loeschen\".", "Hinweis")
         return
     end
-    if shear_input_step > 0 or torsion_input_step > 0 or woelb.step > 0 or sigma_input_step > 0 then
+    if mode ~= "idle" then
+        meldung("Beim Zeichnen nimmt Del nur gesetzte Punkte zurueck. Esc beendet das Zeichnen, danach "
+            .. "Zeiger auf das Element und Del.", "Hinweis")
+        return
+    end
+    local typ, idx = hover_type, hover_idx
+    local liste = (typ == "massiv" and massiv_elemente) or (typ == "duenn" and duenn_elemente)
+        or (typ == "kraft" and kraefte) or nil
+    if not (liste and idx and liste[idx]) then
+        if nach_esc then on.clearKey(); return end
+        meldung("Del loescht das Element unter dem Zeiger: Zeiger auf ein Element oder eine Kraft setzen "
+            .. "(es wird hervorgehoben), dann Del. Alles loeschen: ctrl+Del oder c.", "Hinweis")
+        return
+    end
+    local elem = table.remove(liste, idx)
+    hover_type, hover_idx = nil, nil
+    if selected_type == typ and selected_idx then
+        if selected_idx == idx then selected_type, selected_idx = nil, nil
+        elseif selected_idx > idx then selected_idx = selected_idx - 1 end
+    end
+    -- Schubverlauf gehoert zur alten Geometrie (Spannungen und Verwoelbung setzt berechneSystem zurueck)
+    shear_results, shear_profile_visible, shear_selector_open = nil, false, false
+    show_shear_moment_table, shear_moment_table = false, nil
+    berechneSystem()
+    status = (typ == "kraft" and "Kraft K" or (typ == "duenn" and "Element D" or "Element M")) .. idx .. " geloescht."
+    -- Ein Loch ohne umgebendes Element zieht weiter Flaeche ab: darauf hinweisen
+    if typ == "massiv" and not elem.is_hole then
+        for _, loch in ipairs(massiv_elemente) do
+            if loch.is_hole then
+                local drin = false
+                for _, e in ipairs(massiv_elemente) do
+                    if not e.is_hole and is_point_inside(e, loch.ys or 0, loch.zs or 0) then drin = true; break end
+                end
+                if not drin then
+                    meldung("Ein Loch liegt jetzt in keinem Element mehr und zieht weiter Flaeche ab. Loescht es "
+                        .. "ebenfalls (Zeiger darauf, Del) oder schaltet es im Elementmenue auf positiv.", "Hinweis")
+                    break
+                end
+            end
+        end
+    end
+end
+
+-- Del (Rechner: on.backspaceKey): in Eingaben ein Zeichen, beim Zeichnen den letzten Punkt, sonst das
+-- Element unter dem Zeiger (qsLoeschen.unterZeiger). Waehrend der Rueckfrage "alles loeschen" nichts.
+-- Frueher kam der Weg Esc + Del vor allem anderen: nach einem Esc leerte Del dann kein Eingabefeld mehr,
+-- sondern fragte nach "alles loeschen".
+function on.backspaceKey()
+    if qsLoeschFrage then return end
+    if shear_input_step > 0 or torsion_input_step > 0 or woelb.step > 0 or sigma_input_step > 0 or qsDreh.step > 0 then
         inputText = inputText:sub(1, -2)
     elseif inputMode then
         inputText = inputText:sub(1, -2)
@@ -5528,20 +6383,12 @@ function on.backspaceKey()
         table.remove(pending)
         status = "Letzten Punkt zurueckgenommen."
     else
-        -- Loesche das letzte Element, je nachdem was gezeichnet wurde
-        if #duenn_elemente > 0 then
-            table.remove(duenn_elemente)
-            berechneSystem()
-            status = "Letztes duennwandiges Segment geloescht."
-        elseif #massiv_elemente > 0 then
-            table.remove(massiv_elemente)
-            berechneSystem()
-            status = "Letztes Massiv-Element geloescht."
-        end
+        qsLoeschen.unterZeiger()
     end
     platform.window:invalidate()
 end
 
+-- Entf-Taste der Computersoftware: wie del
 function on.deleteKey()
     on.backspaceKey()
 end

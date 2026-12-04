@@ -6,7 +6,7 @@
 Vorab will ich erwähnen, dass Teile dieses Abschnitts nicht meine eigene Arbeit sind. Gerade wenn
 es darum geht, das Programm effizient und robust zu schreiben, oder wenn sich das Skript Methoden der
 weiterführenden Mathematik bzw.\ Numerik bedient, stammen Ideen von KI, z.\,B.\ die
-$LDL^T$-Zerlegung (ich bin selbst erst im 2.~Semester, deswegen halten sich meine mathematischen
+$\mathbf L\mathbf D\mathbf L^T$-Zerlegung (ich bin selbst erst im 2.~Semester, deswegen halten sich meine mathematischen
 Kenntnisse noch in Grenzen). Das gilt übrigens auch für große Teile der Umsetzung. Aus diesem Grund
 halte ich die Erklärungen zu diesen Aspekten hier etwas kürzer.
 
@@ -26,7 +26,13 @@ Ein paar Konventionen, die überall gelten:
         Tangente $\vec t = (\Delta x, \Delta y)/L$ und die Normale $\vec n = (-\Delta y, \Delta x)/L$.
         Die Schnittgrößen folgen der TM1-Konvention mit gestrichelter Faser auf der Seite von
         $\vec n$.
-  \item Im \textbf{Querschnittsskript} gilt die Konvention aus dem Gross (TM2):
+  \item Matrizen sind fett und groß ($\mathbf K$, $\mathbf T$), Spaltenvektoren fett und klein
+        ($\mathbf u$, $\mathbf f$), ihre Einträge normal ($u_j$, $K_{ij}$). Die Stabsteifigkeit im
+        lokalen System heißt $\bar{\mathbf K}$ wie in der FEM-Formelsammlung \cite{fs} (in der
+        WGV-Formelsammlung $\mathbf k^l$), der Lastvektor $\mathbf f$. Geometrische Vektoren in der
+        Ebene wie $\vec t$, $\vec n$ oder eine Knotenverschiebung $\vec U$ behalten den Pfeil.
+  \item Im \textbf{Querschnittsskript} gilt die Konvention aus dem Gross (Gross, Hauger, Schröder,
+        Wall: \emph{Technische Mechanik~2: Elastostatik} \cite{gross2}):
         $I_y = \int z^2\,dA$, $I_z = \int y^2\,dA$ und $I_{yz} = -\int yz\,dA$, also mit Minus.
 \end{itemize}
 
@@ -42,14 +48,15 @@ Kräfte.
 einem ungedrehten Lager ist $\xi = x$ und $\eta = y$, bei einem gedrehten Lager zeigen sie in die
 Lagerrichtungen. Ein Lager \emph{streicht} einfach den gehaltenen Freiheitsgrad.
 
-\textbf{Stabsteifigkeit:} Für jeden Stab steht die bekannte $6 \times 6$-Matrix aus $EA/L$,
+\textbf{Stabsteifigkeit:} Für jeden Stab steht die bekannte $6 \times 6$-Matrix $\bar{\mathbf K}$ aus $EA/L$,
 $12EI/L^3$, $6EI/L^2$, $4EI/L$ und $2EI/L$. Sie verknüpft die sechs Endverschiebungen
 $(u_a, w_a, \varphi_a, u_b, w_b, \varphi_b)$ im lokalen System des Stabes mit den sechs
 Endkräften. Zwei Drehungen bringen sie ins globale System: die Stabrichtung und (bei einem
 gedrehten Lager) die Lagerrichtung,
 \[
-  K_e = T_K\,T^T\,k\,T\,T_K^T .
+  \mathbf K_e = \mathbf T_K\,\mathbf T^T\,\bar{\mathbf K}\,\mathbf T\,\mathbf T_K^T
 \]
+(was lokal und was global ist, steht in Abschnitt~\ref{sec:mathe-lokal-global}).
 So ist ein gedrehtes Lager kein Sonderfall, sondern nur eine andere Basis am Knoten. Matrix,
 Transformation und Drehrichtungen sind dieselben wie in der WGV-Formelsammlung aus Statik, die
 FEM-Formelsammlung hat dieselben Elemente, zählt die Querrichtung aber nach oben. Die
@@ -58,30 +65,124 @@ Unterschiede stehen in Abschnitt~\ref{sec:wgv-vorzeichen}.
 \textbf{Lasten:} Knotenlasten gehen direkt in den Lastvektor (vorher um den Lastwinkel gedreht).
 Streckenlasten gehen als Festeinspannkräfte ein. Das sind die Endkräfte, die ein
 beidseitig eingespannter Stab unter der Last hätte, z.\,B.\ $\mp qL/2$ und $\pm qL^2/12$ bei
-Gleichlast (die Volleinspannmomente aus Tafel~A9 der Formelsammlung, mit denselben Vorzeichen).
+Gleichlast (die Volleinspannmomente aus Tafel~A9 der WGV-Formelsammlung \cite{fs}, mit denselben Vorzeichen).
 Im Gesamtsystem stehen sie mit umgekehrtem Vorzeichen, also als Knotenersatzlasten. Für Trapezlasten stehen die entsprechenden Formeln im Code, Lastfunktionen wie
 \code{x\^{}2} integriert das Programm mit den Hermite-Formfunktionen
 $N_1 = 1 - 3\xi^2 + 2\xi^3$, $N_2 = L(\xi - 2\xi^2 + \xi^3)$ usw.\ (arbeitsäquivalente
-Knotenlasten, Abschnitt~\ref{sec:mathe-festeinspann}). Temperatur wirkt wie eine Last $EA\,\varepsilon_T$ bzw.\ $EI\,\kappa_T$ an den
+Knotenlasten, Abschnitt~\ref{sec:mathe-festeinspann}, wie in jeder FEM-Einführung, z.\,B.\ Hahn, Reck:
+\emph{Kompaktkurs Finite Elemente für Einsteiger} \cite{hahn}). Temperatur wirkt wie eine Last $EA\,\varepsilon_T$ bzw.\ $EI\,\kappa_T$ an den
 Stabenden. Globale Linienlasten $p_X(x)$, $p_Y(x)$ werden vorher in Quer- und Längsanteil zerlegt,
 bei einer projizierten Last ist $x$ die globale Koordinate ab dem Stabanfang, $x_{global} = f\,x$
 mit dem Projektionsfaktor $f = |\Delta y|/L$ bzw.\ $|\Delta x|/L$, und je Stablänge wirkt
 $f\,p(f\,x)$.
 
-\textbf{Lösen:} Das Gesamtsystem $K\,u = F$ wird mit einer $LDL^T$-Zerlegung gelöst. Wird dabei
+\textbf{Lösen:} Das Gesamtsystem $\mathbf K\,\mathbf u = \mathbf f$ wird mit einer $\mathbf L\mathbf D\mathbf L^T$-Zerlegung gelöst
+(eine Variante der Cholesky-Zerlegung für symmetrische Matrizen, siehe z.\,B.\ Dahmen, Reusken:
+\emph{Numerik für Ingenieure und Naturwissenschaftler} \cite{dahmen}). Wird dabei
 ein Diagonalelement $D_j$ (fast) null, fehlt dem System in dieser Richtung jede Steifigkeit. Es
 ist ein Mechanismus, und ihr bekommt \emph{System ist kinematisch!}.
 
 \textbf{Zurückrechnen:} Aus den Knotenverschiebungen folgen die Endkräfte jedes Stabes,
-$s = k\,v + p$ (Steifigkeit mal Endverschiebung plus Festeinspannkraft), und aus dem Anfangswert
+$\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$ (Steifigkeit mal Endverschiebung plus Festeinspannkraft), und aus dem Anfangswert
 durch Integrieren der Lasten die Verläufe, z.\,B.\
-$M(x) = M_a + Q_a x - m\,x - \int_0^x q(t)\,(x-t)\,dt$. Das ist exakt, nicht genähert. Deshalb
+$M(x) = M_a + Q_a x - m\,x - \int_0^x q(t)\,(x-t)\,dt$. Das Integral ist die zweimal
+integrierte Last, als ein einziges Integral geschrieben (warum das geht, steht in
+Abschnitt~\ref{sec:mathe-faltung}). Das ist exakt, nicht genähert. Deshalb
 braucht jeder Bereich zwischen Lasten, Lagern und Gelenken nur einen einzigen Stab.
 
 \textbf{Auflagerkräfte:} Die Summe der Stabendkräfte an einem Knoten minus der Knotenlast ist die
 Kraft, die Lager und Federn auf den Knoten ausüben. Davon zeigt das Programm
 $R_\xi = \vec R\cdot\vec\xi$ und $R_\eta = -\vec R\cdot\vec\eta$, deshalb zeigt $R_\eta$ nach oben,
 während die Knotenverschiebung \code{ü\_y} auf derselben Menüseite nach unten positiv ist.
+
+\subsection{Lokal und global}\label{sec:mathe-lokal-global}
+
+Im WGV gibt es drei Ebenen, und jede Größe gehört zu genau einer. Wie in der FEM-Formelsammlung
+tragen die lokalen Größen eines Stabes einen Querstrich.
+
+\begin{center}
+\begin{tabular}{@{}p{5.6cm}p{3.2cm}p{4.6cm}@{}}
+  \toprule
+  \textbf{Ebene} & \textbf{Verschiebungen} & \textbf{Kräfte, Steifigkeit} \\
+  \midrule
+  Stab, lokal (längs und quer zum Stab) & $\bar{\mathbf v}$ & $\bar{\mathbf s}$, $\bar{\mathbf p}$, $\bar{\mathbf K}$ \\
+  Stab, global ($x$ rechts, $y$ unten) & $\mathbf v_e$ & $\mathbf s_e$, $\mathbf p_e$, $\mathbf K_e$ \\
+  System (alle freien Freiheitsgrade) & $\mathbf u$ & $\mathbf f$, $\mathbf K$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+$\bar{\mathbf v} = (u_a, w_a, \varphi_a, u_b, w_b, \varphi_b)$ sind die Endverschiebungen längs ($u$)
+und quer ($w$, zur gestrichelten Faser) zum Stab, $\mathbf v_e$ dieselben sechs Werte in $x$ und
+$y$. Die Drehwinkel sind auf beiden Ebenen gleich. Von lokal nach global kommt man mit einer Drehung
+um den Stabwinkel, so steht es auch im Code:
+\[
+  \bar{\mathbf v} = \mathbf T\,\mathbf v_e, \qquad
+  \mathbf T = \begin{pmatrix} \mathbf T_1 & \mathbf 0 \\ \mathbf 0 & \mathbf T_1 \end{pmatrix}, \qquad
+  \mathbf T_1 = \begin{pmatrix} c & -s & 0 \\ s & c & 0 \\ 0 & 0 & 1 \end{pmatrix}, \qquad
+  c = \frac{\Delta x}{L},\quad s = -\frac{\Delta y}{L} .
+\]
+Weil $y$ im Tragwerksskript nach unten zeigt, ist $s$ der Sinus des Stabwinkels gegen den
+Uhrzeigersinn. Ein Beispiel: Ein Stab, der senkrecht nach oben läuft, hat $c = 0$ und $s = 1$, also
+$u_a = -u_{y,a}$ (längs heißt nach oben) und $w_a = u_{x,a}$ (die Faser liegt rechts). $\mathbf T$
+ist orthogonal, die Rückdrehung ist also einfach $\mathbf T^{-1} = \mathbf T^T$. Kräfte drehen sich
+genauso wie Verschiebungen, $\mathbf s_e = \mathbf T^T \bar{\mathbf s}$ und
+$\mathbf p_e = \mathbf T^T \bar{\mathbf p}$. Setzt man $\bar{\mathbf v} = \mathbf T\,\mathbf v_e$ in
+$\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$ ein, steht da
+\[
+  \mathbf s_e = \mathbf T^T \bar{\mathbf s}
+  = \underbrace{\mathbf T^T \bar{\mathbf K}\,\mathbf T}_{\mathbf K_e}\,\mathbf v_e + \mathbf T^T \bar{\mathbf p} .
+\]
+Hat ein Knoten ein gedrehtes Lager, zählt das System seine Verschiebungen in Lagerrichtung
+($\xi$, $\eta$). Dafür kommt die Drehung $\mathbf T_K$ dieses Knotens dazu (für Knoten ohne
+gedrehtes Lager ist sie die Einheit), und es wird
+$\mathbf K_e = \mathbf T_K\,\mathbf T^T\,\bar{\mathbf K}\,\mathbf T\,\mathbf T_K^T$.
+
+\textbf{Zusammenbau.} Jeder Stab trägt $\mathbf K_e$ in die Zeilen und Spalten seiner sechs
+Freiheitsgrade im System ein, gehaltene Freiheitsgrade fallen weg. Mit der Zuordnungsmatrix
+$\mathbf A_e$ aus Nullen und Einsen, die die Freiheitsgrade des Stabes aus $\mathbf u$ heraussucht
+(im Code eine Liste von Gleichungsnummern), ist
+\[
+  \mathbf K = \sum_e \mathbf A_e^T\,\mathbf K_e\,\mathbf A_e, \qquad
+  \mathbf f = \mathbf f_{\text{Knoten}} - \sum_e \mathbf A_e^T\,\mathbf T_K\,\mathbf p_e .
+\]
+\textbf{Zurück} geht es in umgekehrter Reihenfolge: aus $\mathbf u$ die Verschiebungen jedes Stabes,
+dann lokal $\bar{\mathbf v} = \mathbf T\,\mathbf T_K^T\,\mathbf A_e\,\mathbf u$ und
+$\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$. Daraus kommen die Schnittgrößen
+an den Stabenden ($N(0) = -\bar s_1$, $Q(0) = -\bar s_2$, $M(0) = -\bar s_3$). Die Lagerkräfte sind
+dagegen global (siehe oben).
+
+\textbf{Starre Stäbe.} Für die Größen aus Abschnitt~\ref{sec:mathe-starr} gilt dieselbe Trennung,
+mit derselben Schreibweise: Querstrich für einen Stab im lokalen System (dazu der Index $e$, wenn es
+auf die Nummer des Stabes ankommt, z.\,B.\ $\bar{\mathbf W}_e$), Index $e$ allein für einen Stab
+global, ohne beides das ganze System.
+
+\begin{center}
+\begin{tabular}{@{}p{4.1cm}p{3.6cm}p{2.6cm}p{3.6cm}@{}}
+  \toprule
+  \textbf{Größe} & \textbf{Stab, lokal} & \textbf{Stab, global} & \textbf{System} \\
+  \midrule
+  Zwangsbedingungen & $\bar{\mathbf C}\,\bar{\mathbf v} = \bar{\mathbf g}$, Zeilen $\bar{\mathbf C}_N$, $\bar{\mathbf C}_M$, $\bar{\mathbf C}_Q$
+    & $\mathbf C_e = \bar{\mathbf C}\,\mathbf T\,\mathbf T_K^T$ & $\mathbf C\,\mathbf u = \mathbf g$, Zeilen $\mathbf C_k$ \\
+  Kraftgrößen & $\bar{\boldsymbol\lambda} = (\lambda_N, \lambda_M, \lambda_Q)^T$ & wie lokal & $\boldsymbol\lambda$, Einträge $\lambda_k$ \\
+  Eigenspannungszustand & $\bar{\boldsymbol\mu}_i$ & wie lokal & $\boldsymbol\mu_i$ \\
+  Nachgiebigkeit & $\bar{\mathbf W}$ ($3 \times 3$) & wie lokal & $\mathbf W$, Einträge $W_{kl}$ \\
+  Starrkörperbewegungen & $\bar{\mathbf R}$ ($6 \times 3$) & & $\mathbf Z$ (Kern von $\mathbf C$) \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Nur $\mathbf C$ ändert sich beim Drehen, weil es auf Verschiebungen wirkt: Mit
+$\bar{\mathbf v} = \mathbf T\,\mathbf T_K^T\,\mathbf A_e\,\mathbf u$ wird aus $\bar{\mathbf C}\,\bar{\mathbf v} = \bar{\mathbf g}$
+die Gleichung $\mathbf C_e\,\mathbf A_e\,\mathbf u = \bar{\mathbf g}$, und im System steht für jeden starren Stab
+$\mathbf C_e\,\mathbf A_e$ in den Zeilen seiner Zwangsbedingungen. Alle anderen Größen zählen nicht
+in Richtungen, sondern in Verformungsgrößen des Stabes (Längenänderung, gegenseitige Verdrehung,
+Abweichung von der Tangente). Die sind lokal und global dieselben Zahlen, deshalb gibt es für sie
+keine eigene globale Fassung je Stab. Im System werden sie nur untereinander geschrieben:
+$\boldsymbol\lambda$ enthält die $\bar{\boldsymbol\lambda}_e$ aller starren Stäbe, $\mathbf g$ die
+$\bar{\mathbf g}_e$, $\boldsymbol\mu_i$ die $\bar{\boldsymbol\mu}_{i,e}$, und $\mathbf W$ hat die
+$\bar{\mathbf W}_e$ als Blöcke auf der Diagonalen. Wer welchen Index trägt, steht am Anfang von
+Abschnitt~\ref{sec:mathe-starr}.
 
 \subsection{Festeinspannkräfte beliebiger Lasten}\label{sec:mathe-festeinspann}
 
@@ -103,7 +204,7 @@ $EI\,w'''' = 0$ exakt und stellt somit eine homogene Lösung der DGL dar.
 Gleichzeitig erfüllt sie die vier von ihr geforderten Randbedingungen. Damit ist sie genau die Biegelinie des
 beidseitig eingespannten Stabes, dem man diese eine Einheitsverformung aufzwingt.
 
-Das WGV zählt die vier Endverschiebungen eines Stabes aber als $v = (w_a, \varphi_a, w_b, \varphi_b)$,
+Das WGV zählt die vier Endverschiebungen eines Stabes aber als $\bar{\mathbf v} = (w_a, \varphi_a, w_b, \varphi_b)$,
 mit $\varphi$ gegen den Uhrzeigersinn positiv. Die Einheitsverformung zum Freiheitsgrad $j$ in
 dieser Zählung heißt im Folgenden $S_j$ (S für Formfunktion, engl.\ \emph{shape}):
 \[
@@ -119,14 +220,14 @@ nichts, macht die Rechnung aber deutlich schwerer zu lesen.
 
 Die Festeinspannkräfte $F_i$ sind die Kräfte und
 Momente, die die Einspannungen auf den belasteten Stab ausüben, jeweils in positiver Richtung des
-Freiheitsgrades (das $p$ in $s = k\,v + p$). Man schneidet den Stab frei. Die Einspannungen sind
+Freiheitsgrades (die Einträge von $\bar{\mathbf p}$ in $\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$). Man schneidet den Stab frei. Die Einspannungen sind
 dann nur noch Kräfte an den Stabenden, und man hat \emph{ein} System mit zwei Lastgruppen:
 
 \begin{itemize}
   \item Lastgruppe~1: die Last $q(x)$ und die Endkräfte $F_j$, die die Enden festhalten (gesucht).
         Die Biegelinie ist $w_1$ mit $w_1 = w_1' = 0$ an beiden Enden, alle Endverschiebungen sind
         also $v_j^{(1)} = 0$.
-  \item Lastgruppe~2: nur die Endkräfte $k_{ji}$, die den Freiheitsgrad $i$ um $1$ verschieben und
+  \item Lastgruppe~2: nur die Endkräfte $\bar K_{ji}$, die den Freiheitsgrad $i$ um $1$ verschieben und
         alle anderen festhalten. Die Biegelinie ist $S_i(x)$, die Endverschiebungen sind
         $v_j^{(2)} = \delta_{ij}$ (Kronecker-Delta: $1$ für $j = i$, sonst $0$).
 \end{itemize}
@@ -135,7 +236,7 @@ Beide Gruppen sind für sich im Gleichgewicht, deshalb stört es nicht, dass der
 Stab nicht gelagert ist. Nach Betti leistet Lastgruppe~1 auf den Wegen von Lastgruppe~2 dieselbe
 Arbeit wie Lastgruppe~2 auf den Wegen von Lastgruppe~1:
 \[
-  \int_0^L q(x)\,S_i(x)\,dx + F_j\,v_j^{(2)} = k_{ji}\,v_j^{(1)} .
+  \int_0^L q(x)\,S_i(x)\,dx + F_j\,v_j^{(2)} = \bar K_{ji}\,v_j^{(1)} .
 \]
 Über das doppelte $j$ wird auf beiden Seiten summiert (Einsteinsche Summenkonvention). Setzt man
 die Verschiebungen ein, bleibt links $F_j\,\delta_{ij} = F_i$ und rechts null. Die innere Arbeit
@@ -224,14 +325,19 @@ $M_a = 2q_0L^2/\pi^3 \approx 0{,}0645\,q_0L^2$.
 
 \textbf{Warum das exakt ist.} Betti gilt für jede Last, und die $S_i$ sind exakte Lösungen der
 homogenen Gleichung. Also sind die Festeinspannkräfte exakt, damit auch die Knotenverschiebungen aus
-$K\,u = F$ und die Stabendkräfte $s = k\,v + p$. Nicht exakt wäre nur die Hermite-Interpolation
+$\mathbf K\,\mathbf u = \mathbf f$ und die Stabendkräfte $\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$. Nicht exakt wäre nur die Hermite-Interpolation
 $\sum_j v_j S_j(x)$ im Feld, denn die kennt die Last nicht. Die benutzt das Programm aber nie als
 Ergebnis (siehe unten).
 
 \textbf{Zwei Zerlegungen derselben Biegelinie.} Die Biegelinie eines Stabes ist immer
 Partikulärlösung plus homogene Lösung. Welche Partikulärlösung man nimmt, ist aber nicht
 festgelegt: Zwei Partikulärlösungen unterscheiden sich immer um eine kubische Parabel, also um eine
-homogene Lösung. Das Programm benutzt zwei davon, und beide beschreiben dieselbe Linie.
+homogene Lösung. Das ist der Struktursatz für lineare Differentialgleichungen aus \textbf{HM3}
+(Eisermann: \emph{Höhere Mathematik~3} \cite{hm3}, Satz N3A): Alle Lösungen von $EI\,w'''' = q$ sind
+eine Partikulärlösung plus ein beliebiges Element des vierdimensionalen Raums der homogenen
+Lösungen. $1$, $x$, $x^2$, $x^3$ ist eine Basis dieses Raums, die Hermite-Funktionen $N_1$ bis $N_4$
+sind eine andere. Sie ist so gewählt, dass die Koeffizienten genau die Endverschiebungen sind. Das
+Programm benutzt zwei Zerlegungen, und beide beschreiben dieselbe Linie.
 
 \begin{itemize}
   \item \emph{Die Anfangswert-Lösung} ist das Vierfachintegral der Querlast,
@@ -239,6 +345,8 @@ homogene Lösung. Das Programm benutzt zwei davon, und beide beschreiben dieselb
           EI\,w_p(x) = \int_0^x q(t)\,\frac{(x-t)^3}{6}\,dt ,
         \]
         mit $w_p = w_p' = w_p'' = w_p''' = 0$ bei $x = 0$, so wie ihr sie in \textbf{TM2} aufstellt.
+        Das eine Integral ersetzt die vier hintereinander, das ist in
+        Abschnitt~\ref{sec:mathe-faltung} hergeleitet.
         Dazu kommt die homogene Lösung, deren vier Konstanten die Randbedingungen erfüllen. Das
         Rand-LGS schreibt sie als $c_1 x^3/6 + c_2 x^2/2 + c_3 x + c_4$ und holt die Konstanten aus
         allen Rand- und Übergangsbedingungen (Abschnitt~\ref{sec:mathe-randlgs}). Der alte Export
@@ -262,10 +370,10 @@ homogene Lösung. Das Programm benutzt zwei davon, und beide beschreiben dieselb
           w(x) = w_0(x) + \sum_j v_j\,S_j(x) ,
         \]
         und die Koeffizienten des homogenen Teils sind genau die Endverschiebungen $v_j$, also die
-        Unbekannten des WGV. Diese Zerlegung ist die Idee hinter $s = k\,v + p$: Der homogene Teil
-        $\sum_j v_j S_j$ liefert die Endkräfte $k\,v$. $w_0$ verschiebt die Stabenden nicht
+        Unbekannten des WGV. Diese Zerlegung ist die Idee hinter $\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$: Der homogene Teil
+        $\sum_j v_j S_j$ liefert die Endkräfte $\bar{\mathbf K}\,\bar{\mathbf v}$. $w_0$ verschiebt die Stabenden nicht
         ($w_0 = w_0' = 0$ an beiden Enden), stört also die Verträglichkeit an den Knoten nicht und
-        liefert nur Endkräfte, und das sind genau die Festeinspannkräfte $p$. Mehr braucht das WGV
+        liefert nur Endkräfte, und das sind genau die Festeinspannkräfte $\bar{\mathbf p}$. Mehr braucht das WGV
         von der Last nicht.
 \end{itemize}
 
@@ -287,10 +395,10 @@ alten Exports umsortiert. Mit $w_a'\,N_2 = -v_2\,N_2 = v_2\,S_2$ und genauso am 
           + EI \sum_j v_j\,S_j ,
 \]
 also Buchstabe für Buchstabe die zweite Zerlegung, nur anders gruppiert. Ausgerechnet wird $w_0$
-dabei nie. Für die Knotengleichungen braucht das WGV nur seine Endkräfte $p$, und die kommen nach
+dabei nie. Für die Knotengleichungen braucht das WGV nur seine Endkräfte $\bar{\mathbf p}$, und die kommen nach
 Betti direkt aus den Integralen über $q\,S_i$. Die Verläufe rechnet das Programm danach aus den
 exakten Endkräften (Gleichgewicht) bzw.\ mit der Anfangswert-Lösung plus Hermite-Anteil, wie im
-ersten Punkt. Die zweite Zerlegung dient hier also nur der Erklärung, warum $s = k\,v + p$ exakt ist.
+ersten Punkt. Die zweite Zerlegung dient hier also nur der Erklärung, warum $\bar{\mathbf s} = \bar{\mathbf K}\,\bar{\mathbf v} + \bar{\mathbf p}$ exakt ist.
 
 \subsection{Gelenke und die Knotenverdrehung}\label{sec:mathe-gelenke}
 
@@ -314,7 +422,8 @@ heißt das:
         das Vollgelenk.
 \end{itemize}
 
-\textbf{N- und Q-Gelenke} werden dagegen herauskondensiert (siehe Dallmann Baustatik 3): Im Stab wird der entsprechende Anteil
+\textbf{N- und Q-Gelenke} werden dagegen herauskondensiert (siehe Dallmann: \emph{Baustatik~3:
+Theorie II.~Ordnung und computerorientierte Methoden der Stabtragwerke} \cite{dallmann3}): Im Stab wird der entsprechende Anteil
 der Steifigkeit gestrichen, die Festeinspannkräfte werden statisch gleichwertig
 umverteilt, und nach der Rechnung wird die Klaffung im Gelenk wieder ausgerechnet. Die
 Endverschiebungen auf Seite~7 enthalten sie. Was dabei gestrichen wird, betrifft immer nur die
@@ -422,6 +531,30 @@ in derselben Matrix eine Feder mit $c = 1$ neben $10^{15}$, bleibt von der Feder
 Zerlegung praktisch nichts übrig. Das ist der Zahlenmüll aus Abschnitt~\ref{sec:starr}. Das
 Programm macht es deshalb exakt.
 
+\textbf{Wer welchen Index trägt.} In diesem Abschnitt kommen viele Indizes vor. Sie bedeuten überall
+dasselbe, und jede Größe gibt es für einen Stab (lokal, mit Querstrich) und für das ganze System
+(ohne), wie in Abschnitt~\ref{sec:mathe-lokal-global}:
+
+\begin{center}
+\begin{tabular}{@{}p{3.0cm}p{11.4cm}@{}}
+  \toprule
+  \textbf{Zeichen} & \textbf{Bedeutung} \\
+  \midrule
+  $e$ & ein Stab, wie bei $\mathbf K_e$. $\bar{\mathbf C}_e$, $\bar{\boldsymbol\lambda}_e$, $\bar{\mathbf W}_e$ sind die lokalen Größen von Stab $e$ \\
+  $N$, $M$, $Q$ & welche Zeile \emph{eines} Stabes: Längszeile (gehört zur Normalkraft), Drehzeile (zum Moment), Querzeile (zur Querkraft).
+                  $\lambda_N$, $\lambda_M$, $\lambda_Q$ sind die drei Kraftgrößen dieses Stabes, die Einträge von $\bar{\boldsymbol\lambda}$ \\
+  $a$, $b$ & stehen für eine dieser drei Zeilen, wenn es egal ist, welche ($a, b \in \{N, M, Q\}$) \\
+  $k$, $l$ & eine Zeile von $\mathbf C$, durchgezählt über alle starren Stäbe. $\lambda_k$ ist die $k$-te Kraftgröße im System,
+             und jedes $\lambda_k$ ist ein $\lambda_N$, $\lambda_M$ oder $\lambda_Q$ eines bestimmten Stabes \\
+  $i$, $j$ & ein Eigenspannungszustand $\boldsymbol\mu_i$ mit seinem Faktor $t_i$ (im KGV der $i$-te Einheitszustand mit $X_i$) \\
+  $0$ & der Lastzustand im Hauptsystem: $\boldsymbol\lambda_0$ und $\delta_{i0}$ wie im KGV \\
+  $N^{(a)}$, $M^{(a)}$ & Schnittgrößen eines Stabes, wenn nur seine Kraftgröße $\lambda_a = 1$ wirkt, ohne Last \\
+  $N_i$, $M_i$ & Schnittgrößen im Eigenspannungszustand $\boldsymbol\mu_i$ (wie die $1$-Zustände im KGV) \\
+  $N^{(\bar p)}$, $M^{(\bar p)}$ & Schnittgrößen des beidseitig eingespannten Stabes unter seinen Lasten, sie gehören zu $\bar{\mathbf p}$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
 \textbf{1. Zwangsbedingungen.} Ein starrer Anteil bekommt in der Steifigkeitsmatrix die Steifigkeit
 \emph{null}. Stattdessen schreibt das Programm für jeden starren Stab auf, was \enquote{starr}
 bedeutet, und zwar in den lokalen Endverschiebungen:
@@ -431,107 +564,113 @@ bedeutet, und zwar in den lokalen Endverschiebungen:
                             w_b - w_a + L\,\varphi_a = -\kappa_T \frac{L^2}{2} .
 \end{align*}
 Ohne Temperatur steht rechts null: gleiche Länge, gleiche Endverdrehung, Enden auf einer Geraden.
-Alle Bedingungen zusammen, ins globale System gedreht, ergeben $C\,u = g$.
+Für einen Stab ist das $\bar{\mathbf C}\,\bar{\mathbf v} = \bar{\mathbf g}$ mit einer Zeile je
+Bedingung (die Matrix steht weiter unten). Ins globale System gedreht
+($\mathbf C_e = \bar{\mathbf C}\,\mathbf T\,\mathbf T_K^T$) und für alle starren Stäbe untereinander
+geschrieben, ergeben sie $\mathbf C\,\mathbf u = \mathbf g$. Jede Zeile $\mathbf C_k$ ist also eine
+Bedingung eines bestimmten Stabes, $g_k$ der passende Eintrag seines $\bar{\mathbf g}$.
 
-\textbf{2. Kern der Matrix (=Nullraum).} $C$ wird mit Gauß-Jordan auf reduzierte Stufenform gebracht. Jede Zeile hat
+\textbf{2. Kern der Matrix (=Nullraum).} $\mathbf C$ wird mit Gauß-Jordan auf reduzierte Stufenform gebracht. Jede Zeile hat
 dann einen \emph{abhängigen} Freiheitsgrad (die Pivotspalte), der durch die übrigen, \emph{freien}
-Freiheitsgrade ausgedrückt wird. Damit lässt sich jede erlaubte Verschiebung schreiben als
+Freiheitsgrade ausgedrückt wird. Damit lässt sich jede erlaubte Verschiebung schreiben als (die Matrix heißt $\mathbf Z$ wie
+Zulässig, $\mathbf T$ ist schon die Drehung der Stäbe)
 \[
-  u = T\,u_r + u_0 , \qquad C\,T = 0 .
+  \mathbf u = \mathbf Z\,\mathbf u_r + \mathbf u_0 , \qquad \mathbf C\,\mathbf Z = 0 .
 \]
-Die Spalten von $T$ spannen den Nullraum bzw. den Kern von $C$ auf, also genau die Bewegungen, die die starren
-Stäbe mitmachen. $u_r$ sind nur noch die freien Freiheitsgrade, $u_0$ ist der Temperaturanteil.
+Die Spalten von $\mathbf Z$ spannen den Nullraum bzw. den Kern von $\mathbf C$ auf, also genau die Bewegungen, die die starren
+Stäbe mitmachen. $\mathbf u_r$ sind nur noch die freien Freiheitsgrade, $\mathbf u_0$ ist der Temperaturanteil.
 
-\textbf{3. Projizieren.} Eingesetzt in $K\,u = F$ und von links mit $T^T$ multipliziert:
+\textbf{3. Projizieren.} Eingesetzt in $\mathbf K\,\mathbf u = \mathbf f$ und von links mit $\mathbf Z^T$ multipliziert:
 \begin{equation} \label{eq:LGSred}
-  \left(T^T K\,T\right) u_r = T^T\left(F - K\,u_0\right).
+  \left(\mathbf Z^T \mathbf K\,\mathbf Z\right) \mathbf u_r = \mathbf Z^T\left(\mathbf f - \mathbf K\,\mathbf u_0\right).
 \end{equation}
 Das ist nichts anderes als das Prinzip der virtuellen Verschiebungen: Als virtuelle
 Verschiebungen sind nur noch solche zugelassen, die die Zwangsbedingungen erfüllen, also Spalten
-von $T$. Das neue System ist kleiner als das alte und genauso gut konditioniert wie ein System
+von $\mathbf Z$. Das neue System ist kleiner als das alte und genauso gut konditioniert wie ein System
 ohne starre Stäbe, weil nirgends eine riesige Zahl steht.
 
-\textbf{4. Kräfte in den starren Stäben.} Nach Schritt~3 kennt man die Verschiebungen $u$, aber
-noch keine Kraft in einem starren Stab, denn ihr Anteil in $K$ ist null. Setzt man $u$ in das
+\textbf{4. Kräfte in den starren Stäben.} Nach Schritt~3 kennt man die Verschiebungen $\mathbf u$, aber
+noch keine Kraft in einem starren Stab, denn ihr Anteil in $\mathbf K$ ist null. Setzt man $\mathbf u$ in das
 Gleichgewicht der Knoten ein, bleibt ein Rest
 \[
-  r = F - K\,u .
+  \mathbf r = \mathbf f - \mathbf K\,\mathbf u .
 \]
 Das sind die Knotenkräfte, die weder die elastischen Stäbe noch die Federn aufnehmen. Diesen Rest
 müssen die starren Stäbe tragen.
 
-Das widerspricht nicht $K\,u = F$. In $K$ fehlen die starren Stäbe, denn ihre Kraft lässt sich
-nicht aus $u$ ausrechnen: Ein starrer Stab verformt sich bei jeder Kraft um null. Das vollständige
+Das widerspricht nicht $\mathbf K\,\mathbf u = \mathbf f$. In $\mathbf K$ fehlen die starren Stäbe, denn ihre Kraft lässt sich
+nicht aus $\mathbf u$ ausrechnen: Ein starrer Stab verformt sich bei jeder Kraft um null. Das vollständige
 Gleichgewicht der Knoten lautet
 \[
-  K\,u + (\text{Kräfte der starren Stäbe}) = F ,
+  \mathbf K\,\mathbf u + (\text{Kräfte der starren Stäbe}) = \mathbf f ,
 \]
-und $r$ ist genau der fehlende Anteil. Das kennt man von den Lagern: Auch an einem gehaltenen
+und $\mathbf r$ ist genau der fehlende Anteil. Das kennt man von den Lagern: Auch an einem gehaltenen
 Freiheitsgrad bleibt ein Rest, und der ist die Auflagerkraft. Ein starrer Stab ist so etwas wie ein
 inneres Lager, das statt einer absoluten eine relative Verschiebung festhält.
 
-\textbf{Woher die $\lambda$ kommen.} Schritt~3 hat nicht $K\,u = F$ gelöst, sondern nur
-\eqref{eq:LGSred}. Alles auf eine Seite gebracht und $u = u_0 + T\,u_r$ eingesetzt:
+\textbf{Woher die $\lambda_k$ kommen.} Schritt~3 hat nicht $\mathbf K\,\mathbf u = \mathbf f$ gelöst, sondern nur
+\eqref{eq:LGSred}. Alles auf eine Seite gebracht und $\mathbf u = \mathbf u_0 + \mathbf Z\,\mathbf u_r$ eingesetzt:
 \begin{align*}
-  0 &= T^T F - T^T K\,u_0 - T^T K\,T\,u_r \\
-    &= T^T\bigl(F - K\,(u_0 + T\,u_r)\bigr) = T^T\,(F - K\,u) = T^T r .
+  0 &= \mathbf Z^T \mathbf f - \mathbf Z^T \mathbf K\,\mathbf u_0 - \mathbf Z^T \mathbf K\,\mathbf Z\,\mathbf u_r \\
+    &= \mathbf Z^T\bigl(\mathbf f - \mathbf K\,(\mathbf u_0 + \mathbf Z\,\mathbf u_r)\bigr) = \mathbf Z^T\,(\mathbf f - \mathbf K\,\mathbf u) = \mathbf Z^T \mathbf r .
 \end{align*}
-Die Zeilen von $T^T$ sind die Spalten von $T$, also eine Basis des Kerns von $C$. $T^T r = 0$ sagt
-deshalb: $r$ steht auf jedem dieser Basisvektoren und damit auf dem ganzen Kern von $C$ senkrecht.
+Die Zeilen von $\mathbf Z^T$ sind die Spalten von $\mathbf Z$, also eine Basis des Kerns von $\mathbf C$. $\mathbf Z^T \mathbf r = 0$ sagt
+deshalb: $\mathbf r$ steht auf jedem dieser Basisvektoren und damit auf dem ganzen Kern von $\mathbf C$ senkrecht.
 
-Daraus folgt, dass sich $r$ aus den Zeilen von $C$ zusammensetzen lässt. Das ist reine lineare
-Algebra aus \textbf{HM1}. $C$ hat $m$ Zeilen (eine je Zwangsbedingung) und $n$ Spalten (eine je
+Daraus folgt, dass sich $\mathbf r$ aus den Zeilen von $\mathbf C$ zusammensetzen lässt. Das ist reine lineare
+Algebra aus \textbf{HM1} (Kern, Bild und Dimensionsformel, bei Stroppel: \emph{Höhere Mathematik~1}
+\cite{hm1} die Dimensionsformel 4.8.17, oder in Fischer, Springborn: \emph{Lineare Algebra} \cite{fischer}). $\mathbf C$ hat $m$ Zeilen (eine je Zwangsbedingung) und $n$ Spalten (eine je
 Freiheitsgrad). Im $\mathbb R^n$ liegen damit zwei Unterräume:
 \begin{itemize}
-  \item $\operatorname{Kern} C$: alle $x$ mit $C\,x = 0$,
-  \item $\operatorname{Bild} C^T$: alle Vektoren $C^T\lambda$, also alle Kombinationen der Zeilen
-        von $C$.
+  \item $\operatorname{Kern} \mathbf C$: alle $\mathbf x$ mit $\mathbf C\,\mathbf x = 0$,
+  \item $\operatorname{Bild} \mathbf C^T$: alle Vektoren $\mathbf C^T\boldsymbol\lambda$, also alle Kombinationen der Zeilen
+        von $\mathbf C$.
 \end{itemize}
-Gezeigt wird $r \in \operatorname{Bild} C^T$, und zwar in vier Schritten.
+Gezeigt wird $\mathbf r \in \operatorname{Bild} \mathbf C^T$, und zwar in vier Schritten.
 
-\emph{(a) $r$ steht senkrecht auf $\operatorname{Kern} C$.} Das haben wir gerade gesehen.
+\emph{(a) $\mathbf r$ steht senkrecht auf $\operatorname{Kern} \mathbf C$.} Das haben wir gerade gesehen.
 
-\emph{(b) $\operatorname{Bild} C^T$ steht senkrecht auf $\operatorname{Kern} C$.} Für ein $x$ aus
-$\operatorname{Kern} C$ und einen beliebigen Vektor $C^T\lambda$ gilt
+\emph{(b) $\operatorname{Bild} \mathbf C^T$ steht senkrecht auf $\operatorname{Kern} \mathbf C$.} Für ein $\mathbf x$ aus
+$\operatorname{Kern} \mathbf C$ und einen beliebigen Vektor $\mathbf C^T\boldsymbol\lambda$ gilt
 \[
-  (C^T\lambda)^T x = \lambda^T C\,x = \lambda^T 0 = 0 .
+  (\mathbf C^T\boldsymbol\lambda)^T \mathbf x = \boldsymbol\lambda^T \mathbf C\,\mathbf x = \boldsymbol\lambda^T \mathbf 0 = 0 .
 \]
-Das erste Gleichheitszeichen ist nur die Rechenregel $(AB)^T = B^T A^T$. Insbesondere liegt außer
+Das erste Gleichheitszeichen ist nur die Rechenregel $(\mathbf A\mathbf B)^T = \mathbf B^T \mathbf A^T$. Insbesondere liegt außer
 der Null kein Vektor in beiden Räumen, denn er müsste auf sich selbst senkrecht stehen.
 
 \emph{(c) Zusammen füllen beide Räume den ganzen $\mathbb R^n$.} Nach der Dimensionsformel ist
-$\dim\operatorname{Kern} C + \dim\operatorname{Bild} C = n$, und weil Zeilenrang gleich Spaltenrang
-ist, gilt $\dim\operatorname{Bild} C^T = \dim\operatorname{Bild} C$. Also ist
-$\dim\operatorname{Kern} C + \dim\operatorname{Bild} C^T = n$. Weil sich die beiden Räume nur in der
+$\dim\operatorname{Kern} \mathbf C + \dim\operatorname{Bild} \mathbf C = n$, und weil Zeilenrang gleich Spaltenrang
+ist (\cite{hm1}, Satz 4.9.4), gilt $\dim\operatorname{Bild} \mathbf C^T = \dim\operatorname{Bild} \mathbf C$. Also ist
+$\dim\operatorname{Kern} \mathbf C + \dim\operatorname{Bild} \mathbf C^T = n$. Weil sich die beiden Räume nur in der
 Null treffen, lässt sich jeder Vektor des $\mathbb R^n$ eindeutig als Summe aus einem Teil in
-$\operatorname{Kern} C$ und einem Teil in $\operatorname{Bild} C^T$ schreiben.
+$\operatorname{Kern} \mathbf C$ und einem Teil in $\operatorname{Bild} \mathbf C^T$ schreiben.
 
-\emph{(d) $r$ liegt in $\operatorname{Bild} C^T$.} Man zerlegt $r = r_K + r_B$ mit $r_K$ in
-$\operatorname{Kern} C$ und $r_B$ in $\operatorname{Bild} C^T$. Nach (a) und (b) stehen $r$ und
-$r_B$ senkrecht auf $\operatorname{Kern} C$, also auch $r_K = r - r_B$. $r_K$ liegt aber selbst in
-$\operatorname{Kern} C$, steht also senkrecht auf sich selbst, und das kann nur der Nullvektor.
-Damit ist $r = r_B$.
+\emph{(d) $\mathbf r$ liegt in $\operatorname{Bild} \mathbf C^T$.} Man zerlegt $\mathbf r = \mathbf r_K + \mathbf r_B$ mit $\mathbf r_K$ in
+$\operatorname{Kern} \mathbf C$ und $\mathbf r_B$ in $\operatorname{Bild} \mathbf C^T$. Nach (a) und (b) stehen $\mathbf r$ und
+$\mathbf r_B$ senkrecht auf $\operatorname{Kern} \mathbf C$, also auch $\mathbf r_K = \mathbf r - \mathbf r_B$. $\mathbf r_K$ liegt aber selbst in
+$\operatorname{Kern} \mathbf C$, steht also senkrecht auf sich selbst, und das kann nur der Nullvektor.
+Damit ist $\mathbf r = \mathbf r_B$.
 
 Ein Beispiel mit Zahlen: $30$ Freiheitsgrade und ein starrer Stab, der dehn- und biegesteif ist
-($3$ unabhängige Zeilen). $\operatorname{Kern} C$ ist $27$-dimensional, das sind die $27$
-Unbekannten $u_r$ in Schritt~3. $\operatorname{Bild} C^T$ ist $3$-dimensional, das sind die drei
-$\lambda$.
+($3$ unabhängige Zeilen). $\operatorname{Kern} \mathbf C$ ist $27$-dimensional, das sind die $27$
+Unbekannten $\mathbf u_r$ in Schritt~3. $\operatorname{Bild} \mathbf C^T$ ist $3$-dimensional, das sind die drei
+$\lambda_k$.
 
 Es gibt also Zahlen $\lambda_k$, eine je Zwangsbedingung, mit
 \[
-  r = C^T \lambda = \sum_k \lambda_k\,C_k^T ,
+  \mathbf r = \mathbf C^T \boldsymbol\lambda = \sum_k \lambda_k\,\mathbf C_k^T ,
 \]
-wobei $C_k$ die $k$-te Zeile von $C$ ist. Weil $r$ nach dem vollständigen Gleichgewicht genau die
-Kräfte der starren Stäbe sind, heißt das: Die starren Stäbe wirken mit $C^T\lambda$ auf die Knoten,
-und jede Zwangsbedingung~$k$ trägt $\lambda_k\,C_k^T$ dazu bei. Das vollständige Gleichgewicht
+wobei $\mathbf C_k$ die $k$-te Zeile von $\mathbf C$ ist. Weil $\mathbf r$ nach dem vollständigen Gleichgewicht genau die
+Kräfte der starren Stäbe sind, heißt das: Die starren Stäbe wirken mit $\mathbf C^T\boldsymbol\lambda$ auf die Knoten,
+und jede Zwangsbedingung~$k$ trägt $\lambda_k\,\mathbf C_k^T$ dazu bei. Das vollständige Gleichgewicht
 lautet damit
 \[
-  K\,u + C^T\lambda = F .
+  \mathbf K\,\mathbf u + \mathbf C^T\boldsymbol\lambda = \mathbf f .
 \]
-Mit $T^T$ multipliziert fällt $\lambda$ wegen $T^T C^T = (C\,T)^T = 0$ heraus, das ist Schritt~3.
-Die übrigen Gleichungen erfüllt Schritt~4 mit der passenden Wahl von $\lambda$. Die $\lambda$ sind
+Mit $\mathbf Z^T$ multipliziert fällt $\boldsymbol\lambda$ wegen $\mathbf Z^T \mathbf C^T = (\mathbf C\,\mathbf Z)^T = 0$ heraus, das ist Schritt~3.
+Die übrigen Gleichungen erfüllt Schritt~4 mit der passenden Wahl von $\boldsymbol\lambda$. Die $\lambda_k$ sind
 übrigens die Lagrange-Multiplikatoren, die man bekommt, wenn man das Minimum der potentiellen
-Energie $\frac12\,u^T K\,u - F^T u$ unter der Nebenbedingung $C\,u = g$ sucht.
+Energie $\frac12\,\mathbf u^T \mathbf K\,\mathbf u - \mathbf f^T \mathbf u$ unter der Nebenbedingung $\mathbf C\,\mathbf u = \mathbf g$ sucht.
 
 \textbf{Mechanisch gelesen.} Das Skalarprodukt aus Kraft und Verschiebung ist die Arbeit,
 \enquote{senkrecht} heißt also \enquote{keine Arbeit}. (a) sagt dann: Die Kräfte der starren Stäbe
@@ -541,18 +680,19 @@ Arbeit, sie verhindert nur alle anderen. Physikalisch steckt diese Annahme schon
 sind als virtuelle Verschiebungen nur solche zugelassen, die die Zwangsbedingungen erfüllen. Alles
 danach ist reine Mathematik.
 
-Eindeutig sind die $\lambda$ nur, wenn die Zeilen von $C$ linear unabhängig sind, also
-$\operatorname{Kern} C^T = \{0\}$ gilt. Dann gehört zu jeder Kraft aus $\operatorname{Bild} C^T$
-genau ein $\lambda$. Ist $\operatorname{Kern} C^T$ größer, gibt es Kräfte in den starren Stäben,
+Eindeutig sind die $\lambda_k$ nur, wenn die Zeilen von $\mathbf C$ linear unabhängig sind, also
+$\operatorname{Kern} \mathbf C^T = \{0\}$ gilt. Dann gehört zu jeder Kraft aus $\operatorname{Bild} \mathbf C^T$
+genau ein $\boldsymbol\lambda$. Ist $\operatorname{Kern} \mathbf C^T$ größer, gibt es Kräfte in den starren Stäben,
 die auf keinen Knoten wirken. Das sind die Eigenspannungszustände weiter unten.
 
-\textbf{Warum die $\lambda$ Schnittgrößen sind.} Das folgt aus dem Gleichgewicht des einzelnen
+\textbf{Warum die $\lambda_k$ Schnittgrößen sind.} Das folgt aus dem Gleichgewicht des einzelnen
 starren Stabes, und zwar mit demselben Werkzeug wie eben: Kern, Bild und Dimensionsformel, diesmal
-für einen Stab allein. Im lokalen System hat ein Stab die sechs Endverschiebungen
-$v = (u_a, w_a, \varphi_a, u_b, w_b, \varphi_b)$ und sechs Endkräfte $s$ in denselben Richtungen.
+für einen Stab allein, also lokal. Im lokalen System hat ein Stab die sechs Endverschiebungen
+$\bar{\mathbf v} = (u_a, w_a, \varphi_a, u_b, w_b, \varphi_b)$ und sechs Endkräfte $\bar{\mathbf s}$ in denselben Richtungen.
 Die drei Zeilen eines biege- und dehnsteifen Stabes bilden die $3 \times 6$-Matrix
 \[
-  C_\ell = \begin{pmatrix} -1 & 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 & -1 \\ 0 & -1 & L & 0 & 1 & 0 \end{pmatrix}
+  \bar{\mathbf C} = \begin{pmatrix} \bar{\mathbf C}_N \\ \bar{\mathbf C}_M \\ \bar{\mathbf C}_Q \end{pmatrix}
+  = \begin{pmatrix} -1 & 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 & -1 \\ 0 & -1 & L & 0 & 1 & 0 \end{pmatrix}
   \qquad
   \begin{matrix} \text{Längszeile: } u_b - u_a \\ \text{Drehzeile: } \varphi_a - \varphi_b \\
                  \text{Querzeile: } w_b - w_a + L\,\varphi_a \end{matrix}
@@ -562,118 +702,128 @@ Die drei Zeilen eines biege- und dehnsteifen Stabes bilden die $3 \times 6$-Matr
 sich zu verformen: längs verschieben, quer verschieben und um das Ende $a$ drehen. In
 Endverschiebungen sind das die Spalten von
 \[
-  R = \begin{pmatrix} 1 & 0 & 0 & 1 & 0 & 0 \\ 0 & 1 & 0 & 0 & 1 & 0 \\ 0 & 0 & 1 & 0 & -L & 1 \end{pmatrix}^T
+  \bar{\mathbf R} = \begin{pmatrix} 1 & 0 & 0 & 1 & 0 & 0 \\ 0 & 1 & 0 & 0 & 1 & 0 \\ 0 & 0 & 1 & 0 & -L & 1 \end{pmatrix}^T
 \]
 (bei der Drehung um $\varphi = 1$ wandert das Ende $b$ wegen $\varphi = -w'$ um $w_b = -L$).
-Einsetzen zeigt $C_\ell R = 0$: Starrkörperbewegungen verformen nichts, $\operatorname{Bild} R
-\subseteq \operatorname{Kern} C_\ell$. Beide Matrizen haben Rang~$3$, nach der Dimensionsformel ist
-also $\dim \operatorname{Kern} C_\ell = 6 - 3 = 3 = \dim \operatorname{Bild} R$, und damit
-$\operatorname{Kern} C_\ell = \operatorname{Bild} R$. Die Zwangsbedingungen lassen genau die
+Einsetzen zeigt $\bar{\mathbf C} \bar{\mathbf R} = 0$: Starrkörperbewegungen verformen nichts, $\operatorname{Bild} \bar{\mathbf R}
+\subseteq \operatorname{Kern} \bar{\mathbf C}$. Beide Matrizen haben Rang~$3$, nach der Dimensionsformel ist
+also $\dim \operatorname{Kern} \bar{\mathbf C} = 6 - 3 = 3 = \dim \operatorname{Bild} \bar{\mathbf R}$, und damit
+$\operatorname{Kern} \bar{\mathbf C} = \operatorname{Bild} \bar{\mathbf R}$. Die Zwangsbedingungen lassen genau die
 Starrkörperbewegungen zu, nicht mehr und nicht weniger.
 
 \emph{(b) Gleichgewicht heißt: keine Arbeit auf Starrkörperbewegungen.} Zuerst ein Stab ohne
-Stablasten, die kommen in (d) dazu. Endkräfte $s$ sind genau dann im Gleichgewicht, wenn
+Stablasten, die kommen in (d) dazu. Endkräfte $\bar{\mathbf s}$ sind genau dann im Gleichgewicht, wenn
 \[
-  R^T s = \begin{pmatrix} s_1 + s_4 \\ s_2 + s_5 \\ s_3 - L\,s_5 + s_6 \end{pmatrix} = 0 ,
+  \bar{\mathbf R}^T \bar{\mathbf s} = \begin{pmatrix} \bar s_1 + \bar s_4 \\ \bar s_2 + \bar s_5 \\ \bar s_3 - L\,\bar s_5 + \bar s_6 \end{pmatrix} = 0 ,
 \]
 das sind Summe der Kräfte längs, Summe der Kräfte quer und Summe der Momente um $a$. Anders gelesen
 ist das das PvV für einen starren Körper aus \textbf{TM1}: Auf jeder Starrkörperbewegung leisten die
 Kräfte keine Arbeit. Die Endkräfte, die für sich im Gleichgewicht sind, bilden also den Raum
-$\operatorname{Kern} R^T$.
+$\operatorname{Kern} \bar{\mathbf R}^T$.
 
 \emph{(c) Dieser Raum wird genau von den Zeilen aufgespannt.} Wie beim Nullraum oben in zwei
-Schritten: $R^T C_\ell^T = (C_\ell R)^T = 0$, also $\operatorname{Bild} C_\ell^T
-\subseteq \operatorname{Kern} R^T$. Dimension: $\dim \operatorname{Bild} C_\ell^T = \operatorname{Rang}
-C_\ell = 3$ und $\dim \operatorname{Kern} R^T = 6 - \operatorname{Rang} R = 3$. Also
+Schritten: $\bar{\mathbf R}^T \bar{\mathbf C}^T = (\bar{\mathbf C} \bar{\mathbf R})^T = 0$, also $\operatorname{Bild} \bar{\mathbf C}^T
+\subseteq \operatorname{Kern} \bar{\mathbf R}^T$. Dimension: $\dim \operatorname{Bild} \bar{\mathbf C}^T = \operatorname{Rang}
+\bar{\mathbf C} = 3$ und $\dim \operatorname{Kern} \bar{\mathbf R}^T = 6 - \operatorname{Rang} \bar{\mathbf R} = 3$. Also
 \[
-  \operatorname{Kern} R^T = \operatorname{Bild} C_\ell^T .
+  \operatorname{Kern} \bar{\mathbf R}^T = \operatorname{Bild} \bar{\mathbf C}^T .
 \]
 Jede Gruppe von Endkräften im Gleichgewicht ist eine Kombination der drei Zeilen, und weil die
 Zeilen linear unabhängig sind, auf genau eine Weise.
 
 \emph{(d) Anwendung auf den starren Stab.} Auf den starren Stab wirken zwei Dinge: die Lasten auf
-dem Stab ($q$, $n$, $m$) und die Endkräfte $s$, mit denen die Knoten auf seine Enden wirken. $s$
+dem Stab ($q$, $n$, $m$) und die Endkräfte $\bar{\mathbf s}$, mit denen die Knoten auf seine Enden wirken. $\bar{\mathbf s}$
 sind also nur die Endkräfte, die Lasten stehen getrennt. Zusammen sind beide im Gleichgewicht.
-Die Festeinspannkräfte $p$ sind ebenfalls Endkräfte, die dieselben Lasten im Gleichgewicht
+Die Festeinspannkräfte $\bar{\mathbf p}$ sind ebenfalls Endkräfte, die dieselben Lasten im Gleichgewicht
 halten. Dass sie zu einem beidseitig eingespannten Stab gehören, spielt hier keine Rolle. Man
-braucht nur \emph{irgendeinen} Satz Endkräfte, der die Lasten allein ausgleicht, und $p$ hat das
+braucht nur \emph{irgendeinen} Satz Endkräfte, der die Lasten allein ausgleicht, und $\bar{\mathbf p}$ hat das
 Programm aus dem WGV ohnehin. Zieht man die beiden Gleichgewichtsgruppen
-\enquote{Lasten $+ s$} und \enquote{Lasten $+ p$} voneinander ab, fallen die Lasten heraus: $s - p$
+\enquote{Lasten $+ \bar{\mathbf s}$} und \enquote{Lasten $+ \bar{\mathbf p}$} voneinander ab, fallen die Lasten heraus: $\bar{\mathbf s} - \bar{\mathbf p}$
 ist eine Gruppe reiner Endkräfte im Gleichgewicht, also genau der Fall aus (b) ohne Stablasten.
-Ausgeschrieben: Nach (b) gilt $R^T (s - p) = 0$, also liegt
-$s - p$ in $\operatorname{Kern} R^T$, und das ist nach (c) $\operatorname{Bild} C_\ell^T$. Es gibt
-also genau ein $\lambda_\ell \in \mathbb R^3$ mit $s - p = C_\ell^T \lambda_\ell$, umgestellt
+Ausgeschrieben: Nach (b) gilt $\bar{\mathbf R}^T (\bar{\mathbf s} - \bar{\mathbf p}) = 0$, also liegt
+$\bar{\mathbf s} - \bar{\mathbf p}$ in $\operatorname{Kern} \bar{\mathbf R}^T$, und das ist nach (c) $\operatorname{Bild} \bar{\mathbf C}^T$. Es gibt
+also genau ein $\bar{\boldsymbol\lambda} = (\lambda_N, \lambda_M, \lambda_Q)^T$ mit $\bar{\mathbf s} - \bar{\mathbf p} = \bar{\mathbf C}^T \bar{\boldsymbol\lambda}$, umgestellt
 \[
-  s = p + C_\ell^T \lambda_\ell .
+  \bar{\mathbf s} = \bar{\mathbf p} + \bar{\mathbf C}^T \bar{\boldsymbol\lambda} .
 \]
-Ins globale System gedreht und über alle starren Stäbe summiert sind das genau die Knotenkräfte
-$C^T\lambda$ von oben, die $\lambda_\ell$ eines Stabes sind seine Einträge in $\lambda$. Ist ein Stab
-nur dehnsteif, fehlen Dreh- und Querzeile, die Biegung liefert dann wie bei jedem Stab $k\,v$.
+Das ist die lokale Fassung. Global wird daraus, mit $\mathbf s_e = \mathbf T^T \bar{\mathbf s}$ wie in
+Abschnitt~\ref{sec:mathe-lokal-global},
+$\mathbf s_e - \mathbf p_e = \mathbf T^T \bar{\mathbf C}^T \bar{\boldsymbol\lambda}$, mit der Lagerdrehung $\mathbf T_K$ also
+$\mathbf C_e^T \bar{\boldsymbol\lambda}$. Über alle starren Stäbe $e$ ins System eingetragen ist
+$\sum_e \mathbf A_e^T \mathbf C_e^T \bar{\boldsymbol\lambda}_e = \mathbf C^T\boldsymbol\lambda$, genau die
+Knotenkräfte von oben: Die Zeilen von $\mathbf C$, die zu Stab $e$ gehören, sind $\mathbf C_e\,\mathbf A_e$, und
+die zugehörigen Einträge $\lambda_k$ von $\boldsymbol\lambda$ sind sein $\lambda_N$, $\lambda_M$ und
+$\lambda_Q$. Ist ein Stab
+nur dehnsteif, fehlen Dreh- und Querzeile, die Biegung liefert dann wie bei jedem Stab $\bar{\mathbf K}\,\bar{\mathbf v}$.
 Ein N-Gelenk streicht die Längszeile, ein Q-Gelenk die Querzeile. Das hat zwei Gründe, die
 zusammenpassen. Kinematisch kann sich das Stabende in der freigegebenen Richtung gegenüber dem
 Knoten verschieben. Die Zeile würde aber den Knoten selbst festhalten, also mehr verlangen, als der
 Stab tut. Und weil N- und Q-Gelenke herauskondensiert werden, hat das Stabende in dieser Richtung
 keinen eigenen Freiheitsgrad, mit dem man die Zeile richtig schreiben könnte. Statisch ist die
-zugehörige Schnittgröße am Gelenk null. Die Lasten trägt schon $p$, das für Stäbe mit N- oder
-Q-Gelenk passend umverteilt ist, ein $\lambda$ für diese Zeile wäre also ohnehin null. Ein
+zugehörige Schnittgröße am Gelenk null. Die Lasten trägt schon $\bar{\mathbf p}$, das für Stäbe mit N- oder
+Q-Gelenk passend umverteilt ist, ein $\lambda_k$ für diese Zeile wäre also ohnehin null. Ein
 M-Gelenk streicht dagegen nichts: Das Stabende hat dort einen eigenen Drehfreiheitsgrad
 (Abschnitt~\ref{sec:mathe-gelenke}). Die Drehzeile verbindet die Verdrehung des Stabes mit diesem
-Freiheitsgrad statt mit dem Knoten, und $M = 0$ am Gelenk folgt aus dessen Gleichung. $p$ darf man dabei unverändert nehmen, weil die
+Freiheitsgrad statt mit dem Knoten, und $M = 0$ am Gelenk folgt aus dessen Gleichung. $\bar{\mathbf p}$ darf man dabei unverändert nehmen, weil die
 Festeinspannkräfte nach Abschnitt~\ref{sec:mathe-festeinspann} gar nicht von $EI$ abhängen.
 
 \emph{(e) Was die drei Zahlen bedeuten.} Für jede Zeile liest man den Schnittgrößenverlauf des
-unbelasteten Stabes direkt ab, mit $N(0) = -s_1$, $Q(0) = -s_2$, $M(0) = -s_3$ wie bei jedem Stab:
+unbelasteten Stabes direkt ab, mit $N(0) = -\bar s_1$, $Q(0) = -\bar s_2$, $M(0) = -\bar s_3$ wie bei jedem Stab:
 \begin{align*}
-  \text{Längszeile:}\quad & s = \lambda_N\,(-1, 0, 0, 1, 0, 0)^T: && N(x) = \lambda_N, \\
-  \text{Drehzeile:}\quad  & s = \lambda_M\,(0, 0, 1, 0, 0, -1)^T: && M(x) = -\lambda_M, \\
-  \text{Querzeile:}\quad  & s = \lambda_Q\,(0, -1, L, 0, 1, 0)^T: && Q(x) = \lambda_Q, \quad
+  \text{Längszeile:}\quad & \bar{\mathbf s} = \lambda_N\,(-1, 0, 0, 1, 0, 0)^T: && N(x) = \lambda_N, \\
+  \text{Drehzeile:}\quad  & \bar{\mathbf s} = \lambda_M\,(0, 0, 1, 0, 0, -1)^T: && M(x) = -\lambda_M, \\
+  \text{Querzeile:}\quad  & \bar{\mathbf s} = \lambda_Q\,(0, -1, L, 0, 1, 0)^T: && Q(x) = \lambda_Q, \quad
                                                                      M(x) = -\lambda_Q\,(L - x) .
 \end{align*}
 $\lambda_N$ ist also die Normalkraft, $\lambda_Q$ die Querkraft und $-\lambda_M$ das Moment am Ende
-$b$. Zusammen $M(x) = -\lambda_M - \lambda_Q\,(L - x)$, dazu kommt der Anteil aus $p$. Mechanisch
-passt das: Die Arbeit von $\lambda_k\,C_k^T$ auf den Endverschiebungen ist $\lambda_k\,(C_k\,v)$,
+$b$. Zusammen $M(x) = -\lambda_M - \lambda_Q\,(L - x)$, dazu kommt der Anteil aus $\bar{\mathbf p}$. Daher
+die Namen: $\lambda_N$ gehört zur Normalkraft, $\lambda_M$ zum Moment, $\lambda_Q$ zur Querkraft. Mechanisch
+passt das: Die Arbeit von $\lambda_a$ mal seiner Zeile $\bar{\mathbf C}_a$ auf den Endverschiebungen ist $\lambda_a\,(\bar{\mathbf C}_a\,\bar{\mathbf v})$,
 die Normalkraft arbeitet also auf der Längenänderung, das Moment auf der gegenseitigen Verdrehung
 und die Querkraft darauf, wie weit das Ende $b$ von der Tangente am Ende $a$ abweicht. Das ist mit
 dem Satz in Abschnitt~\ref{sec:starr} gemeint, die Schnittgrößen starrer Stäbe würden \enquote{aus
-dem Gleichgewicht bestimmt}: Sie sind die $\lambda$, und die kommen allein aus dem Rest $r$, also aus
+dem Gleichgewicht bestimmt}: Sie sind die $\lambda_k$, und die kommen allein aus dem Rest $\mathbf r$, also aus
 dem Gleichgewicht der Knoten, nicht aus einer Steifigkeit.
 
-\textbf{Wie das Programm sie ausrechnet.} $r = C^T\lambda$ hat eine Gleichung je Freiheitsgrad, aber
-nur eine Unbekannte je Zwangsbedingung, also meist mehr Gleichungen als Unbekannte. Weil $r$ nach
-Schritt~3 eine Kombination der Zeilen von $C$ ist, geht es trotzdem exakt auf. Von links mit $C$
+\textbf{Wie das Programm sie ausrechnet.} $\mathbf r = \mathbf C^T\boldsymbol\lambda$ hat eine Gleichung je Freiheitsgrad, aber
+nur eine Unbekannte je Zwangsbedingung, also meist mehr Gleichungen als Unbekannte. Weil $\mathbf r$ nach
+Schritt~3 eine Kombination der Zeilen von $\mathbf C$ ist, geht es trotzdem exakt auf. Von links mit $\mathbf C$
 multipliziert wird daraus ein kleines quadratisches System
 \[
-  (C\,C^T)\,\lambda = C\,r ,
+  (\mathbf C\,\mathbf C^T)\,\boldsymbol\lambda = \mathbf C\,\mathbf r ,
 \]
-das eindeutig lösbar ist, solange die Zeilen von $C$ linear unabhängig sind.
+das eindeutig lösbar ist, solange die Zeilen von $\mathbf C$ linear unabhängig sind.
 
 \textbf{Starre Teile, die sich gegenseitig halten.} Beispiele sind zwei dehnstarre Stäbe
 nebeneinander zwischen denselben zwei Knoten oder ein biegestarrer Zweifeldträger (zwei starre
-Stäbe über drei Lager). Dann sind einige Zeilen von $C$ linear abhängig. Das merkt schon die
+Stäbe über drei Lager). Dann sind einige Zeilen von $\mathbf C$ linear abhängig. Das merkt schon die
 Elimination in Schritt~2: Eine solche Zeile wird null, nachdem die früheren Pivotspalten abgezogen
 sind. Das Programm protokolliert dabei, welche Kombination der ursprünglichen Zeilen null ergeben
 hat:
 \[
-  \sum_k \mu_k\,C_k = 0 \qquad\Longleftrightarrow\qquad C^T\mu = 0 .
+  \sum_k \mu_k\,\mathbf C_k = 0 \qquad\Longleftrightarrow\qquad \mathbf C^T\boldsymbol\mu = 0 .
 \]
-Physikalisch ist $\mu$ ein Satz von Kräften in den starren Stäben, der auf keinen Knoten eine Kraft
-ausübt, ein \emph{Eigenspannungszustand}. Bei den zwei Stäben nebeneinander ist das Zug~$1$ im
+Physikalisch ist $\boldsymbol\mu$ ein Satz von Kräften in den starren Stäben, der auf keinen Knoten eine Kraft
+ausübt, ein \emph{Eigenspannungszustand}. Er hat wie $\boldsymbol\lambda$ einen Eintrag $\mu_k$ je Zeile von
+$\mathbf C$, und die Einträge eines Stabes $e$ bilden sein $\bar{\boldsymbol\mu}_e = (\mu_N, \mu_M, \mu_Q)^T$, also
+Normalkraft, Moment und Querkraft dieses Stabes im Eigenspannungszustand (Bedeutung wie in (e)). Bei
+den zwei Stäben nebeneinander ist das $\bar{\boldsymbol\mu}_1 = (1)$ und $\bar{\boldsymbol\mu}_2 = (-1)$: Zug~$1$ im
 einen und Druck~$1$ im anderen.
 
 Für die Kinematik ist eine abhängige Zeile harmlos, ohne Temperatur ist sie automatisch erfüllt. Für
-das Gleichgewicht heißt sie: $r = C^T\lambda$ hat unendlich viele Lösungen
+das Gleichgewicht heißt sie: $\mathbf r = \mathbf C^T\boldsymbol\lambda$ hat unendlich viele Lösungen
 \[
-  \lambda = \lambda_p + \sum_i t_i\,\mu_i .
+  \boldsymbol\lambda = \boldsymbol\lambda_0 + \sum_i t_i\,\boldsymbol\mu_i .
 \]
 Das ist die Aufteilung, die man von jedem LGS kennt: eine partikuläre Lösung plus beliebige
-Lösungen der homogenen Gleichung $C^T\mu = 0$. Und es ist genau die Aufteilung aus dem KGV in
-\textbf{Statik}:
+Lösungen der homogenen Gleichung $\mathbf C^T\boldsymbol\mu = 0$. Und es ist genau die Aufteilung aus dem KGV in
+\textbf{Statik}, deshalb heißen die Teile hier auch so:
 \begin{itemize}
-  \item $\lambda_p$ rechnet das Programm mit $(C\,C^T)\,\lambda = C\,r$ nur über die unabhängigen
-        Zeilen, die abhängigen bekommen $\lambda = 0$. Das ist, als würde man die überzähligen
+  \item $\boldsymbol\lambda_0$ rechnet das Programm mit $(\mathbf C\,\mathbf C^T)\,\boldsymbol\lambda = \mathbf C\,\mathbf r$ nur über die unabhängigen
+        Zeilen, die abhängigen bekommen $\lambda_k = 0$. Das ist, als würde man die überzähligen
         Zwangsbedingungen aufschneiden: ein statisch bestimmtes Hauptsystem mit seinem
         $0$-Zustand.
-  \item Die $\mu_i$ sind die $1$-Zustände. Jedes $\mu_i$ hat an seiner abhängigen Zeile eine $1$,
+  \item Die $\boldsymbol\mu_i$ sind die $1$-Zustände. Jedes $\boldsymbol\mu_i$ hat an seiner abhängigen Zeile eine $1$,
         dazu kommen die Kräfte in den übrigen starren Stäben, die diese $1$ im Gleichgewicht halten.
   \item Die $t_i$ sind die statisch Überzähligen $X_i$.
 \end{itemize}
@@ -684,70 +834,147 @@ davon ab, wie starr die Stäbe \emph{im Verhältnis zueinander} wirklich sind.
 
 \textbf{Der Grenzwert und die Ergänzungsenergie.} Das Programm trifft dieselbe Annahme wie der
 Grenzwert im Rand-LGS: Alle starren Stäbe bekommen $EA = EI = 1/\varepsilon$ mit
-$\varepsilon \to 0$. Dann verformen sie sich ein kleines bisschen. In den Größen, die die Zeilen
-von $C$ messen, ist ihre elastische Verformung
+$\varepsilon \to 0$. Dann verformen sie sich ein kleines bisschen. Für einen Stab, lokal und in den
+Größen, die seine Zeilen messen, ist die elastische Verformung
 \[
-  C\,u - g = \varepsilon\,W\,\lambda ,
+  \bar{\mathbf C}\,\bar{\mathbf v} - \bar{\mathbf g} = \varepsilon\,\bar{\mathbf W}\,\bar{\boldsymbol\lambda} ,
 \]
-wobei $W$ die Nachgiebigkeit der starren Stäbe mit $EA = EI = 1$ ist (blockweise je Stab, siehe
-unten). Das ist das Elastizitätsgesetz der fast starren Stäbe.
+mit der Nachgiebigkeit $\bar{\mathbf W}$ dieses Stabes bei $EA = EI = 1$ (eine $3 \times 3$-Matrix,
+woher sie kommt, steht weiter unten unter \enquote{Woher $\bar{\mathbf W}$ kommt}). Für alle starren
+Stäbe untereinander geschrieben wird daraus
+\[
+  \mathbf C\,\mathbf u - \mathbf g = \varepsilon\,\mathbf W\,\boldsymbol\lambda , \qquad
+  \mathbf W = \begin{pmatrix} \bar{\mathbf W}_1 & & \\ & \bar{\mathbf W}_2 & \\ & & \ddots \end{pmatrix} .
+\]
+Das ist das Elastizitätsgesetz der fast starren Stäbe.
 
-Für das Folgende muss man zwei Dinge auseinanderhalten: $u$ sind die Knotenverschiebungen, $C\,u$
+Für das Folgende muss man zwei Dinge auseinanderhalten: $\mathbf u$ sind die Knotenverschiebungen, $\mathbf C\,\mathbf u$
 sind die Verformungen der starren Stäbe, gemessen in den Größen der Zwangsbedingungen
 (Längenänderung, gegenseitige Verdrehung, Abweichung von der Tangente, siehe (e)). Die Stabkräfte
-$\lambda$ arbeiten auf $C\,u$, ihre Knotenkräfte $C^T\lambda$ auf $u$, und beides ist dieselbe
-Arbeit: $\lambda^T (C\,u) = (C^T\lambda)^T u$, das ist wieder nur $(AB)^T = B^T A^T$.
+$\boldsymbol\lambda$ arbeiten auf $\mathbf C\,\mathbf u$, ihre Knotenkräfte $\mathbf C^T\boldsymbol\lambda$ auf $\mathbf u$, und beides ist dieselbe
+Arbeit: $\boldsymbol\lambda^T (\mathbf C\,\mathbf u) = (\mathbf C^T\boldsymbol\lambda)^T \mathbf u$, das ist wieder nur $(\mathbf A\mathbf B)^T = \mathbf B^T \mathbf A^T$.
 
-Jetzt kommt die Verträglichkeit, mit dem Arbeitssatz wie im KGV. Ein Eigenspannungszustand $\mu_i$
-übt auf keinen Knoten eine Kraft aus, $C^T\mu_i = 0$. Seine Arbeit auf den wirklichen Verformungen
+Jetzt kommt die Verträglichkeit, mit dem Arbeitssatz wie im KGV. Ein Eigenspannungszustand $\boldsymbol\mu_i$
+übt auf keinen Knoten eine Kraft aus, $\mathbf C^T\boldsymbol\mu_i = 0$. Seine Arbeit auf den wirklichen Verformungen
 der starren Stäbe ist deshalb null:
 \[
-  \mu_i^T (C\,u) = (C^T\mu_i)^T u = 0^T u = 0 .
+  \boldsymbol\mu_i^T (\mathbf C\,\mathbf u) = (\mathbf C^T\boldsymbol\mu_i)^T \mathbf u = 0^T \mathbf u = 0 .
 \]
-Multipliziert man das Elastizitätsgesetz $C\,u - g = \varepsilon\,W\,\lambda$ von links mit
-$\mu_i^T$, steht links genau diese Arbeit, und es bleibt
+Multipliziert man das Elastizitätsgesetz $\mathbf C\,\mathbf u - \mathbf g = \varepsilon\,\mathbf W\,\boldsymbol\lambda$ von links mit
+$\boldsymbol\mu_i^T$, steht links genau diese Arbeit, und es bleibt
 \[
-  \underbrace{\mu_i^T C\,u}_{=\,0} - \mu_i^T g = \varepsilon\,\mu_i^T W\,\lambda
+  \underbrace{\boldsymbol\mu_i^T \mathbf C\,\mathbf u}_{=\,0} - \boldsymbol\mu_i^T \mathbf g = \varepsilon\,\boldsymbol\mu_i^T \mathbf W\,\boldsymbol\lambda
   \qquad\Longrightarrow\qquad
-  \varepsilon\,\mu_i^T W\,\lambda + \mu_i^T g = 0 .
+  \varepsilon\,\boldsymbol\mu_i^T \mathbf W\,\boldsymbol\lambda + \boldsymbol\mu_i^T \mathbf g = 0 .
 \]
-Die Temperatur $g$ bleibt dabei stehen. Ohne Temperatur fällt der zweite Term weg, das $\varepsilon$ kürzt sich heraus, und mit
-$\lambda = \lambda_p + \sum_j t_j\,\mu_j$ bleibt
+Die Temperatur $\mathbf g$ bleibt dabei stehen. Ohne Temperatur fällt der zweite Term weg, das $\varepsilon$ kürzt sich heraus, und mit
+$\boldsymbol\lambda = \boldsymbol\lambda_0 + \sum_j t_j\,\boldsymbol\mu_j$ bleibt
 \[
-  \sum_j \underbrace{\mu_i^T W\,\mu_j}_{\delta_{ij}}\;t_j
-  = -\underbrace{\mu_i^T W\,\lambda_p}_{\delta_{i0}} .
+  \sum_j \underbrace{\boldsymbol\mu_i^T \mathbf W\,\boldsymbol\mu_j}_{\delta_{ij}}\;t_j
+  = -\underbrace{\boldsymbol\mu_i^T \mathbf W\,\boldsymbol\lambda_0}_{\delta_{i0}} .
 \]
 Das sind die Elastizitätsgleichungen des KGV (hier ist $\delta_{ij}$ wieder eine $\delta$-Zahl und
-kein Kronecker-Delta). Weil $\varepsilon$ herausfällt, hängt das Ergebnis nicht davon ab,
+kein Kronecker-Delta), wie in Dallmann: \emph{Baustatik~2} \cite{dallmann2}. Dass $\boldsymbol\mu_i^T \mathbf W\,\boldsymbol\mu_j$ wirklich die Koppeltafel-Rechnung
+aus dem KGV ist, steht nach der Herleitung von $\bar{\mathbf W}$ unten. Weil $\varepsilon$ herausfällt, hängt das Ergebnis nicht davon ab,
 \emph{wie} starr die Stäbe sind, nur davon, dass sie alle gleich starr sind. Deshalb existiert der
-Grenzwert. Passt die Temperatur dagegen nicht zu den abhängigen Zeilen ($\mu_i^T g \ne 0$), muss
-$\varepsilon\,\mu_i^T W \lambda$ einen festen Wert annehmen, und für $\varepsilon \to 0$ wird
-$\lambda$ unendlich groß. Das ist die unendliche Zwangskraft, zu der das Programm einen Hinweis
+Grenzwert. Passt die Temperatur dagegen nicht zu den abhängigen Zeilen ($\boldsymbol\mu_i^T \mathbf g \ne 0$), muss
+$\varepsilon\,\boldsymbol\mu_i^T \mathbf W \boldsymbol\lambda$ einen festen Wert annehmen, und für $\varepsilon \to 0$ wird
+$\boldsymbol\lambda$ unendlich groß. Das ist die unendliche Zwangskraft, zu der das Programm einen Hinweis
 zeigt.
 
 \textbf{Wo die Ergänzungsenergie hineinspielt.} Die Gleichungen oben sind genau die Bedingung dafür,
 dass
 \[
-  \Pi^*(t) = \tfrac12\,\lambda^T W \lambda , \qquad \lambda = \lambda_p + \sum_i t_i\,\mu_i ,
+  \Pi^*(t) = \tfrac12\,\boldsymbol\lambda^T \mathbf W \boldsymbol\lambda , \qquad \boldsymbol\lambda = \boldsymbol\lambda_0 + \sum_i t_i\,\boldsymbol\mu_i ,
 \]
-minimal wird, denn $\partial\Pi^*/\partial t_i = \mu_i^T W \lambda$. Das ist der Satz von Menabrea:
+minimal wird, denn $\partial\Pi^*/\partial t_i = \boldsymbol\mu_i^T \mathbf W \boldsymbol\lambda$. Das ist der Satz von Menabrea:
 Unter allen Kraftzuständen im Gleichgewicht stellt sich der mit der kleinsten Ergänzungsenergie
 ein. \enquote{Kleinste Ergänzungsenergie} ist dabei nur eine andere Schreibweise für
 \enquote{verträglich}, das KGV in \textbf{Statik} rechnet mit dem Prinzip der virtuellen Kräfte
 genau dasselbe. Die Ergänzungsenergie ist also kein zusätzliches Prinzip, sondern die
 Verträglichkeit in Energieform. Genau genommen ist die Ergänzungsenergie der fast starren Stäbe
-$\varepsilon\,\Pi^*$, denn ihre Nachgiebigkeit ist $\varepsilon\,W$ und nicht $W$. Ein fester
+$\varepsilon\,\Pi^*$, denn ihre Nachgiebigkeit ist $\varepsilon\,\mathbf W$ und nicht $\mathbf W$. Ein fester
 Faktor ändert aber nichts daran, wo das Minimum liegt, deshalb steht $\varepsilon$ oben gar nicht
 erst in $\Pi^*$.
 
-\textbf{$W$ ausrechnen} geht wie eine $\delta$-Zahl mit der Koppeltafel, mit $EA = EI = 1$ und für
-jeden Stab für sich (verschiedene Stäbe koppeln nicht):
+\textbf{Woher $\bar{\mathbf W}$ kommt.} Zuerst ein einzelner starrer Stab, lokal und ohne die
+anderen. Seine drei Zeilen messen je eine Verformung:
+$\bar{\mathbf C}_N\,\bar{\mathbf v} = u_b - u_a$ die Längenänderung,
+$\bar{\mathbf C}_M\,\bar{\mathbf v} = \varphi_a - \varphi_b$ die gegenseitige Verdrehung und
+$\bar{\mathbf C}_Q\,\bar{\mathbf v} = w_b - w_a + L\,\varphi_a$ die Abweichung des Endes $b$ von der
+Tangente am Ende $a$. Für einen Stab, der sich ein wenig verformen darf, bekommt man jede dieser
+Verformungen mit dem Arbeitssatz, genau wie eine Verschiebung im KGV. Für die Zeile $a$ (also $N$, $M$
+oder $Q$):
 \begin{itemize}
-  \item Längszeile: $N = 1$ konstant, $\int N^2\,dx = L$.
-  \item Drehzeile: $M = 1$ konstant, $\int M^2\,dx = L$.
-  \item Querzeile: $M$ linear von $L$ auf $0$, $\int M^2\,dx = L^3/3$.
-  \item Dreh- mal Querzeile: $\int 1 \cdot (L - x)\,dx = L^2/2$. Längs- mal Biegezeile: $0$.
+  \item Als \emph{virtuellen Kraftzustand} nimmt man $\lambda_a = 1$ und die beiden anderen
+        Kraftgrößen des Stabes null. Nach (e) sind das die Endkräfte $\bar{\mathbf C}_a^T$, die für
+        sich im Gleichgewicht sind, mit den Schnittgrößen
+        \[
+          N^{(N)} = 1,\ M^{(N)} = 0, \qquad
+          N^{(M)} = 0,\ M^{(M)} = -1, \qquad
+          N^{(Q)} = 0,\ M^{(Q)} = -(L - x) .
+        \]
+        Der hochgestellte Index sagt, welche Kraftgröße gleich $1$ ist, der Buchstabe davor, welche
+        Schnittgröße gemeint ist: $M^{(Q)}$ ist das Moment im Zustand $\lambda_Q = 1$. Die äußere
+        Arbeit dieses Zustands auf den wirklichen Endverschiebungen ist $1 \cdot (\bar{\mathbf C}_a\,\bar{\mathbf v})$,
+        also genau die gesuchte Verformung.
+  \item Die \emph{wirkliche Verformung} kommt aus den wirklichen Schnittgrößen, geteilt durch
+        $EA = EI = 1/\varepsilon$. Die wirklichen Schnittgrößen setzen sich nach (d) aus den drei
+        Kraftgrößen und dem Lastanteil zusammen ($b$ läuft wieder über $N$, $M$, $Q$):
+        \[
+          N = \sum_b \lambda_b\,N^{(b)} + N^{(\bar p)}, \qquad M = \sum_b \lambda_b\,M^{(b)} + M^{(\bar p)} .
+        \]
 \end{itemize}
+Äußere gleich innere Arbeit gibt für jede Zeile $a$
+\[
+  \bar{\mathbf C}_a\,\bar{\mathbf v} - \bar g_a
+  = \varepsilon \sum_b \lambda_b \underbrace{\int_0^L \bigl(N^{(a)} N^{(b)} + M^{(a)} M^{(b)}\bigr)\,dx}_{\bar W_{ab}}
+  \;+\; \varepsilon \underbrace{\int_0^L \bigl(N^{(a)} N^{(\bar p)} + M^{(a)} M^{(\bar p)}\bigr)\,dx}_{=\,0} ,
+\]
+für alle drei Zeilen zusammen also $\bar{\mathbf C}\,\bar{\mathbf v} - \bar{\mathbf g} = \varepsilon\,\bar{\mathbf W}\,\bar{\boldsymbol\lambda}$
+wie oben. Die Temperatur steckt in $\bar g_a$, weil sie eine eingeprägte Verformung ist und keine
+Kraft braucht. Der Lastanteil fällt heraus, und das ist kein Zufall: Das letzte Integral ist nach
+demselben Arbeitssatz die Arbeit des Zustands $\lambda_a = 1$ auf den Endverschiebungen des
+eingespannten Stabes, und die sind null. $\bar W_{ab}$ ist damit genau eine $\delta$-Zahl aus dem
+KGV mit $EA = EI = 1$: die Verformung, die Zeile $a$ misst, wenn nur $\lambda_b = 1$ wirkt. Deshalb
+ist $\bar{\mathbf W}$ auch symmetrisch (Satz von Maxwell, $\bar W_{ab} = \bar W_{ba}$).
+
+\textbf{$\bar{\mathbf W}$ ausrechnen} geht deshalb wie eine $\delta$-Zahl mit der Koppeltafel. Die
+Schnittgrößen der drei Einheitszustände stehen oben, alle mit der Länge $L$ des Stabes. Mit
+Rechteck mal Rechteck $= L\,m_1 m_2$, Rechteck mal Dreieck $= \frac12 L\,m_1 m_2$ und Dreieck mal Dreieck
+$= \frac13 L\,m_1 m_2$ ($m_1$, $m_2$ sind die Ordinaten der beiden Flächen) ergibt sich für einen dehn- und
+biegesteifen Stab, Zeilen und Spalten in der Reihenfolge $N$, $M$, $Q$:
+\[
+  \bar{\mathbf W} = \begin{pmatrix} \bar W_{NN} & \bar W_{NM} & \bar W_{NQ} \\ \bar W_{MN} & \bar W_{MM} & \bar W_{MQ} \\ \bar W_{QN} & \bar W_{QM} & \bar W_{QQ} \end{pmatrix}
+  = \begin{pmatrix} L & 0 & 0 \\ 0 & L & L^2/2 \\ 0 & L^2/2 & L^3/3 \end{pmatrix} .
+\]
+Zum Beispiel ist $\bar W_{MQ} = \int_0^L M^{(M)} M^{(Q)}\,dx = \int_0^L (-1)\cdot(-(L - x))\,dx = L^2/2$
+(Rechteck mal Dreieck). Längs- mal Biegezeile gibt null, weil der eine Zustand nur $N$ hat und der
+andere nur $M$. Ein nur dehnsteifer Stab hat nur die Längszeile und damit $\bar{\mathbf W} = (L)$.
+
+\textbf{Im System.} Untereinander geschrieben steht für jeden starren Stab $e$ sein $\bar{\mathbf W}_e$
+als Block auf der Diagonalen von $\mathbf W$ (siehe oben). Verschiedene Stäbe koppeln nicht, denn der
+Einheitszustand einer Zeile hat nur in ihrem eigenen Stab Schnittgrößen. Ein Eintrag $W_{kl}$ ist also
+$\bar W_{ab}$ von Stab $e$, wenn die Zeilen $k$ und $l$ von $\mathbf C$ beide zu Stab $e$ gehören und dort
+seine Zeilen $a$ und $b$ sind, sonst ist er null. Dass lokal und im System dieselben Zahlen stehen,
+liegt daran, dass $\bar{\mathbf C}_a\,\bar{\mathbf v}$ und $\mathbf C_k\,\mathbf u$ dieselbe Verformung sind,
+einmal mit den lokalen Endverschiebungen und einmal mit den Knotenverschiebungen geschrieben.
+
+\textbf{Zurück zu den $\delta$-Zahlen.} Ein Eigenspannungszustand $\boldsymbol\mu_i$ hat in Stab $e$ die
+Kraftgrößen $\bar{\boldsymbol\mu}_{i,e}$, also dort die Schnittgrößen
+$N_i = \sum_a \mu_{i,a}\,N^{(a)}$ und $M_i = \sum_a \mu_{i,a}\,M^{(a)}$ ($\mu_{i,a}$ sind die Einträge von
+$\bar{\boldsymbol\mu}_{i,e}$). Weil $\mathbf W$ aus den Blöcken besteht, zerfällt $\delta_{ij}$ in eine Summe über die Stäbe:
+\[
+  \delta_{ij} = \boldsymbol\mu_i^T \mathbf W\,\boldsymbol\mu_j
+  = \sum_e \bar{\boldsymbol\mu}_{i,e}^T\,\bar{\mathbf W}_e\,\bar{\boldsymbol\mu}_{j,e}
+  = \sum_e \int_0^{L_e} \bigl(N_i N_j + M_i M_j\bigr)\,dx .
+\]
+Das letzte Gleichheitszeichen ist nur $\bar W_{ab}$ eingesetzt und ausmultipliziert. Genauso ist
+$\delta_{i0} = \sum_e \int (N_i N_0 + M_i M_0)\,dx$ mit den Schnittgrößen $N_0$, $M_0$ aus $\boldsymbol\lambda_0$
+(den Lastanteil $N^{(\bar p)}$, $M^{(\bar p)}$ darf man dazunehmen, sein Beitrag ist wie oben null).
+Das ist genau die Rechnung aus dem KGV in \textbf{Statik}: je Stab die Schnittgrößen der beiden
+Zustände mit der Koppeltafel überlagern und über alle Stäbe summieren, hier mit $EA = EI = 1$.
+
 Die Querkraftverformung fehlt, wie überall im Programm (Euler-Bernoulli). Dass $EA$ und $EI$ beide
 $1$ sind, ist eine Annahme und keine Physik. Sie spielt keine Rolle, solange in einem
 Eigenspannungszustand nur dehnstarre oder nur biegestarre Zeilen vorkommen, denn dann kürzt sich der
@@ -758,24 +985,24 @@ So teilen sich zwei dehnstarre Stäbe nebeneinander eine Last je zur Hälfte, un
 Zweifeldträger unter Gleichlast hat die bekannten Lagerkräfte $\frac38\,ql$, $\frac{10}8\,ql$,
 $\frac38\,ql$, genau wie mit dem KGV und dem Stützmoment als $X_1$. Eine gelbe Box weist darauf
 hin, dass diese Aufteilung angenommen ist, aber nur, wenn sie das Ergebnis auch ändert. Ist
-$\lambda_p$ auf allen Zeilen null, die über $W$ mit einem $\mu_i$ gekoppelt sind, dann ist
-$\delta_{i0} = \mu_i^T W \lambda_p = 0$ für \emph{jede} Wahl der Nachgiebigkeiten, also $t_i = 0$, egal wie
+$\boldsymbol\lambda_0$ auf allen Zeilen null, die über $\mathbf W$ mit einem $\boldsymbol\mu_i$ gekoppelt sind, dann ist
+$\delta_{i0} = \boldsymbol\mu_i^T \mathbf W \boldsymbol\lambda_0 = 0$ für \emph{jede} Wahl der Nachgiebigkeiten, also $t_i = 0$, egal wie
 starr die Stäbe im Verhältnis zueinander sind. Ein Beispiel ist eine starre Platte, die oben und
 unten auf Loslagern steht: Die Längskraft zwischen den beiden Lagern ist unbestimmt, aber ohne Last
 in Plattenrichtung immer null.
 
 \textbf{Das Gesamtbild.} Beide Aufteilungen in partikulär und homogen gehören zusammen. Die
-Kinematik $C\,u = g$ und das Gleichgewicht $C^T\lambda = r$ benutzen dieselbe Matrix, einmal so und
+Kinematik $\mathbf C\,\mathbf u = \mathbf g$ und das Gleichgewicht $\mathbf C^T\boldsymbol\lambda = \mathbf r$ benutzen dieselbe Matrix, einmal so und
 einmal transponiert:
 
 \begin{center}
 \begin{tabular}{@{}p{2.9cm}p{5.9cm}p{5.9cm}@{}}
   \toprule
-   & \textbf{Kinematik} $C\,u = g$ & \textbf{Gleichgewicht} $C^T\lambda = r$ \\
+   & \textbf{Kinematik} $\mathbf C\,\mathbf u = \mathbf g$ & \textbf{Gleichgewicht} $\mathbf C^T\boldsymbol\lambda = \mathbf r$ \\
   \midrule
-  partikulär       & $u_0$ (Temperatur) & $\lambda_p$ (Hauptsystem) \\
-  homogen          & $T\,u_r$: Bewegungen, die die starren Stäbe erlauben
-                   & $\sum_i t_i\,\mu_i$: Eigenspannungszustände \\
+  partikulär       & $\mathbf u_0$ (Temperatur) & $\boldsymbol\lambda_0$ (Hauptsystem) \\
+  homogen          & $\mathbf Z\,\mathbf u_r$: Bewegungen, die die starren Stäbe erlauben
+                   & $\sum_i t_i\,\boldsymbol\mu_i$: Eigenspannungszustände \\
   festgelegt durch & Gleichgewicht (Schritt~3) & Verträglichkeit \\
   als Energie      & kleinste potentielle Energie & kleinste Ergänzungsenergie \\
   wie im           & WGV & KGV \\
@@ -783,13 +1010,297 @@ einmal transponiert:
 \end{tabular}
 \end{center}
 
-Der Kern von $C$ sind die Bewegungen, die die starren Teile frei lassen. Der Kern von $C^T$ besteht
-aus den Eigenspannungszuständen $\mu_i$, seine Dimension ist der Grad der statischen
+Der Kern von $\mathbf C$ sind die Bewegungen, die die starren Teile frei lassen. Der Kern von $\mathbf C^T$ besteht
+aus den Eigenspannungszuständen $\boldsymbol\mu_i$, seine Dimension ist der Grad der statischen
 Unbestimmtheit der starren Teile untereinander, also die Anzahl der $t_i$ (im KGV der $X_i$).
 
 Die rote Box \emph{Starrmodus \& statisch unbestimmt} kommt übrigens schon dann, wenn das System
 statisch unbestimmt ist und alle Stäbe $EA, EI \ge 10^7$ haben, also auch mit den
 Standardwerten.
+
+\subsection{Zweiter Weg: Variationsrechnung mit Nebenbedingungen}\label{sec:mathe-starr-variation}
+
+Die Gleichungen oben kommen aus der linearen Algebra: Kern, Bild und Dimensionsformel. Dieselben
+Gleichungen bekommt man auch aus dem Minimum der potentiellen Energie, wenn man die Starrheit als
+\emph{Nebenbedingung} mit Lagrange-Multiplikatoren an das Potential anhängt (Hahn, Reck:
+\emph{Kompaktkurs Finite Elemente für Einsteiger} \cite{hahn}, Abschnitt~3.1.4, Gleichung 3.1.51 und 3.1.52).
+Dieser Weg zeigt direkt, warum die $\lambda$ Schnittgrößen sind. Er läuft in acht Schritten, zuerst
+für einen einzelnen starren Stab (Schritt~1 bis~7), dann für das ganze System (Schritt~8).
+
+\textbf{Vorweg: Multiplikatoren mit einer einzigen Unbekannten.} Eine Masse hängt an einer Feder
+mit der Steifigkeit $c$, an ihr zieht die Kraft $F$, und ein Lager hält sie fest, $u = 0$. Ohne Lager
+wäre das Gleichgewicht das Minimum von $\Pi(u) = \frac12 c\,u^2 - F\,u$. Mit Lager darf $u$ nicht mehr
+frei sein. Statt die Bedingung $u = 0$ gleich einzusetzen, hängt man sie mit einem Faktor $\lambda$ an:
+\[
+  \Pi_{\text{erw}}(u, \lambda) = \tfrac12 c\,u^2 - F\,u + \lambda\,u \;\to\; \text{stationär}.
+\]
+Stationär heißt: Beide Ableitungen sind null.
+\[
+  \frac{\partial \Pi_{\text{erw}}}{\partial \lambda} = u = 0 , \qquad
+  \frac{\partial \Pi_{\text{erw}}}{\partial u} = c\,u - F + \lambda = 0
+  \quad\Longrightarrow\quad \lambda = F .
+\]
+Die Ableitung nach $\lambda$ gibt die Bedingung zurück, die nach $u$ ein Gleichgewicht, in dem
+$\lambda$ wie eine zusätzliche Kraft steht. $\lambda$ ist genau die Kraft, die das Lager aufnehmen
+muss. Beim starren Stab ist es dasselbe, nur gilt die Bedingung nicht an einer Stelle, sondern an
+jeder Stelle $x$ des Stabes. Deshalb bekommt jede Stelle ihren eigenen Faktor: aus der Zahl $\lambda$
+wird eine Funktion $\Lambda(x)$, und aus dem Produkt $\lambda\,u$ wird ein Integral über die
+Stablänge. Damit die Funktionen nicht mit den drei Zahlen $\lambda_N$, $\lambda_M$, $\lambda_Q$
+von oben verwechselt werden, heißen sie hier $\Lambda_N(x)$ und $\Lambda_M(x)$.
+
+\textbf{Schritt 1: Was \enquote{starr} an jeder Stelle heißt.} Lokal wie immer: $x$ läuft von $0$
+bis $L$, $u(x)$ ist die Verschiebung längs, $w(x)$ quer zur gestrichelten Faser, $\varphi = -w'$ die
+Verdrehung, $n(x)$ und $q(x)$ sind die Längs- und Querlast. Die Dehnung ist $u'$, die Krümmung kommt
+aus $w''$. Ein starrer Stab darf sich elastisch weder dehnen noch krümmen, nur um das, was die
+Temperatur vorgibt:
+\[
+  u'(x) - \varepsilon_T = 0, \qquad w''(x) + \kappa_T = 0 \qquad \text{für jedes } x \in [0, L] .
+\]
+
+\textbf{Schritt 2: Das erweiterte Potential.} Das Potential ist innere Energie minus Arbeit der
+äußeren Kräfte. Ein starrer Stab speichert keine Formänderungsenergie, die innere Energie ist also
+null. Äußere Kräfte sind die Stablasten $n$, $q$ und die sechs Endkräfte $\bar{\mathbf s}$, mit denen
+die Knoten auf die Stabenden wirken. Die Endkräfte arbeiten auf den Endverschiebungen,
+\[
+  \bar{\mathbf s}^T \bar{\mathbf v} = \bar s_1 u_a + \bar s_2 w_a + \bar s_3 \varphi_a + \bar s_4 u_b + \bar s_5 w_b + \bar s_6 \varphi_b ,
+\]
+und die sind nichts anderes als die Randwerte der Funktionen $u$ und $w$:
+\[
+  u_a = u(0),\quad w_a = w(0),\quad \varphi_a = -w'(0), \qquad
+  u_b = u(L),\quad w_b = w(L),\quad \varphi_b = -w'(L) .
+\]
+Mit den beiden Bedingungen aus Schritt~1, jede mit ihrer Multiplikator-Funktion, lautet das
+erweiterte Potential
+\[
+  \Pi_{\text{erw}} = \underbrace{0}_{\text{innere Energie}}
+  - \int_0^L (n\,u + q\,w)\,dx - \bar{\mathbf s}^T \bar{\mathbf v}
+  + \int_0^L \Lambda_N\,(u' - \varepsilon_T)\,dx + \int_0^L \Lambda_M\,(w'' + \kappa_T)\,dx .
+\]
+Gesucht sind die vier Funktionen $u$, $w$, $\Lambda_N$, $\Lambda_M$, für die $\Pi_{\text{erw}}$
+stationär ist.
+
+\textbf{Schritt 3: Die erste Variation.} Stationär heißt wie im Beispiel: Ändert man eine der vier
+Funktionen um ein kleines Stück, ändert sich $\Pi_{\text{erw}}$ in erster Ordnung nicht. Mit den
+Änderungen $\delta u$, $\delta w$, $\delta\Lambda_N$, $\delta\Lambda_M$ (und damit
+$\delta\bar{\mathbf v}$ aus den Randwerten von $\delta u$ und $\delta w$) ist das
+\begin{align*}
+  \delta\Pi_{\text{erw}} = {} & \int_0^L \delta\Lambda_N\,(u' - \varepsilon_T)\,dx + \int_0^L \delta\Lambda_M\,(w'' + \kappa_T)\,dx \\
+  & - \int_0^L n\,\delta u\,dx + \int_0^L \Lambda_N\,\delta u'\,dx
+    - \bigl(\bar s_1\,\delta u_a + \bar s_4\,\delta u_b\bigr) \\
+  & - \int_0^L q\,\delta w\,dx + \int_0^L \Lambda_M\,\delta w''\,dx
+    - \bigl(\bar s_2\,\delta w_a + \bar s_3\,\delta\varphi_a + \bar s_5\,\delta w_b + \bar s_6\,\delta\varphi_b\bigr) = 0 .
+\end{align*}
+Die erste Zeile enthält nur $\delta\Lambda_N$ und $\delta\Lambda_M$, die zweite nur $\delta u$, die
+dritte nur $\delta w$. Weil man die vier Änderungen unabhängig voneinander wählen darf, muss jede
+Zeile für sich null sein. Das sind die nächsten drei Schritte.
+
+Sie laufen wie die Herleitung der Euler-Lagrange-Gleichung in \textbf{HM3} (\cite{hm3}, Satz N4A,
+Herleitung auf den Folien N401 bis N402): partiell integrieren, bis vor jeder Variation nur noch die
+Variation selbst steht, und dann das Fundamentallemma (dort eine Variation mit kleinem Träger). Anders
+sind nur zwei Dinge. Im Potential steht auch $w''$, deshalb wird in Schritt~6 zweimal partiell
+integriert. Und die Variationen müssen an den Stabenden nicht null sein, deshalb bleiben Randterme
+stehen, und aus ihnen werden die Endkräfte.
+
+\textbf{Schritt 4: Variation nach $\Lambda_N$ und $\Lambda_M$.} Die erste Zeile soll für
+\emph{jede} Funktion $\delta\Lambda_N$ null sein. Das geht nur, wenn $u' - \varepsilon_T$ überall
+null ist: Wäre es an einer Stelle positiv, nähme man ein $\delta\Lambda_N$, das nur dort positiv ist,
+und das Integral wäre nicht null (das ist das Fundamentallemma der Variationsrechnung). Genauso für
+$\delta\Lambda_M$. Die Variation nach den Multiplikatoren gibt also die Bedingungen aus Schritt~1
+zurück, wie im Beispiel $\partial\Pi_{\text{erw}}/\partial\lambda = u = 0$. Integriert man sie von
+$0$ bis $x$, stehen die Verschiebungen da:
+\begin{align*}
+  u(x)  &= u_a + \varepsilon_T\,x , \\
+  w'(x) &= w'(0) - \kappa_T\,x = -\varphi_a - \kappa_T\,x , \\
+  w(x)  &= w_a - \varphi_a\,x - \kappa_T\,\frac{x^2}{2} .
+\end{align*}
+Bei $x = L$ eingesetzt, mit $u(L) = u_b$, $w'(L) = -\varphi_b$ und $w(L) = w_b$:
+\[
+  u_b - u_a = \varepsilon_T L, \qquad
+  \varphi_a - \varphi_b = -\kappa_T L, \qquad
+  w_b - w_a + L\,\varphi_a = -\kappa_T \frac{L^2}{2} .
+\]
+Das sind genau die drei Zeilen $\bar{\mathbf C}\,\bar{\mathbf v} = \bar{\mathbf g}$ von oben (Punkt
+\textbf{1.~Zwangsbedingungen}: Längs-, Dreh- und Querzeile). Von den unendlich vielen Bedingungen
+\enquote{an jeder Stelle} bleiben für die Stabenden also nur drei übrig, weil $u$ und $w$ durch
+$u_a$, $w_a$ und $\varphi_a$ schon ganz festliegen: Bis auf die Temperaturverformung kann sich der
+Stab nur noch als Ganzes bewegen, mit den drei Starrkörperbewegungen aus $\bar{\mathbf R}$.
+
+\textbf{Schritt 5: Variation nach $u$.} In der zweiten Zeile steht $\delta u'$, nicht $\delta u$.
+Partielle Integration schiebt die Ableitung auf $\Lambda_N$:
+\[
+  \int_0^L \Lambda_N\,\delta u'\,dx = \Bigl[\Lambda_N\,\delta u\Bigr]_0^L - \int_0^L \Lambda_N'\,\delta u\,dx
+  = \Lambda_N(L)\,\delta u_b - \Lambda_N(0)\,\delta u_a - \int_0^L \Lambda_N'\,\delta u\,dx .
+\]
+Eingesetzt und nach $\delta u$ im Inneren und an den Enden sortiert:
+\[
+  \int_0^L \bigl(-\Lambda_N' - n\bigr)\,\delta u\,dx
+  + \bigl(-\Lambda_N(0) - \bar s_1\bigr)\,\delta u_a
+  + \bigl(\Lambda_N(L) - \bar s_4\bigr)\,\delta u_b = 0 .
+\]
+Das muss für jedes $\delta u$ gelten, und man wählt es in zwei Runden:
+\begin{itemize}
+  \item Zuerst nur Änderungen, die an beiden Enden null sind ($\delta u_a = \delta u_b = 0$). Dann
+        bleibt nur das Integral, und nach dem Fundamentallemma muss die Klammer überall null sein:
+        $\Lambda_N' = -n$.
+  \item Damit ist das Integral für \emph{jedes} $\delta u$ null. Übrig bleiben die beiden Randterme,
+        und weil $\delta u_a$ und $\delta u_b$ beliebig sind, ist jede Klammer null:
+        $\bar s_1 = -\Lambda_N(0)$ und $\bar s_4 = \Lambda_N(L)$.
+\end{itemize}
+Jetzt der Vergleich mit der Normalkraft. Für sie gilt am Stabelement $N' = -n$, und an den Enden
+$\bar s_1 = -N(0)$, $\bar s_4 = N(L)$ (Abschnitt~\ref{sec:mathe-lokal-global} und (e)). $\Lambda_N$ erfüllt
+dieselbe Differentialgleichung mit denselben Randwerten, also ist $\Lambda_N(x) = N(x)$: Der
+Multiplikator der Dehnbedingung ist die Normalkraft. Nebenbei steckt in den drei Gleichungen auch das
+Gleichgewicht längs: $\bar s_1 + \bar s_4 = \Lambda_N(L) - \Lambda_N(0) = \int_0^L \Lambda_N'\,dx
+= -\int_0^L n\,dx$, also $\bar s_1 + \bar s_4 + \int_0^L n\,dx = 0$.
+
+\textbf{Schritt 6: Variation nach $w$.} In der dritten Zeile steht $\delta w''$, also braucht es
+zweimal partielle Integration:
+\begin{align*}
+  \int_0^L \Lambda_M\,\delta w''\,dx
+  &= \Bigl[\Lambda_M\,\delta w'\Bigr]_0^L - \int_0^L \Lambda_M'\,\delta w'\,dx \\
+  &= \Bigl[\Lambda_M\,\delta w'\Bigr]_0^L - \Bigl[\Lambda_M'\,\delta w\Bigr]_0^L + \int_0^L \Lambda_M''\,\delta w\,dx .
+\end{align*}
+Die eckigen Klammern sind Randwerte. Mit $\delta w'(0) = -\delta\varphi_a$ und $\delta w'(L) = -\delta\varphi_b$:
+\[
+  \Bigl[\Lambda_M\,\delta w' - \Lambda_M'\,\delta w\Bigr]_0^L
+  = -\Lambda_M(L)\,\delta\varphi_b - \Lambda_M'(L)\,\delta w_b + \Lambda_M(0)\,\delta\varphi_a + \Lambda_M'(0)\,\delta w_a .
+\]
+Eingesetzt und wieder sortiert:
+\begin{align*}
+  & \int_0^L \bigl(\Lambda_M'' - q\bigr)\,\delta w\,dx
+  + \bigl(\Lambda_M'(0) - \bar s_2\bigr)\,\delta w_a
+  + \bigl(\Lambda_M(0) - \bar s_3\bigr)\,\delta\varphi_a \\
+  & \quad + \bigl(-\Lambda_M'(L) - \bar s_5\bigr)\,\delta w_b
+  + \bigl(-\Lambda_M(L) - \bar s_6\bigr)\,\delta\varphi_b = 0 .
+\end{align*}
+Wieder in zwei Runden: Zuerst $\delta w$, das an den Enden mitsamt Steigung null ist, gibt
+$\Lambda_M'' = q$. Danach sind die vier Randwerte $\delta w_a$, $\delta\varphi_a$, $\delta w_b$,
+$\delta\varphi_b$ frei wählbar (eine Funktion kann an beiden Enden beliebige Werte und Steigungen
+haben), also ist jede Klammer null. Neben die bekannten Beziehungen der Schnittgrößen gestellt
+($M'' = -q$, $Q = M'$, $\bar s_2 = -Q(0)$, $\bar s_3 = -M(0)$, $\bar s_5 = Q(L)$, $\bar s_6 = M(L)$):
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+  \toprule
+  \textbf{aus der Variation} & \textbf{für die Schnittgrößen} & \textbf{passt mit} $\Lambda_M = -M$ \\
+  \midrule
+  $\Lambda_M'' = q$ & $M'' = -q$ & $-M'' = q$ \\
+  $\bar s_2 = \Lambda_M'(0)$ & $\bar s_2 = -Q(0) = -M'(0)$ & $\Lambda_M'(0) = -M'(0)$ \\
+  $\bar s_3 = \Lambda_M(0)$ & $\bar s_3 = -M(0)$ & $\Lambda_M(0) = -M(0)$ \\
+  $\bar s_5 = -\Lambda_M'(L)$ & $\bar s_5 = Q(L) = M'(L)$ & $-\Lambda_M'(L) = M'(L)$ \\
+  $\bar s_6 = -\Lambda_M(L)$ & $\bar s_6 = M(L)$ & $-\Lambda_M(L) = M(L)$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Alle fünf Zeilen gehen mit $\Lambda_M(x) = -M(x)$ auf, und dann ist $-\Lambda_M' = M' = Q$. Der
+Multiplikator der Krümmungsbedingung ist also das negative Moment, seine negative Ableitung die
+Querkraft. Die Multiplikatoren \emph{sind} die Schnittgrößen.
+
+\textbf{Schritt 7: Die drei Zahlen $\bar{\boldsymbol\lambda}$.} Zuerst ohne Stablasten ($n = q = 0$).
+Dann ist $\Lambda_N' = 0$, also $\Lambda_N$ konstant, und $\Lambda_M'' = 0$, also $\Lambda_M$ eine
+Gerade. Eine Konstante und eine Gerade haben zusammen drei freie Zahlen, und genau die sind
+$\bar{\boldsymbol\lambda}$:
+\[
+  \lambda_N := \Lambda_N, \qquad \lambda_M := \Lambda_M(L), \qquad \lambda_Q := -\Lambda_M' ,
+  \qquad\text{also}\qquad \Lambda_M(x) = \lambda_M + \lambda_Q\,(L - x) .
+\]
+Insbesondere ist $\Lambda_M(0) = \lambda_M + L\,\lambda_Q$. In die Randbedingungen aus Schritt~5 und~6
+eingesetzt:
+\[
+  \bar s_1 = -\lambda_N,\quad \bar s_2 = -\lambda_Q,\quad \bar s_3 = \lambda_M + L\,\lambda_Q,\quad
+  \bar s_4 = \lambda_N,\quad \bar s_5 = \lambda_Q,\quad \bar s_6 = -\lambda_M .
+\]
+Nach den drei Zahlen sortiert:
+\[
+  \bar{\mathbf s}
+  = \lambda_N \begin{pmatrix} -1 \\ 0 \\ 0 \\ 1 \\ 0 \\ 0 \end{pmatrix}
+  + \lambda_M \begin{pmatrix} 0 \\ 0 \\ 1 \\ 0 \\ 0 \\ -1 \end{pmatrix}
+  + \lambda_Q \begin{pmatrix} 0 \\ -1 \\ L \\ 0 \\ 1 \\ 0 \end{pmatrix}
+  = \bar{\mathbf C}^T \bar{\boldsymbol\lambda} .
+\]
+Die drei Spalten sind genau die drei Zeilen von $\bar{\mathbf C}$, das ist (d) für den unbelasteten
+Stab. Und die Bedeutung aus (e) liest man ab: $\lambda_N = N$, $\lambda_M = -M(L)$, $\lambda_Q = Q$.
+
+Mit Stablasten sind die Gleichungen $\Lambda_N' = -n$ und $\Lambda_M'' = q$ nicht mehr homogen. Ihre
+Lösung ist wie bei jeder linearen Differentialgleichung eine partikuläre Lösung plus die homogene.
+Als partikuläre nimmt man die des beidseitig eingespannten Stabes unter denselben Lasten,
+$\Lambda_N^{(\bar p)} = N^{(\bar p)}$ und $\Lambda_M^{(\bar p)} = -M^{(\bar p)}$. Sie erfüllt die
+Differentialgleichungen, und ihre Endkräfte sind nach denselben Randbedingungen wie oben genau die
+Festeinspannkräfte $\bar{\mathbf p}$. Die homogene Lösung ist wieder Konstante und Gerade, also
+$\bar{\mathbf C}^T \bar{\boldsymbol\lambda}$. Zusammen
+\[
+  \bar{\mathbf s} = \bar{\mathbf p} + \bar{\mathbf C}^T \bar{\boldsymbol\lambda}, \qquad
+  N = N^{(\bar p)} + \lambda_N, \qquad M = M^{(\bar p)} - \lambda_M - \lambda_Q\,(L - x) ,
+\]
+also (d) mit Lastanteil und dieselbe Zerlegung der Schnittgrößen wie unter \enquote{Woher
+$\bar{\mathbf W}$ kommt}. Die drei Zahlen $\bar{\boldsymbol\lambda}$ sind damit der Anteil der
+Schnittgrößen, der nicht schon vom eingespannten Stab kommt.
+
+\textbf{Schritt 8: Im Gesamtsystem.} Warum reichen im System Zahlen, wo am Stab Funktionen nötig
+waren? Schritt~7 hat gezeigt: Nach dem Lösen am Stab liegen $\Lambda_N$ und $\Lambda_M$ bis auf die
+drei Zahlen $\bar{\boldsymbol\lambda}$ fest, und von den Bedingungen an jeder Stelle bleiben für die
+Enden nur die drei Zeilen $\bar{\mathbf C}\,\bar{\mathbf v} = \bar{\mathbf g}$ (Schritt~4). Der
+Lastanteil $\bar{\mathbf p}$ geht wie bei jedem Stab als Knotenersatzlast in $\mathbf f$. Für das
+System bleibt je starrem Stab also: drei Bedingungen auf die Endverschiebungen, drei Zahlen als
+Multiplikatoren. Ins globale System gedreht und für alle starren Stäbe untereinander geschrieben ist
+das $\mathbf C\,\mathbf u = \mathbf g$ mit $\boldsymbol\lambda$, und die $\lambda_k$ sind dieselben Zahlen
+wie die $\bar{\boldsymbol\lambda}_e$ (Abschnitt~\ref{sec:mathe-lokal-global}). Die elastischen Stäbe
+stecken wie immer in $\frac12\,\mathbf u^T\mathbf K\,\mathbf u - \mathbf u^T\mathbf f$. Zusammen:
+\[
+  \Pi_{\text{erw}}(\mathbf u, \boldsymbol\lambda) = \tfrac12\,\mathbf u^T\mathbf K\,\mathbf u - \mathbf u^T\mathbf f
+  + \boldsymbol\lambda^T(\mathbf C\,\mathbf u - \mathbf g) .
+\]
+Das ist das Beispiel vom Anfang, nur mit Vektoren: $\frac12 c\,u^2$ wird $\frac12\,\mathbf u^T\mathbf K\,\mathbf u$,
+$F\,u$ wird $\mathbf u^T\mathbf f$, und $\lambda\,u$ wird $\boldsymbol\lambda^T(\mathbf C\,\mathbf u - \mathbf g)$. Die
+erste Variation, Term für Term:
+\begin{align*}
+  \delta\bigl(\tfrac12\,\mathbf u^T\mathbf K\,\mathbf u\bigr)
+    &= \tfrac12\,\delta\mathbf u^T\mathbf K\,\mathbf u + \tfrac12\,\mathbf u^T\mathbf K\,\delta\mathbf u
+     = \delta\mathbf u^T\mathbf K\,\mathbf u , \\
+  \delta\bigl(-\mathbf u^T\mathbf f\bigr) &= -\delta\mathbf u^T\mathbf f , \\
+  \delta\bigl(\boldsymbol\lambda^T(\mathbf C\,\mathbf u - \mathbf g)\bigr)
+    &= \delta\boldsymbol\lambda^T(\mathbf C\,\mathbf u - \mathbf g) + \boldsymbol\lambda^T\mathbf C\,\delta\mathbf u
+     = \delta\boldsymbol\lambda^T(\mathbf C\,\mathbf u - \mathbf g) + \delta\mathbf u^T\mathbf C^T\boldsymbol\lambda .
+\end{align*}
+In der ersten Zeile ist $\mathbf u^T\mathbf K\,\delta\mathbf u = \delta\mathbf u^T\mathbf K\,\mathbf u$, weil
+eine Zahl gleich ihrer Transponierten ist und $\mathbf K$ symmetrisch ist. In der letzten Zeile gilt
+dasselbe für $\boldsymbol\lambda^T\mathbf C\,\delta\mathbf u = \delta\mathbf u^T\mathbf C^T\boldsymbol\lambda$
+(hier ohne Symmetrie, nur $(\mathbf A\mathbf B)^T = \mathbf B^T \mathbf A^T$). Zusammen
+\[
+  \delta\Pi_{\text{erw}} = \delta\mathbf u^T\bigl(\mathbf K\,\mathbf u + \mathbf C^T\boldsymbol\lambda - \mathbf f\bigr)
+  + \delta\boldsymbol\lambda^T\bigl(\mathbf C\,\mathbf u - \mathbf g\bigr) = 0 ,
+\]
+und weil $\delta\mathbf u$ und $\delta\boldsymbol\lambda$ beliebig sind, müssen beide Klammern null
+sein: $\mathbf K\,\mathbf u + \mathbf C^T\boldsymbol\lambda = \mathbf f$ (vollständiges Gleichgewicht
+der Knoten, wie $c\,u - F + \lambda = 0$) und $\mathbf C\,\mathbf u = \mathbf g$ (die Bedingungen, wie
+$u = 0$).
+
+Das Programm löst dieses System so, wie Hahn und Reck \cite{hahn} Lager einbauen (dort Abschnitt~5.3.3), in drei
+Teilen:
+\begin{itemize}
+  \item Es setzt nur zulässige Verschiebungen $\mathbf u = \mathbf Z\,\mathbf u_r + \mathbf u_0$ ein. Wegen
+        $\mathbf C\,\mathbf Z = 0$ und $\mathbf C\,\mathbf u_0 = \mathbf g$ ist dann
+        $\mathbf C\,\mathbf u = \mathbf g$ von selbst erfüllt, die zweite Klammer ist null.
+  \item Auch die Änderungen müssen zulässig sein, $\delta\mathbf u = \mathbf Z\,\delta\mathbf u_r$. Eingesetzt
+        in die erste Klammer:
+        $\delta\mathbf u_r^T\,\mathbf Z^T\bigl(\mathbf K\,\mathbf u + \mathbf C^T\boldsymbol\lambda - \mathbf f\bigr) = 0$.
+        Wegen $\mathbf Z^T\mathbf C^T = (\mathbf C\,\mathbf Z)^T = 0$ fällt $\boldsymbol\lambda$ heraus, und
+        weil $\delta\mathbf u_r$ beliebig ist, bleibt $\mathbf Z^T(\mathbf K\,\mathbf u - \mathbf f) = 0$. Mit
+        $\mathbf u = \mathbf Z\,\mathbf u_r + \mathbf u_0$ ist das Schritt~3 von oben,
+        $(\mathbf Z^T\mathbf K\,\mathbf Z)\,\mathbf u_r = \mathbf Z^T(\mathbf f - \mathbf K\,\mathbf u_0)$.
+  \item Damit ist $\mathbf u$ bekannt, aber $\mathbf K\,\mathbf u + \mathbf C^T\boldsymbol\lambda = \mathbf f$ ist
+        erst in den Richtungen von $\mathbf Z$ erfüllt. Den Rest erledigt $\boldsymbol\lambda$: Die
+        $\lambda_k$ kommen aus $\mathbf C^T\boldsymbol\lambda = \mathbf f - \mathbf K\,\mathbf u = \mathbf r$, genau
+        wie Lagerreaktionen (dort Abschnitt~5.3.6) und genau wie im Beispiel $\lambda = F$.
+\end{itemize}
+Den statisch unbestimmten Fall, in dem $\mathbf C^T\boldsymbol\lambda = \mathbf r$ mehrere Lösungen hat,
+regelt wie oben die Ergänzungsenergie.
+
+\textbf{Was jeder Weg zeigt.} Die Variation braucht ein Energiefunktional, liefert dafür aber in
+einem Zug, dass die Multiplikatoren die Schnittgrößen sind und wie sie an die Knoten übergehen. Die
+lineare Algebra kommt ohne Energie aus, nur mit dem Gleichgewicht, und zeigt dafür, warum
+$\mathbf C^T\boldsymbol\lambda = \mathbf r$ immer lösbar ist und wann die $\lambda_k$ eindeutig sind.
 
 %---------------------------------------------------------------------
 \section{Das Rand-LGS: die Biegelinie wie von Hand}\label{sec:mathe-randlgs}
@@ -806,8 +1317,13 @@ Mit $\varphi = -w'$, $Q' = -q$, $M' = Q - m$ und $N' = -n$ setzt das Programm f�
   EA\,u(x) = u_p(x) + C_1 x + C_2 .
 \]
 
-Das sind sechs Unbekannte je Stab. Die Partikulärlösungen baut es nicht aus einer Tabelle,
-sondern als Integral, das der CAS-Kern exakt auswertet:
+Das sind sechs Unbekannte je Stab. $w_p$ und $u_p$ sind die Partikulärlösungen: die Biegelinie
+bzw.\ Längsverschiebung, die nur von der Last kommt und am Stabanfang mit lauter Nullen startet,
+$w_p = w_p' = w_p'' = w_p''' = 0$ bei $x = 0$. Von Hand bekommt ihr $w_p$, indem ihr die Last viermal
+hintereinander integriert, jedes Mal von $0$ bis zur aktuellen Stelle
+($q \to Q \to M \to EI\,w' \to EI\,w$). Die Integrationskonstanten stecken dann alle in $c_1$
+bis $c_4$. Das Programm schreibt diese vier ineinander geschachtelten Integrale als ein einziges, das
+der CAS-Kern exakt auswertet:
 
 \begin{align*}
   w_p(x) &= \int_0^x q(t)\,\frac{(x-t)^3}{6}\,dt + \int_0^x m(t)\,\frac{(x-t)^2}{2}\,dt
@@ -815,16 +1331,94 @@ sondern als Integral, das der CAS-Kern exakt auswertet:
   u_p(x) &= -\int_0^x n(t)\,(x-t)\,dt + EA\,\varepsilon_T\,x .
 \end{align*}
 
-Die Idee dahinter: Man denkt sich die Streckenlast in viele kleine Einzellasten $q(t)\,dt$ an den
-Stellen $t$ zerlegt. Bei einer Einzellast $1$ an der Stelle $t$ springt die Querkraft dort um $-1$
-(wegen $Q' = -q$), und ab $t$ kommt der Anteil $EI\,w = (x-t)^3/6$ dazu. Das ist $c_1 x^3/6$ mit
-$c_1 = 1$, nur um $t$ verschoben, davor ist der Anteil null. Weil alles linear ist, addieren sich
-die Beiträge aller kleinen Einzellasten, und aus der Summe wird das Integral. Genauso gibt ein
-Einzelmoment $1$ bei $t$ den Anteil $(x-t)^2/2$ in $EI\,w$ und eine Längskraft $1$ den Anteil
-$-(x-t)$ in $EA\,u$. In der Mathematik heißt so ein
-Integral \emph{Faltung}. Deshalb funktioniert es für jede Lastfunktion, für Trapezlasten und für
-die globalen Linienlasten (die vorher auf Quer- und Längsrichtung des Stabes zerlegt werden). Und deshalb heißt die Integrationsvariable \code{t}, und
-ihr könnt \code{t} nicht als Symbol verwenden.
+Die Querlast wird viermal integriert, das Streckenmoment dreimal (es steckt schon in $M' = Q - m$)
+und die Längslast zweimal ($EA\,u'' = N' = -n$). Warum dafür jeweils ein einziges Integral reicht,
+zeigen die folgenden Absätze, zuerst rechnerisch und dann anschaulich.
+
+\textbf{Aus zwei Integralen wird eines.}\label{sec:mathe-faltung} Am einfachsten sieht man es bei
+zwei Integrationen,
+\[
+  I_2(x) = \int_0^x \Bigl(\int_0^s q(t)\,dt\Bigr)\,ds .
+\]
+Hier ist $x$ fest: Es ist die Stelle, an der man das Ergebnis wissen will, und damit nur die obere
+Grenze. Integriert wird über die \emph{zwei} Variablen $s$ und $t$. Das innere Integral läuft für jedes
+$s$ über $0 \le t \le s$, das äußere über $0 \le s \le x$. Trägt man $s$ und $t$ als Achsen auf,
+überstreichen die beiden zusammen genau das Dreieck mit den Ecken $(0, 0)$, $(x, 0)$ und $(x, x)$,
+also alle Punkte mit $0 \le t \le s \le x$ (links im Bild). $x$ legt nur fest, wie groß dieses
+Dreieck ist.
+
+\begin{center}
+\begin{tikzpicture}[scale=2.1]
+  \begin{scope}
+    \fill[black!8] (0,0) -- (1,0) -- (1,1) -- cycle;
+    \fill[blue!35] (0.56,0) -- (0.64,0) -- (0.64,0.64) -- (0.56,0.56) -- cycle;
+    \draw (0,0) -- (1,0) -- (1,1) -- cycle;
+    \draw[->] (0,0) -- (1.3,0) node[right] {$s$};
+    \draw[->] (0,0) -- (0,1.2) node[above] {$t$};
+    \draw (1,0) -- (1,-0.04) node[below] {$x$};
+    \draw (0,1) -- (-0.04,1) node[left] {$x$};
+    \node[rotate=45, above, font=\scriptsize] at (0.38,0.38) {$t = s$};
+    \node[font=\scriptsize] at (0.6,-0.12) {$s$};
+    \node[align=center, font=\small] at (0.6,-0.42) {erst $t$ von $0$ bis $s$,\\ dann $s$ von $0$ bis $x$};
+  \end{scope}
+  \begin{scope}[xshift=2.3cm]
+    \fill[black!8] (0,0) -- (1,0) -- (1,1) -- cycle;
+    \fill[blue!35] (0.36,0.36) -- (1,0.36) -- (1,0.44) -- (0.44,0.44) -- cycle;
+    \draw (0,0) -- (1,0) -- (1,1) -- cycle;
+    \draw[->] (0,0) -- (1.3,0) node[right] {$s$};
+    \draw[->] (0,0) -- (0,1.2) node[above] {$t$};
+    \draw (1,0) -- (1,-0.04) node[below] {$x$};
+    \draw (0,0.4) -- (-0.04,0.4) node[left] {$t$};
+    \node[align=center, font=\small] at (0.6,-0.42) {erst $s$ von $t$ bis $x$,\\ dann $t$ von $0$ bis $x$};
+  \end{scope}
+\end{tikzpicture}
+\end{center}
+
+Über dieselbe Fläche darf man in beliebiger Reihenfolge integrieren (Satz von Fubini aus
+\textbf{HM3}, \cite{hm3} Satz C1E, für Normalbereiche wie dieses Dreieck Satz C1H). Man zerlegt das Dreieck also nicht in senkrechte, sondern in waagerechte Streifen
+(rechts im Bild): Bei festem $t$ liegt der Punkt im Dreieck, solange $s$ zwischen $t$ und $x$ liegt.
+$q(t)$ hängt nicht von $s$ ab, das innere Integral ist nur die Breite des Streifens, $x - t$:
+\[
+  \int_0^x \int_0^s q(t)\,dt\,ds = \int_0^x q(t) \Bigl(\int_t^x ds\Bigr)\,dt = \int_0^x q(t)\,(x - t)\,dt .
+\]
+
+\textbf{Mehr als zwei Integrationen.} Jede weitere Integration geht genauso. Ist das $k$-fache
+Integral schon $\int_0^s q(t)\,(s-t)^{k-1}/(k-1)!\,dt$, dann ist das $(k+1)$-fache wieder ein
+Integral über dasselbe Dreieck, und mit waagerechten Streifen wird daraus
+\[
+  \int_0^x \int_0^s q(t)\,\frac{(s-t)^{k-1}}{(k-1)!}\,dt\,ds
+  = \int_0^x q(t) \Bigl(\int_t^x \frac{(s-t)^{k-1}}{(k-1)!}\,ds\Bigr)\,dt
+  = \int_0^x q(t)\,\frac{(x-t)^k}{k!}\,dt .
+\]
+Viermal integriert steht also $(x-t)^3/3! = (x-t)^3/6$ da, dreimal $(x-t)^2/2$ und zweimal $(x-t)$.
+Das ist die Cauchy-Formel für Mehrfachintegrale.
+
+\textbf{Probe durch Ableiten.} Leitet man $\int_0^x q(t)\,(x-t)^3/6\,dt$ nach $x$ ab, gibt es nach
+der Leibniz-Regel (\cite{hm3}, Satz D3B) zwei Anteile: den Integranden an der oberen Grenze, $q(x)\,(x-x)^3/6 = 0$, und das
+Integral über die Ableitung des Integranden, $\int_0^x q(t)\,(x-t)^2/2\,dt$. Jede Ableitung senkt
+also nur den Exponenten, nach vier Ableitungen bleibt $q(x)$. Bei $x = 0$ sind alle Zwischenstufen
+null, weil das Integrationsintervall dort die Länge null hat. Das Integral erfüllt also
+$w_p'''' = q$ mit $w_p = w_p' = w_p'' = w_p''' = 0$ am Stabanfang, und genau das soll die
+Partikulärlösung tun.
+
+\textbf{Anschaulich: viele kleine Einzellasten.} Dieselbe Formel bekommt man auch mechanisch. Man
+denkt sich die Streckenlast in viele kleine Einzellasten $q(t)\,dt$ an den Stellen $t$ zerlegt. Bei
+einer Einzellast $1$ an der Stelle $t$ springt die Querkraft dort um $-1$ (wegen $Q' = -q$), und ab
+$t$ kommt der Anteil $EI\,w = (x-t)^3/6$ dazu. Das ist $c_1 x^3/6$ mit $c_1 = 1$, nur um $t$
+verschoben, davor ist der Anteil null. Weil alles linear ist, addieren sich die Beiträge aller
+kleinen Einzellasten, und aus der Summe wird das Integral. Genauso gibt ein Einzelmoment $1$ bei $t$
+den Anteil $(x-t)^2/2$ in $EI\,w$ und eine Längskraft $1$ den Anteil $-(x-t)$ in $EA\,u$. In der
+Mathematik heißt so ein Integral \emph{Faltung}. Deshalb funktioniert es für jede Lastfunktion, für
+Trapezlasten und für die globalen Linienlasten (die vorher auf Quer- und Längsrichtung des Stabes
+zerlegt werden). Und deshalb heißt die Integrationsvariable \code{t}, und ihr könnt \code{t} nicht
+als Symbol verwenden.
+
+\textbf{Der Satz dazu.} In \textbf{HM3} heißt das die Greensche Lösungsformel (\cite{hm3}, Satz N2F,
+die Faltung selbst ist Definition D5E): Ist $u$ die homogene Lösung mit $u = u' = u'' = 0$ und
+$u''' = 1$ bei $x = 0$, dann ist $\int_0^x u(x-t)\,b(t)\,dt$ die einzige Lösung von $y'''' = b$, die bei
+$x = 0$ mit lauter Nullen startet. Für den Stab ist $y = EI\,w_p$, $b = q$ und $u(x) = x^3/6$, also
+genau der Anteil $EI\,w$ einer Einzellast $1$ am Stabanfang. Die Probe durch Ableiten von oben ist die Beweisidee
+dieses Satzes.
 
 Aus dem Ansatz folgen die Größen an beiden Stabenden als \emph{lineare} Ausdrücke in den
 Konstanten, am Anfang z.\,B.\ $w = c_4/EI$, $\varphi = -c_3/EI$, $M = -c_2$, $Q = -c_1$,
@@ -911,19 +1505,32 @@ Gleichungen. Zwei Wege:
 \begin{itemize}
   \item \textbf{direkt} (Standard): Der biegesteife Stab bewegt sich als Starrkörper,
         $w(x) = c_4 + c_3 x - \kappa_T x^2/2$ und beim dehnsteifen $u(x) = C_2 + \varepsilon_T x$.
-        $c_1$, $c_2$ und $C_1$ bleiben als reine Kraftgrößen stehen und werden aus dem
-        Gleichgewicht bestimmt.
+        $c_1$, $c_2$ und $C_1$ kommen in $w$ und $u$ nicht mehr vor, bleiben aber Unbekannte des
+        LGS: Sie sind die Schnittgrößen des starren Stabes und werden aus dem Gleichgewicht
+        bestimmt.
 
         Warum das geht: Auch beim elastischen Stab sind $c_1$, $c_2$ und $C_1$ eigentlich
         Kraftgrößen, nämlich die Schnittgrößen am Stabanfang, $Q(0) = -c_1$, $M(0) = -c_2$,
         $N = C_1$. In der Biegelinie stehen sie nur deshalb, weil die Krümmung aus dem Moment kommt:
         Sie gehen als $c_1 x^3/(6EI)$ und $c_2 x^2/(2EI)$ in $w$ ein, also immer geteilt durch
-        $EI$. $c_3$ und $c_4$ dagegen sind echte Weggrößen ($c_3/EI = w'(0)$, $c_4/EI = w(0)$).
+        $EI$. $c_3$ und $c_4$ gehören dagegen zur Verschiebung: $c_3/EI = w'(0)$ ist die Neigung,
+        $c_4/EI = w(0)$ die Durchbiegung am Stabanfang. Streng genommen sind also erst $c_3/EI$ und
+        $c_4/EI$ Weggrößen, das $EI$ steht nur davor, weil der Ansatz $EI\,w$ beschreibt. Bei $c_1$
+        und $c_2$ ist es umgekehrt: Sie sind selbst schon Kräfte und werden erst durch $EI$ geteilt
+        zu einem Beitrag zur Verschiebung.
         Wird der Stab starr, $EI \to \infty$, verschwindet bei endlichen Kräften der Beitrag von
         $c_1$ und $c_2$ aus der Biegelinie, und $c_3$, $c_4$ schreibt man gleich ohne $EI$
         ($c_4 = w(0)$, $c_3 = w'(0)$). Die Schnittgrößen bleiben aber da: $Q(x)$, $M(x)$ und $N(x)$
         folgen aus $c_1$, $c_2$, $C_1$ und den Lasten allein über das Gleichgewicht am Stabstück
         ($Q' = -q$, $M' = Q$, $N' = -n$), ganz ohne Steifigkeit.
+
+        In \code{wneu} und \code{uneu} eines starren Stabes steht deshalb nur die
+        Starrkörperbewegung, $c_1$, $c_2$ und $C_1$ tauchen dort nie auf. Gebraucht werden sie
+        trotzdem: In den Kraftbedingungen (Gelenk, Gleichgewicht am Knoten, freies Ende) leiten sie
+        die Kräfte des starren Stabes an seine Nachbarn weiter. Ohne sie bekäme z.\,B.\ ein
+        elastischer Balken, der biegesteif an einem starren Stab hängt, an diesem Knoten kein
+        Moment, und dem LGS fehlten drei Unbekannte. Ihre Werte stehen in \code{Q\_stab}$i$,
+        \code{M\_stab}$i$ und \code{N\_stab}$i$ aus dem Schnittgrößen-Export.
 
         Die Bedingungen an den Knoten sind dieselben wie beim elastischen Stab. Jede enthält aber
         entweder nur Kraftgrößen ($c_1$, $c_2$, $C_1$) oder nur Weggrößen ($c_3$, $c_4$, $C_2$) des
@@ -1025,6 +1632,9 @@ Dezimalzahl stehen. Im Format \emph{Dezimal} fallen alle drei Versuche weg.
 %---------------------------------------------------------------------
 \section{Kraftgrößenverfahren: Hauptsystem und \texorpdfstring{$\delta$}{delta}-Zahlen}\label{sec:mathe-kgv}
 
+Wie das KGV von Hand geht, steht z.\,B.\ in Dallmann: \emph{Baustatik~2: Berechnung statisch
+unbestimmter Tragwerke} \cite{dallmann2}. Hier geht es nur darum, was das Programm anders macht.
+
 \textbf{Das Hauptsystem} sucht das Programm \enquote{gierig}: Es löst der Reihe nach
 Einspannmomente, Lagerkräfte, Momente an biegesteifen Stabanschlüssen und zuletzt unbelastete
 Pendelstäbe. Es behält jede Lösung nur, wenn das System danach noch tragfähig ist (die
@@ -1044,8 +1654,22 @@ Knotenfreiheitsgrade schon in Lagerrichtung ($u_\xi$, $u_\eta$), die Klaffung ei
 ist genau dieser Freiheitsgrad, und die Einheitskräfte eines gelösten Pendelstabes werden in
 diese Richtungen zerlegt.
 
+\textbf{Warum das KGV-System eindeutig lösbar ist.} $\delta_{ij} = \int M_i M_j/(EI)\,dx$ (plus die
+Anteile aus Normalkraft und Federn) ist ein Skalarprodukt der Einheitszustände $i$ und $j$, so wie
+$\int f\,g\,dt$ in \textbf{HM1} ein Skalarprodukt für Funktionen ist (\cite{hm1}, Z.2.2 und Z.2.3).
+Die $\delta$-Matrix ist damit eine Gram-Matrix, also symmetrisch (das ist der Satz von Maxwell) und
+positiv definit: $\mathbf X^T \boldsymbol\delta\,\mathbf X$ ist die doppelte Formänderungsenergie des
+Zustands $\sum_i X_i\,(\text{Zustand } i)$, und die ist positiv, solange dieser Zustand überhaupt
+Schnittgrößen hat. Bei Stäben mit endlicher Steifigkeit und unabhängig gelösten Bindungen ist das für
+jedes $\mathbf X \neq \mathbf 0$ so. Eine positiv definite Matrix hat lauter positive Eigenwerte
+(\cite{hm1}, 7.1.8), also ist $\det\boldsymbol\delta > 0$, und die Gleichungen
+$\sum_j \delta_{ij} X_j = -\delta_{i0}$ haben genau eine Lösung.
+
 %---------------------------------------------------------------------
 \section{Polplan, Verschiebungszustand und Arbeitssatz}\label{sec:mathe-polplan}
+
+Bedienung und was im Bild steht: Abschnitt~\ref{sec:polplan}. Hier geht es darum, wie das Programm
+Scheiben, Pole und den Verschiebungszustand bestimmt.
 
 \subsection{Scheiben finden}
 
@@ -1157,7 +1781,11 @@ Verschiebung von $P$ in Richtung $\vec e$:
         \]
         Die eckige Klammer ist der Hebel der Kraft um den Pol.
   \item Scheibe~$i$ verschiebt sich nur (Hauptpol im Unendlichen) um $\delta_i$ in Richtung
-        $\vec t_i$: $\delta_e = \delta_i\,(\vec e\cdot\vec t_i)$.
+        $\vec t_i$: $\delta_e = \delta_i\,(\vec e\cdot\vec t_i)$. In \code{pvv\_kin} steht dann in
+        Spalte~2 \code{($\vec e\cdot\vec t_i$) * $\delta$\_i} statt Hebel mal Drehwinkel, und die
+        Scheibe selbst bekommt unten die Zeile $\delta_i$ $|$ $\delta_i$ $|$ Faktor$\cdot\varphi_0$.
+        Der Faktor ist dann eine Länge (Verschiebung je Drehwinkel der Bezugsscheibe). Momente auf
+        so einer Scheibe leisten keine Arbeit und fehlen in \code{w\_eq1}.
   \item Ein Moment auf Scheibe~$i$ arbeitet am Drehwinkel: $\delta\varphi = \varphi_i$.
 \end{itemize}
 Verschieben \emph{und} drehen zugleich gibt es nicht als eigenen Fall: Eine kleine ebene
@@ -1236,7 +1864,10 @@ reactio), damit ist sein Gleichgewicht schon erfüllt. Hängt am Gelenk ein bieg
 der Bolzen zu ihm. Ein Beispiel ist eine Stütze, die durch den Knoten durchläuft, und zwei Riegel,
 die gelenkig an ihr hängen. Die Gelenkkräfte der Riegel greifen dann direkt an der Stütze an und
 stehen in deren drei Gleichungen. Der Bolzen ist kein eigener Körper, also gibt es für ihn keine
-eigenen Gleichungen, sein Gleichgewicht steckt im Gleichgewicht der Stütze. Erst wenn alle Stäbe
+eigenen Gleichungen, sein Gleichgewicht steckt im Gleichgewicht der Stütze. Im Freischnitt
+greifen an der Stütze dann von jedem gelenkig angeschlossenen Stab zwei Gelenkkräfte an (bei einem
+N- oder Q-Gelenk eine Kraft und ein Moment), bei zwei Riegeln also vier. Jeder Riegel bekommt
+dieselben zwei mit umgekehrtem Vorzeichen. Erst wenn alle Stäbe
 gelenkig am Knoten hängen, gehört der Bolzen zu keinem Teilsystem und braucht seine zwei
 Gleichungen selbst. Im symbolischen Modus stehen Lasten mit ihren Namen und
 Hebelarme als Vielfache von $l$ in der Matrix.
@@ -1296,6 +1927,49 @@ man um jedes Lager die Momente bildet. Anschaulich (PvV): Jede Gleichung gehört
 Starrkörperbewegung, einer Verschiebung in Richtung $\vec e$ bzw.\ einer Drehung um $P$, und eine
 Scheibe hat in der Ebene nur drei Freiheitsgrade.
 
+\textbf{Abzählformel, Rang und kinematische Unbestimmtheit.}\label{sec:mathe-rang} Die Matrix
+$\mathbf A$ des LGS hat eine Zeile je Gleichung und eine Spalte je Unbekannter, bei $p$ Teilsystemen
+also $f = 3p$ Zeilen (plus die Bolzengleichungen, falls es welche gibt) und $r + z$ Spalten für die
+$r$ Lagerreaktionen und die $z$ Gelenkgrößen. Was das LGS leistet, hängt nur am Rang
+$\operatorname{Rg}\mathbf A$ (Lösungsverhalten linearer Gleichungssysteme, Stroppel: \emph{Höhere
+Mathematik~1} \cite{hm1}, 4.15.1 und 4.15.2):
+\begin{itemize}
+  \item Für \emph{jede} Last lösbar ist es genau dann, wenn $\operatorname{Rg}\mathbf A = f$ ist.
+        Sonst gibt es Lasten, die das System nicht aufnehmen kann, es ist verschieblich. Die Zahl
+        der fehlenden Gleichungen ist der Grad der kinematischen Unbestimmtheit,
+        $\lambda = f - \operatorname{Rg}\mathbf A$. Das ist auch die Zahl der unabhängigen
+        Bewegungsmöglichkeiten: Eine virtuelle Bewegung, bei der keine Unbekannte Arbeit leistet,
+        ist ein Vektor im Kern von $\mathbf A^T$, und der hat nach der Dimensionsformel die Dimension
+        $f - \operatorname{Rg}\mathbf A$.
+  \item Eindeutig ist die Lösung genau dann, wenn $\operatorname{Rg}\mathbf A = r + z$ ist. Sonst
+        darf man zu jeder Lösung eine Lösung des homogenen Systems addieren, also einen Kraftzustand
+        ganz ohne Last. Die Dimension dieses Raums ist der Grad der statischen Unbestimmtheit,
+        $n = r + z - \operatorname{Rg}\mathbf A$.
+\end{itemize}
+Zieht man die beiden Gleichungen voneinander ab, fällt der Rang heraus:
+\[
+  n - \lambda = r + z - f ,
+  \qquad\text{ohne Bolzengleichungen also}\qquad
+  n = \lambda + r + z - 3p .
+\]
+Die Abzählformel aus \textbf{TM1} liefert also nur die Differenz $n - \lambda$. Gleich $n$ ist sie
+erst, wenn feststeht, dass $\lambda = 0$ ist. Für einen einzelnen Körper ($p = 1$, $z = 0$) ist das
+die Form $n = \lambda + r - f_{\mathrm{TR}}$ mit den $f_{\mathrm{TR}} = 3$ Freiheitsgraden des
+Körpers, und $r - n = \operatorname{Rg}\mathbf A$ ist die Zahl der Lagerkräfte, die wirklich
+unabhängig wirken. Ein Beispiel ist ein Balken auf drei Lagerstäben, deren Wirkungslinien sich in
+einem Punkt schneiden. Er hat $r = 3$, aber $\mathbf A$ hat nur den Rang~$2$, denn die
+Momentengleichung um den Schnittpunkt enthält keine Unbekannte. Also ist $\lambda = 1$ (er kann sich
+um den Schnittpunkt drehen) und $n = 1$ (die drei Lagerkräfte können sich gegenseitig im
+Gleichgewicht halten), obwohl die Abzählformel $0$ liefert. Statisch und kinematisch bestimmt ist
+ein System genau dann, wenn $\mathbf A$ quadratisch ist und $\det\mathbf A \neq 0$. Im Fachwerk gilt
+dasselbe mit $f = 2k$ Knotengleichungen und den Stabkräften als Unbekannten, daher $n = \lambda + s +
+r - 2k$.
+
+Das Programm verlässt sich nicht auf das Abzählen: \emph{System ist kinematisch!} kommt, wenn die
+Steifigkeitsmatrix bei der Zerlegung singulär wird ($\lambda > 0$, Abschnitt~\ref{sec:mathe-wgv}),
+und die Zahl in Klammern hinter $n$ zählt der KGV-Löser, sie ist das echte $n$
+(Abschnitt~\ref{sec:mathe-kgv}).
+
 \textbf{Welche Gruppen und Punkte?} Das Programm sucht die Gleichungen nicht gezielt, sondern stellt
 alle aus einem festen Vorrat auf und wählt danach aus:
 
@@ -1339,7 +2013,7 @@ auf der Verbindungslinie $UV$. Nur darum geht es hier. Sein
 Momentengleichgewicht um $U$ enthält nur die beiden Kraftkomponenten bei $V$ und sagt: Die Kraft bei
 $V$ liegt auf der Achse $UV$. Liegt der Punkt $Q$ einer anderen Momentengleichung auf dieser Achse,
 stehen die beiden Komponenten bei $V$ dort im selben Verhältnis wie im Pendelgleichgewicht, nur mit
-einem Faktor $\lambda$. Zieht man $\lambda$-mal das Pendelgleichgewicht ab, fallen beide heraus. Das
+einem Faktor $c$. Zieht man $c$-mal das Pendelgleichgewicht ab, fallen beide heraus. Das
 Programm prüft das für jede Gleichung und jeden Pendelstab mit den Zahlen und nimmt die Achse als
 weitere Wirkungslinie für die Schnittpunkte dazu. So findet sich auch beim Dreigelenkrahmen mit
 verschieden hohen Lagern und einer unbelasteten Hälfte ein Punkt, der direkt eine Lagerkraft
@@ -1410,7 +2084,9 @@ Uhrzeigersinn und $c_i = y_i z_{i+1} - y_{i+1} z_i$ ist
   \int z^2\,dA = \tfrac1{12} \sum \left(z_i^2 + z_i z_{i+1} + z_{i+1}^2\right) c_i ,
 \]
 entsprechend für $z_S$, $\int y^2\,dA$ und $\int yz\,dA$. Das ist exakt, es ist der Gaußsche
-Integralsatz, angewandt auf die Randkanten. Deshalb ist es auch egal, wie kompliziert das Vieleck
+Integralsatz, angewandt auf die Randkanten. In \textbf{HM3} stehen genau diese Formeln als Greensche
+Flächen- und Schwerpunktformeln (\cite{hm3}, Sätze E2A und E216), die Summe für Vielecke als
+Beispiel E211 bis E212. Deshalb ist es auch egal, wie kompliziert das Vieleck
 ist, solange es sich nicht selbst schneidet.
 
 \textbf{Kreisausschnitt und -abschnitt} mit halbem Öffnungswinkel $\alpha$: Der Schwerpunkt liegt
@@ -1440,6 +2116,13 @@ Das \code{atan2} (der Arkustangens, der das Vorzeichen von Zähler und Nenner ke
 dass $\alpha$ immer zur Achse~1 mit $I_1$ gehört. Mit dem einfachen $\tan 2\alpha$ aus der
 Formelsammlung müsstet ihr das von Hand prüfen, dort kann auch die Achse mit $I_2$ herauskommen.
 
+$I_1$ und $I_2$ sind die Eigenwerte der symmetrischen Matrix
+$\begin{pmatrix} I_y & I_{yz} \\ I_{yz} & I_z \end{pmatrix}$, die Hauptachsen zeigen in die Richtungen
+ihrer Eigenvektoren. Weil die Matrix symmetrisch ist, sind die Eigenwerte immer reell und die
+Eigenvektoren stehen senkrecht aufeinander (\textbf{HM1}, Stroppel \cite{hm1}, Abschnitt~6.4 und die
+Hauptachsentransformation in 7.3). Deshalb hat jeder Querschnitt zwei Hauptachsen, die senkrecht
+aufeinander stehen. Bei den Hauptspannungen im Spannungskreis ist es dieselbe Rechnung.
+
 \textbf{Widerstandsmomente} $W = I/e$ nehmen als Randabstand $e$ den größten Abstand der Elemente
 vom Schwerpunkt. Bei dünnwandigen Elementen ist das die Mittellinie, $t/2$ kommt nicht dazu.
 
@@ -1467,6 +2150,10 @@ Näherung aus der Vorlesung.
 
 %---------------------------------------------------------------------
 \section{Schubfluss in dünnwandigen Profilen}\label{sec:mathe-schub}
+
+Die Grundlagen (Schubfluss, Schubmittelpunkt, geschlossene Zellen) stehen z.\,B.\ in Gross, Hauger,
+Schröder, Wall: \emph{Technische Mechanik~2: Elastostatik} \cite{gross2}. Hier steht, wie das Programm
+sie für beliebige Profile umsetzt.
 
 \subsection{Offene Profile}
 
@@ -1530,30 +2217,31 @@ die statischen Momente selbst. Dazu sortiert man die Formel für den Schubfluss 
 \[
   q = -\frac{a\,S_z + b\,S_y}{\Delta} , \qquad
   \begin{pmatrix} a \\ b \end{pmatrix}
-  = \underbrace{\begin{pmatrix} I_y & I_{yz} \\ I_{yz} & I_z \end{pmatrix}}_{J}
+  = \underbrace{\begin{pmatrix} I_y & I_{yz} \\ I_{yz} & I_z \end{pmatrix}}_{\mathbf I}
     \begin{pmatrix} Q_y \\ Q_z \end{pmatrix} ,
 \]
-mit $\Delta = I_y I_z - I_{yz}^2 = \det J$. $a$, $b$, $G$ und $\Delta$ sind entlang der Zelle
+mit $\Delta = I_y I_z - I_{yz}^2 = \det\mathbf I$. $a$, $b$, $G$ und $\Delta$ sind entlang der Zelle
 konstant, also wird die Verträglichkeit zu
 \[
   a \oint \frac{S_z}{t}\,ds + b \oint \frac{S_y}{t}\,ds = 0 .
 \]
-\emph{Warum $J$ regulär sein muss.} Die statischen Momente hängen nur vom Querschnitt ab, nicht von
+\emph{Warum $\mathbf I$ regulär sein muss.} Die statischen Momente hängen nur vom Querschnitt ab, nicht von
 der Last. Sollen sie für \emph{jede} Querkraft den richtigen Schubfluss liefern, muss die Gleichung
-oben für jedes $(Q_y, Q_z)$ gelten. Weil $J$ regulär ist, gibt es zu jedem gewünschten Paar
-$(a, b)$ eine Querkraft, die es erzeugt, nämlich $(Q_y, Q_z)^T = J^{-1}(a, b)^T$. Man darf also
+oben für jedes $(Q_y, Q_z)$ gelten. Weil $\mathbf I$ regulär ist, gibt es zu jedem gewünschten Paar
+$(a, b)$ eine Querkraft, die es erzeugt, nämlich $(Q_y, Q_z)^T = \mathbf I^{-1}(a, b)^T$. Man darf also
 $(a, b) = (1, 0)$ und $(a, b) = (0, 1)$ einsetzen und bekommt die beiden Bedingungen einzeln:
 \[
   \oint \frac{S_z}{t}\,ds = 0 \quad\text{und}\quad \oint \frac{S_y}{t}\,ds = 0 .
 \]
-Wäre $J$ singulär, lägen alle Paare $(a, b)$, die überhaupt vorkommen können, auf einer Geraden durch
+Wäre $\mathbf I$ singulär, lägen alle Paare $(a, b)$, die überhaupt vorkommen können, auf einer Geraden durch
 den Ursprung. Dann wüsste man nur, dass eine bestimmte Kombination der beiden Umlaufintegrale
 verschwindet, und könnte die beiden statischen Momente nicht einzeln festlegen.
 
-Regulär ist $J$ bei jedem echten Querschnitt: Nach der Cauchy-Schwarz-Ungleichung aus \textbf{HM1}
+Regulär ist $\mathbf I$ bei jedem echten Querschnitt: Nach der Cauchy-Schwarz-Ungleichung aus \textbf{HM1}
+(Stroppel \cite{hm1}, 3.5.4, hier mit dem Skalarprodukt $\int f\,g\,dA$ wie in Z.2.2)
 ist $I_{yz}^2 = \bigl(\int y z\,dA\bigr)^2 \le \int y^2\,dA \int z^2\,dA = I_z I_y$, also
-$\Delta \ge 0$. Gleichheit gibt es nur, wenn die ganze Fläche auf einer Geraden durch den Schwerpunkt
-liegt, und dann versagt schon die Biegeformel, in der $\Delta$ im Nenner steht.
+$\Delta \ge 0$. Gleichheit gibt es nach der scharfen Form in 3.5.4 nur, wenn $y$ und $z$ linear
+abhängig sind, also wenn die ganze Fläche auf einer Geraden durch den Schwerpunkt liegt, und dann versagt schon die Biegeformel, in der $\Delta$ im Nenner steht.
 
 Streng genommen braucht man die Regularität nur für diese Richtung des Schlusses. Dass zwei
 einzeln verschobene statische Momente für jede Querkraft den richtigen Schubfluss liefern, folgt
@@ -1666,7 +2354,9 @@ Ein Kreisrohr verwölbt sich damit nicht: Mit dem Pol im Mittelpunkt ist $r_\per
 Bredt-Anteil hebt $R\,\vartheta$ genau auf.
 Das Programm läuft von einem Knoten auf einer Symmetrieachse aus (dort ist $u_x$ bei symmetrischen
 Profilen null) über den Profilgraph und setzt die Werte Segment für Segment fort. Beim Schließen der
-Zelle muss es wieder beim Startwert ankommen, weil $\oint r_\perp\,ds = 2A_m$ ist. Das ist die
+Zelle muss es wieder beim Startwert ankommen, weil $\oint r_\perp\,ds = 2A_m$ ist (wieder die
+Greensche Flächenformel E2A aus \cite{hm3}, denn mit dem Pol als Ursprung ist
+$r_\perp\,ds = y\,dz - z\,dy$). Das ist die
 eingebaute Probe. Zum Schluss wird die Konstante so gewählt, dass $\int u_x\,t\,ds = 0$ ist, also
 keine mittlere Längsverschiebung übrig bleibt.
 
@@ -1700,26 +2390,26 @@ $\sigma_x$ eingesetzt und nach $y$ und $z$ sortiert:
 \[
   \sigma_x = \frac NA + \frac N\Delta\Bigl[\bigl(I_y e_y + I_{yz} e_z\bigr)\,y
                                        + \bigl(I_{yz} e_y + I_z e_z\bigr)\,z\Bigr]
-           = \frac NA\Bigl(1 + \frac A\Delta\,\vec x^T J\,\vec e\Bigr) ,
+           = \frac NA\Bigl(1 + \frac A\Delta\,\vec x^T \mathbf I\,\vec e\Bigr) ,
 \]
-mit $\vec x = (y, z)$ und der Trägheitsmatrix $J = \begin{pmatrix} I_y & I_{yz} \\ I_{yz} & I_z
-\end{pmatrix}$, $\Delta = \det J$. Die neutrale Faser ist $\sigma_x = 0$, also die Gerade
+mit $\vec x = (y, z)$ und der Trägheitsmatrix $\mathbf I = \begin{pmatrix} I_y & I_{yz} \\ I_{yz} & I_z
+\end{pmatrix}$, $\Delta = \det\mathbf I$. Die neutrale Faser ist $\sigma_x = 0$, also die Gerade
 \[
-  \vec x^T \Bigl(\frac A\Delta\,J\,\vec e\Bigr) = -1 .
+  \vec x^T \Bigl(\frac A\Delta\,\mathbf I\,\vec e\Bigr) = -1 .
 \]
 Die Kante mit dem nach außen zeigenden Einheitsvektor $\vec n$ und dem Abstand $d$ vom Schwerpunkt
 ist die Gerade $\vec x^T \vec n = d$, oder genauso $\vec x^T(-\vec n/d) = -1$. Eine Gerade, die
 nicht durch den Schwerpunkt geht, lässt sich nur auf eine Weise in der Form $\vec x^T \vec g = -1$
 schreiben. Die neutrale Faser ist also genau dann die Kante, wenn die beiden Vektoren gleich sind:
 \[
-  \frac A\Delta\,J\,\vec e = -\frac{\vec n}{d}
+  \frac A\Delta\,\mathbf I\,\vec e = -\frac{\vec n}{d}
   \qquad\Longrightarrow\qquad
-  \vec e = -\frac{1}{A\,d}\,\bigl(\Delta\,J^{-1}\bigr)\,\vec n ,
+  \vec e = -\frac{1}{A\,d}\,\bigl(\Delta\,\mathbf I^{-1}\bigr)\,\vec n ,
   \qquad
-  \Delta\,J^{-1} = \begin{pmatrix} I_z & -I_{yz} \\ -I_{yz} & I_y \end{pmatrix} .
+  \Delta\,\mathbf I^{-1} = \begin{pmatrix} I_z & -I_{yz} \\ -I_{yz} & I_y \end{pmatrix} .
 \]
-Die Matrix in der Formel ist also die Inverse der Trägheitsmatrix ohne den Vorfaktor $1/\det J$
-(Diagonale vertauscht, Nebendiagonale mit anderem Vorzeichen). Auch hier braucht man, dass $J$
+Die Matrix in der Formel ist also die Inverse der Trägheitsmatrix ohne den Vorfaktor $1/\det\mathbf I$
+(Diagonale vertauscht, Nebendiagonale mit anderem Vorzeichen). Auch hier braucht man, dass $\mathbf I$
 regulär ist, siehe Abschnitt~\ref{sec:mathe-zelle}.
 
 \textbf{Warum man die Kernpunkte geradlinig verbinden darf.} Dreht man die neutrale Faser um eine
@@ -1761,7 +2451,7 @@ einer Zeile ohne Pivot rechts etwas übrig, widersprechen sich die Angaben.
   \item \textbf{Rang 3:} Der Zustand ist eindeutig. Ein Punkt ohne Winkel muss dann nur noch auf
         dem Kreis liegen (Probe).
   \item \textbf{Rang 2 und ein Punkt ohne Winkel:} Die Lösungen der linearen Zeilen bilden eine
-        Gerade $\vec x = \vec x_0 + t\,\vec d$ im $(\sigma_m, R_c, R_s)$-Raum. In die quadratische
+        Gerade $\mathbf x = \mathbf x_0 + t\,\mathbf d$ im $(\sigma_m, R_c, R_s)$-Raum. In die quadratische
         Gleichung eingesetzt, wird daraus $a t^2 + b t + c = 0$ mit keiner, einer oder zwei Lösungen.
         Genau daher kommt \emph{zwei Zustände möglich}.
   \item \textbf{Weniger:} Es fehlen Angaben.

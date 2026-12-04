@@ -48,12 +48,20 @@ gesehen entgegen der $x$-Achse wirkt, also nach links.
 
 Nach dem Berechnen könnt ihr das LGS, das zur Explosionsansicht (Abb.~\ref{fig:WiSe2122nr2_2})
 gehört, über die zweite Seite des Obermenüs (\emph{LGS-Matrix}) in den Taschenrechner exportieren
-(Abb.~\ref{fig:WiSe2122nr2_3}). Die Gleichungen stehen dann lesbar in \code{lgs}, die Lösung
+(Abb.~\ref{fig:WiSe2122nr2_3}a). Die Gleichungen stehen dann lesbar in \code{lgs}, die Lösung
 bekommt ihr zum Beispiel mit \code{ggw\_x = ggw\_a$^{-1}$*ggw\_b}
-(Abschnitt~\ref{sec:lgs-matrix}). Es bietet sich in einer Klausur jedoch an die eingebaute Lösung
-von \code{lgs\_weg} abzuschreiben, dann kann man sich bei Fehlern trotzdem noch Teilpunkte erhoffen.
-Alternativ lässt sich das LGS mit Lösungsweg auch über die Taste \taste{l} im Programm selber Anzeigen
-(Abschnitt~\ref{sec:lgs-weg}) (Abb. \ref{fig:WiSe2122nr2_3}).
+(Abschnitt~\ref{sec:lgs-matrix}). In einer Klausur bietet es sich jedoch an, den Lösungsweg
+\code{lgs\_weg} abzuschreiben (Abb.~\ref{fig:WiSe2122nr2_3}b), dann kann man sich bei Fehlern
+trotzdem noch Teilpunkte erhoffen. Er fängt wie von Hand mit den Lagerkräften am Gesamtsystem an
+und arbeitet sich danach durch die Teilsysteme.
+
+Übersichtlicher ist die Ansicht \taste{l} im Programm (Abschnitt~\ref{sec:knotenweg},
+Abb.~\ref{fig:WiSe2122nr2_4}). Sie zeigt denselben Weg Seite für Seite: links den Freischnitt,
+rechts die Gleichungen und darunter grün die Ergebnisse. Hier sind es fünf Seiten: das
+Gesamtsystem liefert $B_v$ und $A_v$, Teilsystem~1 dann $A_h$ und mit Gleichung~(3) von Seite~1
+auch $B_h$. Danach folgen der Mittelstab (TS~3), der rechte Teil (TS~4) und zuletzt der obere
+linke Stab (TS~2). Die Nummern der Gleichungen gelten nur auf diesen Seiten, \code{lgs} und
+\code{lgs\_weg} zählen für sich.
 
 \begin{figure}[htbp]
     \centering
@@ -73,31 +81,84 @@ Alternativ lässt sich das LGS mit Lösungsweg auch über die Taste \taste{l} im
 \end{figure}
 
 \begin{figure}[htbp]
-    \centering
-    \begin{subfigure}[t]{0.48\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_3.png}
+    \centering\footnotesize
+    \begin{subfigure}[t]{0.52\textwidth}
+        \raggedright
+        \texttt{(1) $\rightarrow$ TS 1: 1*A\_h+1*Gx\_1s1=0} \\
+        \texttt{(2) $\uparrow$ TS 1: 1*A\_v-1*Gy\_1s1=0} \\
+        \texttt{(3) $\Sigma$M P1 TS 1: -4*Gx\_1s1-3*Gy\_1s1=0} \\
+        \texttt{(4) $\rightarrow$ TS 2: -1*Gx\_1s2+1*Gx\_2=0} \\
+        \texttt{(5) $\uparrow$ TS 2: 1*Gy\_1s2-1*Gy\_2=0} \\
+        \texttt{(6) $\Sigma$M P2 TS 2: -4*Gx\_2-3*Gy\_2=0} \\
+        \texttt{(7) $\rightarrow$ TS 3: -1*Gx\_1s3+1*Gx\_3=0} \\
+        \texttt{(8) $\uparrow$ TS 3: 1*Gy\_1s3-1*Gy\_3=9} \\
+        \texttt{(9) $\Sigma$M P2 TS 3: -6*Gy\_3=27} \\
+        \texttt{(10) $\rightarrow$ TS 4: 1*B\_h-1*Gx\_2-1*Gx\_3=2} \\
+        \texttt{(11) $\uparrow$ TS 4: 1*B\_v+1*Gy\_2+1*Gy\_3=0} \\
+        \texttt{(12) $\Sigma$M P3 TS 4: 8*B\_h+6*B\_v-4*Gx\_3+3*Gy\_3=4} \\
+        \texttt{(13) $\rightarrow$ G1: -1*Gx\_1s1+1*Gx\_1s2+1*Gx\_1s3=0} \\
+        \texttt{(14) $\uparrow$ G1: 1*Gy\_1s1-1*Gy\_1s2-1*Gy\_1s3=0}
         \caption{exportierte Gleichungen \code{lgs}}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[t]{0.48\textwidth}
-        \centering
-        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_4.png}
-        \caption{Lösung mit \code{ggw\_x}}
+    \begin{subfigure}[t]{0.44\textwidth}
+        \raggedright
+        \texttt{(15) $\Sigma$M P1 Ges: 12*B\_v = 42} \\
+        \texttt{(15): B\_v = 7/2 kN} \\
+        \texttt{(16) $\uparrow$ Ges: A\_v+B\_v = 9} \\
+        \texttt{(16): A\_v = 11/2 kN} \\
+        \texttt{(17) $\Sigma$M P2 TS 1: 4*A\_h-3*A\_v = 0} \\
+        \texttt{(17): A\_h = 33/8 kN} \\
+        \texttt{(18) $\rightarrow$ Ges: A\_h+B\_h = 2} \\
+        \texttt{(18): B\_h = -17/8 kN} \\
+        \texttt{Alle Auflagerkraefte bestimmt.} \\
+        \texttt{(1): Gx\_1s1 = -33/8 kN} \\
+        \texttt{(2): Gy\_1s1 = 11/2 kN} \\
+        \texttt{(9): Gy\_3 = -9/2 kN} \\
+        \texttt{(8): Gy\_1s3 = 9/2 kN} \\
+        \texttt{(11): Gy\_2 = 1 kN} \\
+        \texttt{(12): Gx\_3 = -27/8 kN} \\
+        \texttt{(10): Gx\_2 = -3/4 kN} \\
+        \texttt{(4): Gx\_1s2 = -3/4 kN} \\
+        \texttt{(5): Gy\_1s2 = 1 kN} \\
+        \texttt{(7): Gx\_1s3 = -27/8 kN}
+        \caption{Lösungsweg \code{lgs\_weg}}
     \end{subfigure}
+    \caption{WiSe~21/22, Nr.~2: exportiertes LGS, so wie es im Rechner steht}
+    \label{fig:WiSe2122nr2_3}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
     \begin{subfigure}[t]{0.48\textwidth}
         \centering
-        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_7.png}
-        \caption{Lösungsweg im Taschenrechner \code{lgs\_weg}}
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_8.png}
+        \caption{Seite~1: Gesamtsystem}
     \end{subfigure}
     \hfill
     \begin{subfigure}[t]{0.48\textwidth}
         \centering
-        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_8.png}
-        \caption{Lösungsweg im Programm (Taste \taste{l})}
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_9.png}
+        \caption{Seite~2: Teilsystem~1}
     \end{subfigure}
-    \caption{WiSe~21/22, Nr.~2: exportiertes LGS}
-    \label{fig:WiSe2122nr2_3}
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_10.png}
+        \caption{Seite~3: Mittelstab (TS~3)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_11.png}
+        \caption{Seite~4: rechter Teil (TS~4)}
+    \end{subfigure}
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr2_12.png}
+        \caption{Seite~5: oberer linker Stab (TS~2)}
+    \end{subfigure}
+    \caption{WiSe~21/22, Nr.~2: Lösungsweg in der Ansicht \taste{l}}
+    \label{fig:WiSe2122nr2_4}
 \end{figure}
 
 Die Explosionsansicht kann manchmal etwas unübersichtlich sein. Wenn ihr nah genug heranzoomt,
@@ -111,7 +172,7 @@ nur nach den Auflagerkräften gefragt. Das exportierte LGS liefert dann zwar auc
 meist mehr, als ihr braucht. Hier hilft \code{lgs\_weg}: Oft stehen die Lagerkräfte dort schon in
 den ersten Zeilen, z.\,B.\ aus dem Gleichgewicht am Gesamtsystem. Den Punkt, um den das Programm die Momentensumme eines Teilsystems
 bildet, seht ihr, wenn ihr in der Explosionsansicht mit der Maus über das Teilsystem fahrt
-(\emph{Hover}).
+(\emph{Hover}). In der Ansicht \taste{l} ist er im Bild mit einem Kreis markiert.
 
 Die Zustandslinien, also die Verläufe der Schnittgrößen, zeichnet euch das Programm mit den Tasten
 \taste{n}, \taste{q} und \taste{m}, die könnt ihr einfach abzeichnen. Falls ihr Randwerte schlecht
@@ -415,7 +476,10 @@ zeichnen des Systems angemacht wird.
 Die Stabe in Abb.~\ref{fig:TM1WiSe2122Nr6_1} die ein grünes Kreuz haben sind die ohne Rechnung erkennbaren Nullstäbe
 Falls nach der Berechnung stäbkkräfte mit einer grünen Null beschriftet werdsen, aber dort kein Kreuz ist, ist das zwar ein
 Nullstab der aber nicht direkt aus den Regeln erkennbar ist. Für Afgaben bei denen nach Nullstäben gefragt wird, also nur
-die durchgekreuzten Stäbe angeben
+die durchgekreuzten Stäbe angeben.
+
+Die Stabkräfte stehen als Bruch und mit Wurzel da, so wie ihr sie auch hinschreibt, z.\,B.\
+$-\frac{25\sqrt{2}}{2}$ für die beiden Stäbe links außen ($S_1$ und $S_2$). Blau ist Zug, rot ist Druck.
 
 \begin{figure}[htbp]
     \centering
@@ -424,11 +488,42 @@ die durchgekreuzten Stäbe angeben
     \label{fig:TM1WiSe2122Nr6_2}
 \end{figure}
 
-Für die Verwendung der beiden Seiten des E-Modus muss darauf geachtet werden, dass entweder die Stäbe in der
+Für die Verwendung der Seiten des E-Modus muss darauf geachtet werden, dass entweder die Stäbe in der
 gleichen Reihenfolge wie in der Aufgabe gezeichnet werden oder die Bennenung hinterher angepasst wird. Macht ihr das nicht
 ist z.B. Stab 13 aus eurer Rechnung nicht Stab 13 aus der Aufgabe\\
 Gleiches gilt natürlich auch für die Verwendung des LGS-Exports. Hier wird (Falls der Fachwerk Modus an ist)
 das Knotenschnittverfahren verwendet. Die Benennung im LGS ist die gleiche wie auf der zweiten Seite des E-Modus.
+
+Seite~3 des E-Modus zeigt die Explosionsmethode (Abschnitt~\ref{sec:explosionsmethode},
+Abb.~\ref{fig:TM1WiSe2122Nr6_3}a): Jeder Knoten ist freigeschnitten, an den Stabstummeln stehen
+$H$ (grün) und $V$ (lila). Aus beiden bekommt ihr den Betrag der Stabkraft, $|S| = \sqrt{H^2 + V^2}$,
+das Vorzeichen seht ihr an der Richtung: vom Knoten weg ist Zug. Den Rechenweg Knoten für Knoten
+zeigt die Ansicht \taste{l} (Abschnitt~\ref{sec:knotenweg}, Abb.~\ref{fig:TM1WiSe2122Nr6_3}b
+und c). Zuerst kommen die Lagerkräfte am Gesamtsystem, danach immer ein Knoten mit höchstens zwei
+unbekannten Stabkräften, hier als erstes K1 mit $S_1$ und $S_{10}$. Insgesamt sind es zehn Seiten.
+
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}[t]{0.6\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr6_3.png}
+        \caption{E-Modus Seite~3: Explosionsmethode}
+    \end{subfigure}
+    \\[1ex]
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr6_4.png}
+        \caption{Ansicht \taste{l}, Seite~1: Lagerkräfte}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{./fig/TM1/WiSe2122nr6_5.png}
+        \caption{Ansicht \taste{l}, Seite~2: Knoten K1}
+    \end{subfigure}
+    \caption{TM1 WiSe~21/22, Nr.~6: Explosionsmethode und Knotenweg}
+    \label{fig:TM1WiSe2122Nr6_3}
+\end{figure}
 
 
 

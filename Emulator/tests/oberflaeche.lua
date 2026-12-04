@@ -64,7 +64,7 @@ local fall = T.fall
 fall('1 Obermenue vor dem Zeichnen', function()
     T.abschnitt('EA/EI im Obermenue setzen, danach Staebe zeichnen')
     leer({ pinned(node(0)), node(2), roller(node(4)) })
-    obermenue(2, 'EA'); obermenue(3, 'EI')
+    obermenue(3, 'EA'); obermenue(2, 'EI')
     stabZeichnen(1, 2, 'q'); stabZeichnen(2, 3, 'q')
     local S = getStaebe()
     for i = 1, 2 do
@@ -78,7 +78,7 @@ end)
 fall('2 Obermenue zwischendurch', function()
     T.abschnitt('Stab zeichnen, EA setzen, weiteren Stab zeichnen (fuehrte zur Warnung)')
     leer({ pinned(node(0)), node(2), roller(node(4)) })
-    stabZeichnen(1, 2, 'q'); obermenue(2, 'EA'); stabZeichnen(2, 3, 'q')
+    stabZeichnen(1, 2, 'q'); obermenue(3, 'EA'); stabZeichnen(2, 3, 'q')
     pcall(starteBerechnung)
     T.wahr('Stab 2 uebernimmt EA', getStaebe()[2].EA_str == 'EA', getStaebe()[2].EA_str)
     T.wahr('kein symbolFehler', symbolFehler == nil, symbolFehler)
@@ -179,7 +179,7 @@ fall('6 Stabmenue starr', function()
     T.wahr('Stab mit eigenem EA nicht dehnsteif', stabDehnsteif(s) == false)
     stabmenue(4)
     T.wahr('Menue: dehnsteif "Nein"', sichtbarGenau('Nein'))
-    obermenue(2, '1e10')
+    obermenue(3, '1e10')
     T.wahr('Alle EA setzen: wieder Standard und dehnsteif', s.EA_manuell == nil and stabDehnsteif(s) == true)
     stabmenue(4)
     T.wahr('Menue: dehnsteif "Ja (Std.)"', sichtbarGenau('Ja (Std.)'))
@@ -303,11 +303,11 @@ fall('8 Hinweise', function()
 end)
 
 fall('9 Schalter Methode', function()
-    T.abschnitt('Obermenue Seite 4: Methode fuer starre Staebe')
+    T.abschnitt('Obermenue Seite 3: Methode fuer starre Staebe')
     T.wahr('ab Werk: direkt', STANDARD_DIREKT == true)
     leer({ pinned(node(0)), roller(node(2)) })
     randStarrDirekt = true
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 4, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 6, false
     T.wahr('Menue zeigt "direkt"', sichtbarGenau('direkt'))
     on.enterKey()
     T.wahr('Enter schaltet auf Grenzwert', randStarrDirekt == false and sichtbarGenau('Grenzwert'))
@@ -591,7 +591,7 @@ fall('19 Lange Hinweisbox scrollt mit hoch/runter', function()
 end)
 
 fall('20 Rasterpunkte: keine, normal, dick', function()
-    T.abschnitt('Obermenue Seite 3, Zeile 9 schaltet die Rasterpunkte Normal -> Dick -> Keine -> Normal')
+    T.abschnitt('Obermenue Seite 4, Zeile 5 schaltet die Rasterpunkte Normal -> Dick -> Keine -> Normal')
     leer({ pinned(node(0)), roller(node(4)) })
     -- Rasterpunkte zaehlen: kleine graue Quadrate (1x1 bzw. 2x2)
     local function punkte()
@@ -612,10 +612,10 @@ fall('20 Rasterpunkte: keine, normal, dick', function()
     T.zahl('ab Werk: Normal', rasterPunkte, 1)
     local n1, n2 = punkte()
     T.wahr('Normal: 1-px-Punkte, keine dicken', n1 > 50 and n2 == 0, n1 .. '/' .. n2)
-    -- per Pfeiltaste bis Zeile 9 und Enter, wie auf dem Rechner
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 8, false
+    -- per Pfeiltaste bis Zeile 5 und Enter, wie auf dem Rechner
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 4, false
     on.arrowKey('down')
-    T.zahl('Zeile 9 erreichbar', menuZeile, 9)
+    T.zahl('Zeile 5 erreichbar', menuZeile, 5)
     T.wahr('Menue zeigt "Rasterpunkte:" und "Normal"', sichtbarGenau('Rasterpunkte:') and sichtbarGenau('Normal'))
     on.enterKey()
     T.zahl('Enter: Dick', rasterPunkte, 2)
@@ -629,6 +629,17 @@ fall('20 Rasterpunkte: keine, normal, dick', function()
     T.wahr('Keine: keine Rasterpunkte', k1 == 0 and k2 == 0, k1 .. '/' .. k2)
     menuOffen = true; on.enterKey(); menuOffen = false
     T.zahl('Enter: wieder Normal', rasterPunkte, 1)
+    -- kleines Rastermass, weit herausgezoomt: unter 5 px Abstand keine Punkte (sonst Hunderttausende)
+    local alt_r, alt_p = rasterMass, pxProMeter
+    rasterMass, pxProMeter = 0.01, 3
+    local t0 = os.clock()
+    local z1 = punkte()
+    T.wahr('Abstand 0,03 px: keine Rasterpunkte', z1 == 0, z1)
+    T.wahr('  und schnell gezeichnet', os.clock() - t0 < 2, os.clock() - t0)
+    rasterMass, pxProMeter = 0.25, 24
+    z1 = punkte()
+    T.wahr('Abstand 6 px: Rasterpunkte da', z1 > 50, z1)
+    rasterMass, pxProMeter = alt_r, alt_p
 end)
 
 fall('21 Biegelinie bei sehr kleinen Verformungen', function()
@@ -679,9 +690,9 @@ fall('22 Variablen des Skripts loeschen', function()
     local altList = var.list
     var.list = function() return { 'wneu1', 'wneu45', 'system3', 'meinevar' } end
     T.wahr('vorher: wneu1 und randbed definiert', not weg('wneu1') and T.evs('randbed'):find('w1', 1, true) ~= nil)
-    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 6, false
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 3, 2, false
     on.arrowKey('down')
-    T.zahl('Zeile 7 erreichbar', menuZeile, 7)
+    T.zahl('Zeile 3 erreichbar', menuZeile, 3)
     T.wahr('Menue zeigt "Variablen loeschen:" und "Loeschen"', sichtbarGenau('Variablen loeschen:') and sichtbarGenau('Loeschen'))
     on.enterKey()
     T.wahr('erstes Enter fragt nur nach', varLoeschFrage and menuOffen and sichtbarGenau('Sicher? Enter'))
@@ -756,6 +767,309 @@ fall('24 Boegen: Schnittgroessen-Export, auch wenn Stab 1 ein Bogen ist', functi
         f()
         T.wahr('Export laeuft trotz Bogen als Stab 1', (meldungText or ''):find('zuerst', 1, true) == nil, meldungText)
     end
+end)
+
+fall('25 Loeschen bei offenem Menue', function()
+    T.abschnitt('Stab oder Knoten loeschen, waehrend ein Menue offen ist: kein Absturz, Menue bleibt beim Objekt')
+    local gc = setmetatable({}, { __index = function(_, k)
+        if k == 'getStringWidth' then return function(_, t) return #tostring(t) * 6 end end
+        if k == 'getStringHeight' then return function() return 12 end end
+        return function() end
+    end })
+    -- { Menue, Nummer, loeschen, Nummer, Menue danach offen?, neue Nummer }
+    local faelle = {
+        { 'stab', 3, 'stab', 3, false }, { 'stab', 3, 'stab', 1, true, 2 },
+        { 'knoten', 4, 'knoten', 4, false }, { 'knoten', 4, 'knoten', 2, true, 3 },
+        { 'stab', 3, 'knoten', 1, true, 2 }, { 'stab', 2, 'knoten', 2, false },
+    }
+    for _, f in ipairs(faelle) do
+        local K = { pinned(node(0, 0)), node(2, 0), node(4, 0), pinned(node(6, 0)) }
+        K[2].last_y = 1
+        T.rechne(K, { T.bar(1, 2), T.bar(2, 3), T.bar(3, 4) })
+        local soll = f[5] and (f[1] == 'stab' and getStaebe() or getKnoten())[f[2]]
+        menuOffen, menuTyp, menuIndex, menuSeite, menuZeile, eingabeModus = true, f[1], f[2], 1, 1, false
+        setHover(f[3], f[4])
+        on.backspaceKey()
+        local ok, err = pcall(on.paint, gc)
+        local name = string.format('%s %d offen, %s %d geloescht', f[1], f[2], f[3], f[4])
+        T.wahr(name .. ': zeichnet', ok, err)
+        T.wahr(name .. ': Menue ' .. (f[5] and 'bleibt offen' or 'schliesst'), menuOffen == f[5], tostring(menuOffen))
+        if f[5] then
+            T.wahr(name .. ': Menue zeigt dasselbe Objekt (Nummer ' .. f[6] .. ')', menuIndex == f[6]
+                and (f[1] == 'stab' and getStaebe() or getKnoten())[menuIndex] == soll, tostring(menuIndex))
+        end
+        menuOffen = false
+    end
+end)
+
+fall('26 Schriftgroesse (Obermenue Seite 4, Zeile 8)', function()
+    T.abschnitt('Schriften skalieren, Zeilenabstaende wachsen mit, Menues bleiben fest')
+    -- Attrappe merkt sich zu jedem Text die aktuelle Schriftgroesse
+    local groesse, liste = 0, {}
+    local gc = setmetatable({}, { __index = function(_, k)
+        if k == 'setFont' then return function(_, _, _, g) groesse = g end end
+        if k == 'drawString' then return function(_, t, x, y) liste[#liste + 1] = { t = tostring(t), x = x, y = y, g = groesse } end end
+        if k == 'getStringWidth' then return function(_, t) return #tostring(t) * groesse * 0.6 end end
+        if k == 'getStringHeight' then return function() return groesse + 3 end end
+        return function() end
+    end })
+    local function male() liste = {}; local ok, err = pcall(on.paint, gc); T.wahr('zeichnet', ok, err); return liste end
+    local function finde(muster) for _, e in ipairs(liste) do if e.t:find(muster, 1, true) then return e end end end
+    local K = { pinned(node(0, 0)), node(0, -3), node(3, -3), node(6, -3), pinned(node(6, 0)) }
+    K[3].gelenk = true
+    K[2].last_x = 5
+    T.rechne(K, { T.bar(1, 2), T.bar(2, 3), T.bar(3, 4), T.bar(4, 5) })
+    schriftStufe = 1
+    on.charIn('l')
+    -- Formelsatz (Obermenue Seite 5): Nummer klein (7), Formel in 9
+    formelModus = 1
+    male()
+    local n1, gl = finde('(1)'), finde('=')
+    T.wahr('Formelsatz: Nummer in Groesse 7, Formel in Groesse 9', n1 and n1.g == 7 and gl and gl.g == 9,
+        tostring(n1 and n1.g) .. ' / ' .. tostring(gl and gl.g))
+    -- Indizes als eigene Textstuecke: in Formelgroesse kein "_" (die Namen im Bild bleiben Text)
+    local mitStrich
+    for _, e in ipairs(liste) do if e.g == 9 and e.t:find('_', 1, true) then mitStrich = e.t end end
+    T.wahr('Formelsatz: Index als eigenes Textstueck', mitStrich == nil, mitStrich)
+    -- Parser: Bruch, Wurzel, Gleichung; Unbekanntes faellt auf Text zurueck
+    local b1 = formelSatz.lies('A_h+sqrt(2)/2*B_v = 3')
+    T.wahr('Formelsatz liest Gleichung mit Wurzel und Bruch', b1 and b1.k == 'gleich' and b1.teile[1].k == 'summe')
+    local b2 = formelSatz.lies('-57/10')
+    T.wahr('Formelsatz: -57/10 als negativer Bruch', b2 and b2.k == 'summe' and b2.teile[1].op == '-' and b2.teile[1].e.k == 'durch')
+    T.wahr('Formelsatz: unbekanntes Zeichen gibt nil (Text)', formelSatz.lies('a ≈ 2') == nil and formelSatz.lies('3*(a') == nil)
+    -- Schreibweisen des Rechners (Ergebnisse in Gruen) und der Anzeige: √(2), √2, ·, ²
+    local b3 = formelSatz.lies('5*√(2)')
+    T.wahr('Formelsatz: √(2) vom Rechner als Wurzel', b3 and b3.k == 'mal' and b3.b.k == 'fn' and b3.b.name == 'sqrt')
+    local b4 = formelSatz.lies('3·√2/2')
+    T.wahr('Formelsatz: 3·√2/2 als Bruch mit Wurzel', b4 and b4.k == 'durch' and b4.a.k == 'mal' and b4.a.b.name == 'sqrt')
+    local b5 = formelSatz.lies('a²')
+    T.wahr('Formelsatz: a² als Potenz', b5 and b5.k == 'hoch')
+    T.wahr('Formelsatz: Eintrag ohne Doppelpunkt bleibt Text', formelSatz.eintrag(gc, 'Gleichung (3) von Seite 1:', 200) == nil)
+    -- Textmodus wie bisher
+    formelModus = 0
+    male()
+    local titel, e1, e2 = finde('Loesungsweg: Seite'), finde('(1) '), finde('(2) ')
+    T.wahr('Normal: Ansicht l (Seiten) in Groesse 7, Zeilenabstand 12', titel and titel.g == 7 and e1 and e2 and e2.y - e1.y == 12,
+        titel and (titel.g .. ' / ' .. tostring(e2 and e1 and e2.y - e1.y)))
+    -- Seite 5, Zeile 1: Enter schaltet weiter
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 4, 1, false
+    on.arrowKey('right')
+    T.wahr('rechts: Seite 5, Zeile 1', menuSeite == 5 and menuZeile == 1, menuSeite .. '/' .. menuZeile)
+    on.enterKey()
+    T.wahr('Enter: Stufe 2 (Gross)', schriftStufe == 2, tostring(schriftStufe))
+    ansichtsModus = 'System'   -- die Ansicht l zeichnet keine Menues
+    male()
+    local zeile = finde('Schriftgroesse:')
+    T.wahr('Menue zeigt "Schriftgroesse: Gross"', zeile ~= nil and finde('Gross') ~= nil)
+    T.wahr('Menue selbst bleibt in Groesse 9', zeile and zeile.g == 9, zeile and zeile.g)
+    menuOffen = false
+    ansichtsModus = 'L'
+    male()
+    titel, e1, e2 = finde('Loesungsweg: Seite'), finde('(1) '), finde('(2) ')
+    T.wahr('Gross: Ansicht l (Seiten) in Groesse 9, Zeilenabstand 15', titel and titel.g == 9 and e1 and e2 and e2.y - e1.y == 15,
+        titel and (titel.g .. ' / ' .. tostring(e2 and e1 and e2.y - e1.y)))
+    local weg = finde('Loesungsweg:')
+    T.wahr('Loesungsweg ebenfalls groesser', weg and weg.g == 9, weg and weg.g)
+    formelModus = 1
+    -- Systemansicht: die Kopfzeile bleibt fest
+    ansichtsModus = 'System'
+    schriftStufe = 4
+    male()
+    local modus, n = finde('Modus:'), finde('n = ')
+    T.wahr('Riesig: Kopfzeile bleibt in Groesse 12', modus and modus.g == 12 and n and n.g == 12, modus and modus.g)
+    -- gelbe Box: Zeilen weiter auseinander
+    hinweisListe, hinweisOffen = { 'Erste Zeile', 'Zweite Zeile' }, true
+    male()
+    local h1, h2 = finde('Erste Zeile'), finde('Zweite Zeile')
+    T.wahr('Riesig: gelbe Box mit Zeilenabstand 2*26', h1 and h2 and h2.y - h1.y == 52 and h1.g == 18,
+        h1 and h2 and (h2.y - h1.y .. ' / ' .. h1.g))
+    hinweisListe, hinweisOffen = {}, false
+    -- weiter: zurueck auf Normal
+    menuOffen, menuTyp, menuSeite, menuZeile = true, 'obermenue', 5, 1
+    on.enterKey()
+    T.wahr('nach Riesig wieder Normal', schriftStufe == 1, tostring(schriftStufe))
+    menuOffen = false
+    -- Dokument speichern und wieder oeffnen
+    schriftStufe = 3
+    local zustand = on.save()
+    schriftStufe = 1
+    on.restore(zustand)
+    T.wahr('on.save/on.restore merken die Stufe', schriftStufe == 3, tostring(schriftStufe))
+    on.restore({ schriftStufe = 99 })
+    T.wahr('ungueltige Stufe wird ignoriert', schriftStufe == 3, tostring(schriftStufe))
+    schriftStufe = 1
+end)
+
+fall('27 Obermenue: fuenf Seiten in der neuen Reihenfolge', function()
+    T.abschnitt('Seiten 1 bis 5, Zeilen an ihrer Stelle, Schalter wirken in der neuen Zeile')
+    leer({ pinned(node(0)), roller(node(2)) })
+    local soll = {
+        { 'Raster (m):', 'Alle EI setzen:', 'Alle EA setzen:', 'Starr-Modus:', 'Auto-KGV Solver:', 'Fachwerk-Modus:',
+          'Standard-EA dehnstarr:' },
+        { 'Alles Exportieren:', 'Nur Biegelinien exp.:', 'Nur Längslinien exp.:', 'KGV Daten exp.:', 'Arbeitssatz exp.:',
+          'Nur Schnittgrößen exp.:', 'LGS Matrix exp.:', 'Neue Biegelinie exp.:', 'Neue Längslinie exp.:' },
+        { 'System speichern als:', 'System öffnen:', 'Variablen loeschen:', 'CAS Bruch-Tol. (1E-x):', 'Bogen-Segmente:',
+          'Starre Staebe (Export):', 'Anzeige N:', 'LGS wie Lösungsweg:', 'Max. Teilgruppen:' },
+        { 'Zahlen-Format:', 'Schnittgrößen Modus:', 'Punkte/Stab (Graph):', 'Maximalwerte an/aus:', 'Rasterpunkte:',
+          'Verlauf-Skalierung:', 'Polstrahlen zeichnen:', 'FW: GGW quer zu Stab:', 'L Loesungsweg:' },
+        { 'Schriftgroesse:', 'Zoom-Schritt Normal:', 'Zoom-Schritt Expl.:', 'Bemaßung zeigen:', 'Formeln (Ansicht l):', 'Namen Seite 2:' },
+    }
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 1, 1, false
+    for seite, zeilen in ipairs(soll) do
+        local texte = zeichne()
+        for z, text in ipairs(zeilen) do
+            local da = false
+            for _, e in ipairs(texte) do if e.t == text and e.y == 20 + 20 * z then da = true end end
+            T.wahr(string.format('Seite %d, Zeile %d: %s', seite, z, text), da)
+        end
+        T.wahr('Kopf zeigt S.' .. seite .. '/5', sichtbar('S.' .. seite .. '/5 >'))
+        menuZeile = #zeilen
+        on.arrowKey('down')
+        T.zahl('Seite ' .. seite .. ' hat ' .. #zeilen .. ' Zeilen', menuZeile, #zeilen)
+        on.arrowKey('right')
+    end
+    T.zahl('nach Seite 5 wieder Seite 1', menuSeite, 1)
+    on.arrowKey('left')
+    T.zahl('links von Seite 1 ist Seite 5', menuSeite, 5)
+    -- Schalter und Eingaben an der neuen Stelle
+    local alt = { zeigeN, schnittAnzeigeModus, polstrahlModus, zeigeBemassung, zoomNormal, casToleranz, zeigeMaxWerte, randDehnstarr }
+    local function enter(seite, zeile, text)
+        menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', seite, zeile, false
+        on.enterKey()
+        if text then eingabeText = text; on.enterKey() end
+    end
+    local vorher = zeigeN; enter(3, 7); T.wahr('S.3 Z.7 schaltet Anzeige N', zeigeN == not vorher)
+    vorher = randDehnstarr; enter(1, 7); T.wahr('S.1 Z.7 schaltet Standard-EA dehnstarr', randDehnstarr == not vorher)
+    vorher = schnittAnzeigeModus; enter(4, 2); T.wahr('S.4 Z.2 schaltet den Schnittgroessen-Modus', schnittAnzeigeModus ~= vorher)
+    vorher = zeigeMaxWerte; enter(4, 4); T.wahr('S.4 Z.4 schaltet die Maximalwerte', zeigeMaxWerte == not vorher)
+    vorher = polstrahlModus or 1; enter(4, 7); T.wahr('S.4 Z.7 schaltet die Polstrahlen', (polstrahlModus or 1) == (vorher + 1) % 3)
+    vorher = lgsFwQuer; enter(4, 8); T.wahr('S.4 Z.8 schaltet "FW: GGW quer zu Stab"', lgsFwQuer == not vorher)
+    lgsFwQuer = vorher
+    vorher = zeigeBemassung; enter(5, 4); T.wahr('S.5 Z.4 schaltet die Bemassung', zeigeBemassung == not vorher)
+    enter(5, 2, '3'); T.zahl('S.5 Z.2: Zoom-Schritt normal', zoomNormal, 3)
+    enter(3, 4, '7'); T.zahl('S.3 Z.4: CAS-Toleranz', casToleranz, 7)
+    local altW, altG = lgsAusWeg, lgsMaxGruppen
+    enter(3, 8); T.wahr('S.3 Z.8 schaltet "LGS wie Lösungsweg"', lgsAusWeg == not altW)
+    enter(3, 9, '12'); T.zahl('S.3 Z.9: Max. Teilgruppen', lgsMaxGruppen, 12)
+    enter(3, 9, '-3'); T.zahl('negative Zahl wird nicht uebernommen', lgsMaxGruppen, 12)
+    lgsAusWeg, lgsMaxGruppen = altW, altG
+    zeigeN, schnittAnzeigeModus, polstrahlModus, zeigeBemassung, zoomNormal, casToleranz, zeigeMaxWerte, randDehnstarr =
+        alt[1], alt[2], alt[3], alt[4], alt[5], alt[6], alt[7], alt[8]
+    menuOffen = false
+end)
+
+fall('28 Obermenue-Eingaben rechnen nicht selbst', function()
+    T.abschnitt('Raster, EI, EA, Starr-Modus, Fachwerk-Modus: Kopfzeile rot statt neu rechnen')
+    leer({ pinned(node(0)), node(2), roller(node(4)) })
+    stabZeichnen(1, 2, '1'); stabZeichnen(2, 3, '1')
+    pcall(starteBerechnung)
+    T.wahr('vorher berechnet', systemBerechnet == true)
+    local s1 = getStaebe()[1]
+    local alt = s1.s_local and s1.s_local[2]
+    obermenue(2, '5')
+    T.wahr('Alle EI setzen: nicht berechnet (Kopfzeile rot)', systemBerechnet == false)
+    T.zahl('Alle EI setzen: EI uebernommen', getStaebe()[1].EI, 5)
+    T.wahr('Alle EI setzen: Ergebnisse unveraendert', getStaebe()[1].s_local and getStaebe()[1].s_local[2] == alt)
+    systemBerechnet = true
+    obermenue(3, '7'); T.wahr('Alle EA setzen: nicht berechnet', systemBerechnet == false)
+    systemBerechnet = true
+    obermenue(1, '2'); T.wahr('Raster: nicht berechnet', systemBerechnet == false)
+    systemBerechnet = true
+    obermenue(1, '-1'); T.wahr('ungueltiges Raster: bleibt berechnet', systemBerechnet == true)
+    rasterMass, rasterMass_str = 1, nil
+    menuOffen = false
+end)
+
+fall('29 Namen auf Seite 2 platzieren (Obermenue Seite 5)', function()
+    T.abschnitt('Seite 2: Pfeile gesammelt, platziert, gezeichnet; Namen und Richtungen wie ohne Platzierung')
+    local liste = {}
+    local gc = setmetatable({}, { __index = function(_, k)
+        if k == 'getStringWidth' then return function(_, t) return #tostring(t) * 6 end end
+        if k == 'getStringHeight' then return function() return 12 end end
+        if k == 'drawString' then return function(_, t) liste[#liste + 1] = tostring(t) end end
+        return function() end
+    end })
+    local K = { pinned(node(0, 0)), node(0, -3), node(3, -3), node(6, -3), pinned(node(6, 0)) }
+    K[3].gelenk = true
+    K[2].last_x = 5
+    T.rechne(K, { T.bar(1, 2), T.bar(2, 3, { q = 2, q_str = '2' }), T.bar(3, 4), T.bar(4, 5) })
+    local alt = { pxProMeter, offsetX, offsetY }
+    pxProMeter, offsetX, offsetY = 25, 70, 160   -- ganzes System auf dem Bildschirm
+    local function seite2(an)
+        e2PlatzModus = an
+        liste = {}
+        E2_PROTOKOLL = {}
+        ansichtsModus, explosionPage = 'E', 2
+        local ok, err = pcall(on.paint, gc)
+        T.wahr('Seite 2 zeichnet (' .. (an and 'platziert' or 'fest') .. ')', ok, err)
+        local prot = E2_PROTOKOLL
+        E2_PROTOKOLL = nil
+        local t = {}
+        for _, e in ipairs(prot or {}) do t[#t + 1] = tostring(e.name) .. ':' .. tostring(e.dx) .. ',' .. tostring(e.dy) .. ',' .. tostring(e.m) end
+        table.sort(t)
+        return table.concat(t, ' | '), #(e2Platz.pfeile or {})
+    end
+    local fest = seite2(false)
+    local platziert, n = seite2(true)
+    T.wahr('gleiche Pfeile (Namen, Richtungen) mit und ohne Platzierung', fest == platziert and fest ~= '', platziert)
+    T.wahr('Pfeile gesammelt', n > 0, tostring(n))
+    T.wahr('nach Seite 2 wieder der echte gc (kein Mantel)', not e2Platz.aktiv)
+    -- Kopfzeile im E-Modus: nur kleines E und die Zahl aus der Abzaehlformel
+    local mitModus, mitE = false, false
+    for _, t in ipairs(liste) do
+        if t:find('Modus:', 1, true) or t:find('n = ', 1, true) then mitModus = true end
+        if t == 'E' then mitE = true end
+    end
+    T.wahr('E-Modus: Kopfzeile nur "E" und Zahl', mitE and not mitModus)
+    -- Pfeile bleiben am Stab: hoechstens ein Pfeil eine Pfeillaenge abgerueckt
+    local weg = 0
+    for i, a in ipairs(e2Platz.pfeile) do
+        local p = e2Platz.plaene[i]
+        local d1 = math.sqrt(p.tx ^ 2 + p.ty ^ 2)
+        local d2 = math.sqrt(p.hx ^ 2 + p.hy ^ 2)
+        if math.min(d1, d2) > 10 then weg = weg + 1 end
+    end
+    T.wahr('Pfeile am Stab (hoechstens einer abgerueckt)', weg <= 1, weg .. ' von ' .. #e2Platz.pfeile)
+    local einmalSuche = e2Platz.plaene
+    seite2(true)
+    T.wahr('zweites Zeichnen nimmt den Zwischenspeicher', e2Platz.plaene == einmalSuche)
+    -- verschoben: gleiche Plaene (relativ zur Spitze)
+    offsetX = (offsetX or 0) + 17
+    seite2(true)
+    offsetX = offsetX - 17
+    T.wahr('Verschieben nimmt den Zwischenspeicher', e2Platz.plaene == einmalSuche)
+    -- Hovern ueber einen Stab zeigt nur sein Teilsystem (andere Pfeile); danach wieder der alte Plan
+    local alleN = #e2Platz.pfeile
+    local beimHovern, hoverN
+    for y = 90, 155, 5 do   -- Zeiger am linken Stiel entlang, bis ein Teilsystem gehovert ist
+        on.mouseMove(70, y)
+        seite2(true)
+        if #e2Platz.pfeile ~= alleN then beimHovern, hoverN = e2Platz.plaene, #e2Platz.pfeile; break end
+    end
+    on.mouseMove(300, 200)
+    seite2(true)
+    T.wahr('Hovern zeigt weniger Pfeile, zurueck kommt der alte Plan aus dem Speicher',
+        beimHovern ~= nil and beimHovern ~= einmalSuche and e2Platz.plaene == einmalSuche, tostring(hoverN) .. ' von ' .. alleN)
+    -- Seite 1: Pfeile mit Werten werden ebenso platziert, als Text
+    ansichtsModus, explosionPage = 'E', 1
+    liste = {}
+    local ok1, err1 = pcall(on.paint, gc)
+    local mitWert = 0
+    for _, a in ipairs(e2Platz.pfeile or {}) do if a.text and a.text:find(' = ', 1, true) and a.formel == false then mitWert = mitWert + 1 end end
+    T.wahr('Seite 1: Pfeile gesammelt, Namen mit Wert als Text', ok1 and mitWert > 0, tostring(err1) .. ' / ' .. mitWert)
+    -- Schalter
+    menuOffen, menuTyp, menuSeite, menuZeile, eingabeModus = true, 'obermenue', 5, 6, false
+    e2PlatzModus = true
+    on.enterKey()
+    T.wahr('Obermenue Seite 5, Zeile 6 schaltet auf fest', e2PlatzModus == false, tostring(e2PlatzModus))
+    local zustand = on.save()
+    e2PlatzModus = true
+    on.restore(zustand)
+    T.wahr('on.save/on.restore merken die Einstellung', e2PlatzModus == false, tostring(e2PlatzModus))
+    menuOffen = false
+    e2PlatzModus = true
+    ansichtsModus, explosionPage = 'System', 1
+    pxProMeter, offsetX, offsetY = alt[1], alt[2], alt[3]
 end)
 
 T.ende('Oberflaeche Tragwerk')

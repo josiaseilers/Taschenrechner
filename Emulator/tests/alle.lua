@@ -28,6 +28,10 @@ local REIHEN = {
     { name = 'Lasten auf Boegen (Handrechnung, Export)', datei = dir .. 'bogenlast.lua' },
     { name = 'Knotenverschiebung (Rand-LGS), Systeme speichern', datei = dir .. 'verschiebung.lua' },
     { name = 'Oberflaeche Tragwerk (ESC, Obermenue)', datei = dir .. 'oberflaeche.lua' },
+    { name = 'Ladebalken (Job, Lua-5.1-pcall-Sperre)', datei = dir .. 'ladebalken.lua' },
+    { name = 'Taste L statisch unbestimmt (Biegelinie, KGV, ESC)', datei = dir .. 'lweg.lua' },
+    { name = 'Explosionsmethode (E-Seite 3)', datei = dir .. 'explosion.lua' },
+    { name = 'Rechenweg zur Explosionsmethode', datei = dir .. 'rechenweg.lua' },
     { name = 'Querschnitt (Handrechnung, Oberflaeche)', datei = dir .. 'querschnitt.lua' },
     { name = 'Spannungskreis (Schnitte, Ansichten)', datei = dir .. 'spannung.lua' },
 }

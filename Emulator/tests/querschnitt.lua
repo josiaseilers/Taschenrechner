@@ -534,7 +534,7 @@ fall('20 FTM-Bezug im Menue', function()
     Q.menu(9, 1)
     local eintraege = Q.menuTexte()
     T.wahr('Menueeintrag zeigt den aktuellen Bezug', (eintraege[4] or ''):find('Schwerpunkt', 1, true) ~= nil, eintraege[4])
-    T.wahr('Rueckweg ist Zeile 6 (Zeile 5: Rasterpunkte)', (eintraege[6] or ''):find('Zurueck', 1, true) ~= nil, eintraege[6])
+    T.wahr('Rueckweg ist Zeile 7 (Zeile 5: Rasterpunkte, 6: Bemassung)', (eintraege[7] or ''):find('Zurueck', 1, true) ~= nil, eintraege[7])
     -- Zeile 4 waehlen und mit Enter umschalten
     Q.menu(9, 4)
     on.enterKey()
@@ -1022,7 +1022,7 @@ fall('33 Verwoelbung: Menue, Dialog, Esc', function()
     Q.menu(5, 1)
     local items = Q.menuTexte()
     wahr('Menuepunkt 7 heisst Verwoelbung', items[7] ~= nil and items[7]:find('Verw', 1, true) ~= nil, items[7])
-    wahr('Menue hat 8 Punkte', #items == 8, #items)
+    wahr('Menue hat 9 Punkte (8 = Gedrehtes System)', #items == 9, #items)
     on.charIn('7')
     wahr('Dialog offen (Schritt 1: MT)', Q.woelb().step == 1, Q.woelb().step)
     on.charIn('1'); on.charIn('2'); on.backspaceKey()
@@ -1452,8 +1452,9 @@ fall('39 Hinweis einheitliche Dicke', function()
     Q.clear()
     T.zug({ 0, 0, 10, 0, 10, 10 }, 1); T.rechne()
     wahr('nach dem Loeschen des ganzen Profils wieder', drueckeE():find('Standarddicke', 1, true) ~= nil)
-    -- Profil Element fuer Element entfernen zaehlt ebenfalls als geloescht
-    on.backspaceKey(); on.backspaceKey()
+    -- Profil Element fuer Element entfernen (Zeiger darauf, Del) zaehlt ebenfalls als geloescht
+    local x, y = Q.toScreen(10, 5); on.mouseMove(x, y); on.backspaceKey()
+    x, y = Q.toScreen(5, 0); on.mouseMove(x, y); on.backspaceKey()
     wahr('  Profil einzeln geleert', #Q.D() == 0, #Q.D())
     T.duenn(P(0, 0), P(0, 10), 1); T.rechne()
     wahr('nach dem einzelnen Leeren wieder', drueckeE():find('Standarddicke', 1, true) ~= nil)
@@ -1652,10 +1653,11 @@ fall('42 Duennwandige Kreise und Boegen', function()
     ht = Q.hoverZustand()
     wahr('Hover auf dem Radius trifft ihn nicht mehr', ht ~= 'duenn', tostring(ht))
 
-    -- Schub: nur gerade Elemente (Meldung statt falscher Werte)
+    -- Schub: der Kreis steht als Sehnenkette im Profilgraph (frueher abgelehnt)
     Q.meldungWeg()
     local res = Q.schub(0, 1000)
-    wahr('Schub am Kreis abgelehnt', res == nil)
+    -- Q_z = 1000 (intern -1000) plus die Kraft 100 von oben: |Q| = 900
+    zahl('Schub am Kreisrohr: tau_max = Q/(pi R t)', res and res.max_tau, 900 / (math.pi * R * t), 1e-9)
 
     -- sigma-Ansicht zeichnet den Kreis ohne Fehler
     Q.sigma(1000, 1e6, 0)
@@ -1678,12 +1680,12 @@ fall('42 Duennwandige Kreise und Boegen', function()
     tr = Q.torsion(1000)
     wahr('freier Bogen: offene Torsion', tr ~= nil and not tr.closed)
     if tr then zahl('  I_T = L t^3 / 3', tr.It, math.pi * R * t ^ 3 / 3) end
-    -- Bogen mit Durchmesser geschlossen: koennte eine Zelle sein -> abgelehnt
+    -- Bogen mit Durchmesser geschlossen: die Zelle steht jetzt im Profilgraph (frueher abgelehnt)
     Q.meldungWeg()
     T.duenn(P(-R, 0), P(R, 0), t); T.rechne()
     tr = Q.torsion(1000)
-    wahr('Bogen + Gerade: Torsion abgelehnt', tr == nil and Q.meldung() ~= nil and tostring(Q.meldung().text):find('Kreisrohr', 1, true) ~= nil,
-        Q.meldung() and Q.meldung().text)
+    wahr('Bogen + Gerade: geschlossene Zelle nach Bredt', tr ~= nil and tr.closed, Q.meldung() and Q.meldung().text)
+    if tr then zahl('  I_T = 4 A_m^2 / (pi R/t + 2R/t)', tr.It, 4 * (math.pi * R ^ 2 / 2) ^ 2 / ((math.pi + 2) * R / t), 1e-9) end
 end)
 
 -- Kernflaeche: Beschriftungen beim Hovern (Zahl hinter "name=" im gezeichneten Text)
@@ -1814,6 +1816,108 @@ fall('45 Lange Meldung scrollt mit hoch/runter', function()
     wahr('Esc schliesst die Meldung', Q.meldung() == nil)
 end)
 
+fall('50 Ergebnisfeld bis ganz unten scrollbar', function()
+    T.abschnitt('Rechteckrohr mit Schub und Verwoelbung: viele Zeilen, Pfeil runter erreicht das Ende')
+    T.reset(); kasten(1, 1); T.rechne()
+    Q.schub(0, 1000)
+    Q.woelbEingabe(1, 81000)
+    Q.menu(nil)
+    on.charIn('e')
+    wahr('Ergebnisfeld offen', Q.ergebnisOffen() == true)
+    local function letzte()
+        T.texte, T.pos = {}, {}
+        Q.paintErgebnis(T.gc)
+        local y = nil
+        for _, p in ipairs(T.pos) do if p.t:find('Hauptachsen', 1, true) then y = p.y end end
+        return y
+    end
+    local y0 = letzte()
+    wahr('am Anfang liegt die letzte Zeile unter dem Bildschirm', y0 and y0 > 212, y0)
+    for _ = 1, 60 do on.arrowKey('down') end
+    local y1 = letzte()
+    wahr('nach Pfeil runter: letzte Zeile sichtbar (0 < y < 200)', y1 and y1 > 0 and y1 < 200, y1)
+    local vorher = y1
+    on.arrowKey('down')
+    wahr('weiter runter geht nicht', letzte() == vorher)
+    for _ = 1, 60 do on.arrowKey('up') end
+    wahr('wieder oben: Titel sichtbar', letzte() == y0)
+    on.charIn('e')
+end)
+
+fall('49 Bemassung', function()
+    T.abschnitt('Masskette unten und links wie im Tragwerksskript; mit Schwerpunkt; aus; nicht in der sigma-Ansicht')
+    local function texte()
+        Q.menu(nil)
+        T.texte, T.pos = {}, {}
+        Q.paint(T.gc)
+        local n = {}
+        for _, t in ipairs(T.texte) do n[t] = (n[t] or 0) + 1 end
+        return n
+    end
+    T.reset()
+    -- Rechteck 40 x 60 mit Ecke im Ursprung, dazu ein Kreis R = 10 um (60|30)
+    T.massiv({ type = 'rect', points = { P(0, 0), P(40, 60) } })
+    T.massiv({ type = 'circle', points = { P(60, 30), P(70, 30) } })
+    T.rechne()
+    zahl('ab Werk: Bemassung an', zeigeBemassung, 1)
+    local n = texte()
+    -- waagerecht: 0 | 40 | 50 | 60 | 70 -> 40, 10, 10, 10; senkrecht: 0 | 20 | 30 | 40 | 60 -> 20, 10, 10, 20
+    wahr('waagerecht 40 (Rechteckbreite)', (n['40'] or 0) >= 1, n['40'])
+    wahr('Kreis: 10 | 10 | 10 waagerecht und 10 | 10 senkrecht', (n['10'] or 0) == 5, n['10'])
+    wahr('senkrecht 20 | 20 bis Kreisrand und Rechteckkante', (n['20'] or 0) == 2, n['20'])
+    wahr('ohne Schwerpunkt keine Marke S', (n['S'] or 0) == 0)
+    -- Menue Seite 9, Zeile 6: An -> mit Schwerpunkt -> Aus -> An
+    Q.menu(9, 6)
+    wahr('Menue zeigt "6. Bemassung (An)"', Q.menuTexte()[6] == '6. Bemassung (An)', Q.menuTexte()[6])
+    on.enterKey()
+    zahl('Enter: mit Schwerpunkt', zeigeBemassung, 2)
+    n = texte()
+    wahr('mit Schwerpunkt: zwei Marken S', (n['S'] or 0) == 2, n['S'])
+    Q.menu(9, 6); on.enterKey()
+    zahl('Enter: aus', zeigeBemassung, 0)
+    n = texte()
+    wahr('aus: keine Masszahl 40', (n['40'] or 0) == 0, n['40'])
+    Q.menu(9, 6); on.enterKey()
+    zahl('Enter: wieder an', zeigeBemassung, 1)
+    -- sigma-Ansicht zeichnet ueber den Querschnitt: dort keine Bemassung
+    Q.sigma(0, 1e6, 0)
+    n = texte()
+    wahr('sigma-Ansicht: keine Masskette', (n['40'] or 0) == 0 and (n['10'] or 0) == 0, tostring(n['40']) .. '/' .. tostring(n['10']))
+    Q.sigmaTabelleZeigen(false)
+    -- duennwandig: Mittellinie, L-Profil 100 x 50
+    T.reset()
+    T.duenn(P(0, 0), P(100, 0), 2); T.duenn(P(0, 0), P(0, 50), 2)
+    T.rechne()
+    n = texte()
+    wahr('duenn: 100 waagerecht, 50 senkrecht', (n['100'] or 0) == 1 and (n['50'] or 0) == 1, tostring(n['100']) .. '/' .. tostring(n['50']))
+    Q.menu(nil)
+end)
+
+fall('48 Kleine Verwoelbung als Zehnerpotenz', function()
+    T.abschnitt('Rechteckrohr 10x6, MT = 1 Nm, G = 81000: u_x und theta als 1.234·10^-4 statt 0')
+    T.reset(); kasten(1, 1); T.rechne()
+    -- Ecke |u| = 3.75 theta mit theta = 1000 Nmm / (81000 * 450) = 2.743e-5 1/mm
+    local r = Q.woelbEingabe(1, 81000)
+    wahr('Verwoelbung berechnet', r ~= nil)
+    if not r then return end
+    local theta = 1000 / (81000 * 450)
+    zahl('theta', r.theta, theta, 1e-9)
+    T.texte, T.pos = {}, {}
+    Q.paint(T.gc)
+    local ecke = 0
+    for _, t in ipairs(T.texte) do
+        if t:find('1.029·10^-4', 1, true) then ecke = ecke + 1 end
+    end
+    wahr('Verlauf: Eckwert als 1.029·10^-4 (vorher als 0 geraten)', ecke > 0, ecke)
+    local ef = table.concat(T.ergebnisfeld(), ' | ')
+    wahr('Ergebnisfeld: u_x,max = 1.029·10^-4', ef:find('u_x,max = 1.029·10^-4 [mm]', 1, true) ~= nil, ef)
+    wahr('Ergebnisfeld: theta = 2.743·10^-5', ef:find('theta = 2.743·10^-5 [1/mm]', 1, true) ~= nil, ef)
+    -- Werte ab 0.01 bleiben normal: G = 1, MT = 1000 Nm -> theta = 1e6 / 450 = 2222 1/mm
+    r = Q.woelbEingabe(1000, 1)
+    ef = table.concat(T.ergebnisfeld(), ' | ')
+    wahr('Ergebnisfeld: theta = 2222 (normal)', ef:find('theta = 2222 [1/mm]', 1, true) ~= nil, ef)
+end)
+
 fall('47 Schwerpunkt ueberschreiben', function()
     T.abschnitt('y_S, z_S manuell: sigma, W und Normalkraft-Hebel nehmen ihn, Schub bleibt bei der Geometrie')
     T.reset()
@@ -1887,8 +1991,9 @@ fall('46 Rasterpunkte: keine, normal, dick', function()
     local n1, n2 = punkte()
     wahr('Normal: 1-px-Punkte, keine dicken', n1 > 50 and n2 == 0, n1 .. '/' .. n2)
     local zeilen = Q.menuTexte and (function() Q.menu(9, 5); return Q.menuTexte() end)()
-    wahr('Menue zeigt "5. Rasterpunkte (Normal)" und "6. < Zurueck"', zeilen and zeilen[5] == '5. Rasterpunkte (Normal)' and zeilen[6] == '6. < Zurueck',
-        zeilen and (tostring(zeilen[5]) .. ' | ' .. tostring(zeilen[6])))
+    wahr('Menue zeigt "5. Rasterpunkte (Normal)", "6. Bemassung (An)" und "7. < Zurueck"', zeilen and zeilen[5] == '5. Rasterpunkte (Normal)'
+        and zeilen[6] == '6. Bemassung (An)' and zeilen[7] == '7. < Zurueck',
+        zeilen and (tostring(zeilen[5]) .. ' | ' .. tostring(zeilen[6]) .. ' | ' .. tostring(zeilen[7])))
     Q.menu(9, 5); on.enterKey()
     zahl('Enter: Dick', rasterPunkte, 2)
     local d1, d2 = punkte()
@@ -1899,10 +2004,989 @@ fall('46 Rasterpunkte: keine, normal, dick', function()
     wahr('Keine: keine Rasterpunkte', k1 == 0 and k2 == 0, k1 .. '/' .. k2)
     Q.menu(9, 5); on.enterKey()
     zahl('Enter: wieder Normal', rasterPunkte, 1)
-    Q.menu(9, 6); on.enterKey()
+    Q.menu(9, 7); on.enterKey()
     local offen, seite = Q.menuStatus()
-    wahr('Zeile 6 fuehrt zurueck zu den Optionen', seite == 4, seite)
+    wahr('Zeile 7 fuehrt zurueck zu den Optionen', seite == 4, seite)
     Q.menu(nil)
+    -- weit herausgezoomt: unter 5 px Abstand keine Punkte mehr (sonst nur graue Flaeche)
+    local _, _, alt = Q.ursprung()
+    Q.setScale(4 / Q.getRaster())
+    local z1 = punkte()
+    wahr('Abstand 4 px: keine Rasterpunkte', z1 == 0, z1)
+    Q.setScale(6 / Q.getRaster())
+    z1 = punkte()
+    wahr('Abstand 6 px: Rasterpunkte da', z1 > 50, z1)
+    Q.setScale(alt)
+end)
+
+-- ============================================================ Eingabe mit ^, HAS, Taste V, Zelle, gedrehtes System
+-- formatKlein-Text ("I = 3.200·10^5 [mm^4]" oder "I = 162.7 [mm^4]") als Zahl
+local function kleinWert(t)
+    if not t then return nil end
+    local m, e = t:match('=%s*([%-%d%.]+)·10%^(%-?%d+)')
+    if m then return tonumber(m) * 10 ^ tonumber(e) end
+    return tonumber(t:match('=%s*([%-%d%.eE%+]+)'))
+end
+local function zeileMit(texte, praefix)
+    for i, t in ipairs(texte) do if t:sub(1, #praefix) == praefix then return t, i end end
+    return nil
+end
+
+fall('51 Potenzen mit ^ in den Zahlenfeldern', function()
+    T.abschnitt('^ kommt ueber die Tastatur in jedem Zahlenfeld an und wird ausgewertet (vorher nur 1e6 statt 10^6)')
+    zahl('10^6', Q.evalInput('10^6'), 1e6, 1e-12)
+    zahl('2^0.5', Q.evalInput('2^0.5'), math.sqrt(2), 1e-12)
+    zahl('1.2*10^-5', Q.evalInput('1.2*10^-5'), 1.2e-5, 1e-12)
+    zahl('1,2*10^-5 (Dezimalkomma)', Q.evalInput('1,2*10^-5'), 1.2e-5, 1e-12)
+    zahl('10^(-3)', Q.evalInput('10^(-3)'), 1e-3, 1e-12)
+    zahl('2^-0.5*4', Q.evalInput('2^-0.5*4'), 4 / math.sqrt(2), 1e-12)
+    zahl('-2^2 = -4 (Potenz vor Vorzeichen)', Q.evalInput('-2^2'), -4, 1e-12)
+    zahl('2^3^2 = 2^9 (rechtsassoziativ)', Q.evalInput('2^3^2'), 512, 1e-12)
+    zahl('1e6 geht weiterhin', Q.evalInput('1e6'), 1e6, 1e-12)
+    zahl('2.5E-3', Q.evalInput('2.5E-3'), 2.5e-3, 1e-12)
+    zahl('sqrt(1e2)', Q.evalInput('sqrt(1e2)'), 10, 1e-12)
+    zahl('x²-Taste: 3²', Q.evalInput('3²'), 9, 1e-12)
+    zahl('EE-Taste: 1ᴇ-3', Q.evalInput('1ᴇ-3'), 1e-3, 1e-12)
+    zahl('π-Taste: 2*π', Q.evalInput('2*π'), 2 * math.pi, 1e-12)
+    wahr('Unsinn bleibt ungueltig', Q.evalInput('10^') == nil)
+    -- an den TI geht der vereinheitlichte Text: e-Notation als *10^(...), Exponent mit Vorzeichen geklammert
+    local an_ti = {}
+    math.eval = function(s) an_ti[#an_ti + 1] = s; error('kein CAS im Test') end
+    local ok, wert = pcall(Q.evalInput, '1.5e-3*10^-2')
+    math.eval = nil
+    wahr('an den TI: approx(1.5*10^(-3)*10^(-2))', an_ti[1] == 'approx(1.5*10^(-3)*10^(-2))', an_ti[1])
+    zahl('  der Lua-Ersatz rechnet trotzdem', ok and wert, 1.5e-5, 1e-12)
+    -- Tastatur, Menue-Eingabe (Optionen): Standarddicke t = 2^-1
+    Q.menu(4, 2); on.enterKey()
+    for _, ch in ipairs({ '2', '^', '-', '1' }) do on.charIn(ch) end
+    wahr('Optionen: ^ kommt im Feld an', Q.inputText() == '2^-1', Q.inputText())
+    on.enterKey()
+    zahl('Standarddicke t = 2^-1', Q.standardDicke(), 0.5, 1e-12)
+    Q.standardDicke(1); Q.menu(nil)
+    -- σx-Maske: N = 10^3 N, My = 2*10^1 Nm, Mz = 0
+    T.massiv({ type = 'rect', points = { P(-20, -30), P(20, 30) } }); T.rechne()
+    Q.menu(5, 3); on.enterKey()
+    -- ungueltige Eingabe: die Meldung liegt sichtbar ueber der Maske, die Maske bleibt offen
+    Q.tippe('10^')
+    T.texte, T.pos = {}, {}
+    Q.paint(T.gc)
+    local box = false
+    for _, t in ipairs(T.texte) do if t:find('Ungueltige', 1, true) then box = true end end
+    wahr('"10^" ungueltig: Meldung ueber der σx-Maske sichtbar', box and Q.sigmaStep() == 1, Q.sigmaStep())
+    on.escapeKey()
+    wahr('  Esc schliesst nur die Meldung, die Maske bleibt', Q.meldung() == nil and Q.sigmaStep() == 1, Q.sigmaStep())
+    Q.tippe('10^3'); Q.tippe('2*10^1'); Q.tippe('0')
+    local sr = Q.sigmaErgebnis()
+    wahr('σx-Maske mit ^ gerechnet', sr ~= nil, Q.status())
+    if sr then
+        zahl('  N = 10^3 N', sr.N, 1000, 1e-12)
+        zahl('  M_y = 2*10^1 Nm = 20000 Nmm (angezeigtes KOS)', (Q.cfd(sr.My_Nmm, sr.Mz_Nmm)), 20000, 1e-12)
+    end
+    -- Verwoelbungsdialog (gleicher Zweig wie Schub-, Torsions- und Winkelabfrage)
+    T.reset(); kasten(1, 1); T.rechne()
+    Q.menu(5, 7); on.enterKey()
+    wahr('Verwoelbung: Dialog offen', Q.woelb().step == 1, Q.woelb().step)
+    Q.tippe('10^0')                              -- M_T = 1 Nm
+    for _ = 1, 10 do on.backspaceKey() end       -- Vorbelegung G = 81000 loeschen
+    Q.tippe('8.1*10^4')
+    local wr = Q.woelb().results
+    wahr('Verwoelbung mit ^ gerechnet', wr ~= nil, Q.status())
+    if wr then
+        zahl('  M_T = 10^0 Nm = 1000 Nmm', wr.M, 1000, 1e-12)
+        zahl('  G = 8.1*10^4 N/mm^2', wr.G, 81000, 1e-12)
+    end
+    Q.meldungWeg(); on.escapeKey()
+end)
+
+fall('52 HAS in fester Bildschirmgroesse', function()
+    T.abschnitt('Hauptachsen 1 und 2 wie das KOS in fester Pixelgroesse (35 % der KOS-Achsen), auch beim Zoomen')
+    -- L-Profil: Hauptachsen schraeg (φ* = 19.64 Grad)
+    T.massiv({ type = 'rect', points = { P(0, 0), P(1, 10) } })
+    T.massiv({ type = 'rect', points = { P(1, 0), P(6, 1) } })
+    T.rechne()
+    local function laengen()
+        T.linien = {}
+        Q.paint(T.gc)
+        local has, kos = {}, {}
+        for _, l in ipairs(T.linien) do
+            local L = math.sqrt((l.x2 - l.x1) ^ 2 + (l.y2 - l.y1) ^ 2)
+            local f = l.farbe
+            if f[1] == 200 and f[2] == 50 and f[3] == 255 then has[#has + 1] = L end
+            if f[1] == 35 and f[2] == 150 and f[3] == 70 then kos[#kos + 1] = L end
+        end
+        T.linien = nil
+        return has, kos
+    end
+    local _, _, alt = Q.ursprung()
+    local has, kos = laengen()
+    wahr('zwei KOS- und zwei HAS-Achsen gezeichnet', #kos == 2 and #has == 2, #kos .. ' / ' .. #has)
+    if #kos < 2 or #has < 2 then return end
+    zahl('KOS-Achse = 48 px (ab Werk)', kos[1], 48, 1e-9)
+    zahl('HAS-Achse 1 = 35 % der KOS-Achse', has[1], 0.35 * kos[1], 1e-9)
+    zahl('HAS-Achse 2 = 35 % der KOS-Achse', has[2], 0.35 * kos[1], 1e-9)
+    for _, f in ipairs({ 10, 0.02 }) do
+        Q.setScale(alt * f)
+        local h2, k2 = laengen()
+        zahl(string.format('Zoom x%g: HAS-Achse 1 gleich viele Pixel', f), h2[1], has[1], 1e-9)
+        zahl(string.format('Zoom x%g: HAS-Achse 2 gleich viele Pixel', f), h2[2], has[2], 1e-9)
+        zahl(string.format('Zoom x%g: KOS-Achse unveraendert', f), k2[1], kos[1], 1e-9)
+    end
+    Q.setScale(alt)
+end)
+
+fall('53 Taste V ohne Schubrechnung: eine Rueckmeldung', function()
+    T.abschnitt('V in der Verwoelbungsansicht bzw. ohne Schub: ein Hinweis mit allen Schritten statt zwei Meldungen')
+    kasten(1, 1); T.rechne()
+    Q.meldungWeg(); on.charIn('v')
+    local m1 = Q.meldung()
+    local t1 = m1 and tostring(m1.text) or ''
+    wahr('ohne Schub: gelber Hinweis', m1 ~= nil and m1.fehler == false and m1.titel == 'Hinweis', t1)
+    wahr('  nennt den Weg: b, 5. Schubspannung, danach V', t1:find('b, 5. Schubspannung, danach V', 1, true) ~= nil, t1)
+    wahr('  ohne Verwoelbung kein Esc-Hinweis', t1:find('Verwoelbung', 1, true) == nil, t1)
+    -- Verwoelbungsansicht offen, kein Schub
+    Q.woelbEingabe(1, 81000)
+    Q.meldungWeg(); on.charIn('v')
+    local m2 = Q.meldung()
+    local t2 = m2 and tostring(m2.text) or ''
+    wahr('Verwoelbung offen: ein Hinweis mit Esc und Schubrechnung', t2:find('Esc schliesst die Verwoelbungsansicht', 1, true) ~= nil
+        and t2:find('b, 5. Schubspannung, danach V', 1, true) ~= nil, t2)
+    wahr('  gleicher Anfang wie ohne Verwoelbung', t2:sub(1, 35) == t1:sub(1, 35), t2:sub(1, 40))
+    wahr('  alte Texte sind weg', t2:find('gehoert zur', 1, true) == nil and t2:find('Schubspannungsmodus', 1, true) == nil, t2)
+    on.escapeKey()
+    wahr('erstes Esc schliesst nur die Meldung', Q.meldung() == nil and Q.woelb().visible == true)
+    on.escapeKey()
+    wahr('zweites Esc schliesst die Verwoelbung', Q.woelb().visible == false)
+    on.charIn('v')
+    local m3 = Q.meldung()
+    wahr('danach derselbe Text wie ganz ohne Verwoelbung (keine zweite, andere Meldung)', m3 ~= nil and tostring(m3.text) == t1,
+        m3 and m3.text)
+    Q.meldungWeg()
+    -- Schub gerechnet und Verwoelbung offen: nur Esc fehlt noch
+    Q.schub(0, 1)
+    Q.woelbEingabe(1, 81000)
+    Q.meldungWeg(); on.charIn('v')
+    local m4 = Q.meldung()
+    local t4 = m4 and tostring(m4.text) or ''
+    wahr('Schub da, Verwoelbung offen: nur Esc, dann V', t4:find('Esc schliesst sie, danach V', 1, true) ~= nil
+        and t4:find('b, 5', 1, true) == nil, t4)
+    Q.meldungWeg(); on.escapeKey()
+    -- Schub gerechnet: V oeffnet die Auswahl, keine Meldung
+    on.charIn('v')
+    wahr('mit Schub: V oeffnet die Auswahl ohne Meldung', Q.meldung() == nil and Q.status():find('Schubverlauf waehlen', 1, true) ~= nil,
+        Q.status())
+    Q.selektor(false)
+end)
+
+fall('54 Ergebnisfeld: Zellsymmetrie und Herkunft von q0', function()
+    T.abschnitt('Geschlossene Zelle: "q0 aus Vertraeglichkeit" statt "q0 offen", jede Zeile passt ins Feld')
+    local function zellzeilen()
+        T.ergebnisfeld()
+        local z, rechts = {}, 0
+        for _, p in ipairs(T.pos) do
+            if p.t:find('Zellsymmetrie', 1, true) or p.t:find('q0', 1, true) then
+                z[#z + 1] = p.t; rechts = math.max(rechts, p.x + p.w)
+            end
+        end
+        return table.concat(z, ' | '), rechts
+    end
+    -- Dreieckszelle: keine Symmetrie
+    T.duenn(P(0, 0), P(40, 0), 2); T.duenn(P(40, 0), P(10, 20), 2); T.duenn(P(10, 20), P(0, 0), 2); T.rechne()
+    local z, rechts = zellzeilen()
+    wahr('Dreieck: "keine erkannt" und "q0 aus Vertraeglichkeit"', z == 'Zellsymmetrie: keine erkannt |   q0 aus Vertraeglichkeit', z)
+    wahr('  kein "q0 offen" mehr', z:find('offen', 1, true) == nil, z)
+    wahr('  passt ins Ergebnisfeld (rechter Rand 318 px)', rechts <= 318, rechts)
+    -- Kasten: beide Achsen, q0 aus der Symmetrie
+    T.reset(); kasten(1, 1); T.rechne()
+    z = zellzeilen()
+    wahr('Kasten: beide Achsen, keine Zusatzzeile', z == 'Zellsymmetrie: z, y-Achse', z)
+    -- Kasten mit Ast auf der senkrechten Achse: nur die z-Achse
+    T.reset()
+    T.duenn(P(0, 0), P(40, 0), 2); T.duenn(P(40, 0), P(40, 20), 2); T.duenn(P(40, 20), P(20, 20), 2)
+    T.duenn(P(20, 20), P(0, 20), 2); T.duenn(P(0, 20), P(0, 0), 2); T.duenn(P(20, 20), P(20, 35), 2)
+    T.rechne()
+    z, rechts = zellzeilen()
+    wahr('nur z-Achse: q0 fuer Q_y aus Vertraeglichkeit', z == 'Zellsymmetrie: z-Achse |   q0 fuer Q_y aus Vertraeglichkeit', z)
+    wahr('  passt ins Ergebnisfeld', rechts <= 318, rechts)
+    Q.setRotation(90)
+    z = zellzeilen()
+    wahr('KOS 90 Grad: senkrecht ist y, q0 fuer Q_z aus Vertraeglichkeit', z == 'Zellsymmetrie: y-Achse |   q0 fuer Q_z aus Vertraeglichkeit', z)
+    Q.setRotation(180)
+    -- offenes Profil: keine Zeile
+    T.reset(); T.zug({ 0, 0, 40, 0, 40, 20 }, 2); T.rechne()
+    z = zellzeilen()
+    wahr('offenes Profil: keine Zellsymmetrie-Zeile', z == '', z)
+end)
+
+fall('55 Schubmittelpunkt: eine Zelle ohne Symmetrie, Grund bei Ablehnung', function()
+    T.abschnitt('Einzellig ohne Symmetrie: beide Koordinaten (q0 aus der Vertraeglichkeit); sonst nennt die Meldung den Grund')
+    T.duenn(P(0, 0), P(40, 0), 2); T.duenn(P(40, 0), P(10, 20), 2); T.duenn(P(10, 20), P(0, 0), 2); T.rechne()
+    local m = Q.schubmittelpunkt()
+    wahr('Dreieckszelle: beide Koordinaten bestimmt', m and m.known_u and m.known_v, m and (tostring(m.known_u) .. '/' .. tostring(m.known_v)))
+    Q.schub(0, 1)
+    local ef = table.concat(T.ergebnisfeld(), ' | ')
+    wahr('Ergebnisfeld: Schubmittelpunkt mit beiden Koordinaten', ef:find('Schubmittelpunkt = (', 1, true) ~= nil
+        and ef:find('statisch unbestimmt', 1, true) == nil, ef)
+    -- Bogen am offenen Profil, Kraft quer: frueher "nur gerade Elemente", jetzt Schubmittelpunkt und
+    -- Torsion aus Kraeften (Bogen als Sehnenkette im Profilgraph)
+    T.reset()
+    T.zug({ 0, 0, 40, 0, 40, 20 }, 2)
+    table.insert(Q.D(), { type = 'duenn_kreis_bogen', points = { P(40, 30), P(40, 20), P(40, 40) }, t = 2 })
+    Q.kraft({ u = 20, v = 0, fa = 0, fb = 100, fc = 0 })
+    T.rechne()
+    local mm = Q.meldung()
+    local tm = mm and tostring(mm.text) or ''
+    local smp = Q.schubmittelpunkt()
+    wahr('Bogen + Kraft: Schubmittelpunkt bestimmt, keine Ablehnung', smp and smp.known and tm:find('nicht bestimmbar', 1, true) == nil, tm)
+    local kt = Q.torsionResults()
+    if smp and kt then zahl('  Torsion aus Kraeften: M_T = (u_K - u_M) F', kt.M, (20 - smp.u) * 100, 1e-9) end
+    -- Zweizeller mit Kraft: mehrzellig, statisch unbestimmt
+    T.reset()
+    T.zug({ -6, 3, 6, 3, 6, -3, -6, -3, -6, 3 }, 1); T.duenn(P(0, 3), P(0, -3), 1)
+    Q.kraft({ u = 3, v = 0, fa = 0, fb = 100, fc = 0 })
+    T.rechne()
+    mm = Q.meldung()
+    tm = mm and tostring(mm.text) or ''
+    wahr('Zweizeller + Kraft: Meldung nennt "Mehrzelliges Profil"', tm:find('Mehrzelliges Profil', 1, true) ~= nil, tm)
+end)
+
+fall('56 Gedrehtes System', function()
+    T.abschnitt('[b] -> 8: I_η, I_ζ, I_ηζ fuer um φ gedrehte Achsen (Rechteck, Hauptachse, L-Profil gegen Handrechnung)')
+    Q.menu(5, 8); on.enterKey()
+    wahr('ohne Querschnitt: Meldung, keine Abfrage', qsDreh.step == 0 and Q.meldung() ~= nil, Q.meldung() and Q.meldung().text)
+    Q.meldungWeg(); Q.menu(nil)
+    -- Rechteck 40 (y) x 60 (z): I_y,S = 720000, I_z,S = 320000, I_yz,S = 0
+    T.massiv({ type = 'rect', points = { P(-20, -30), P(20, 30) } }); T.rechne()
+    Q.menu(5, 1)
+    local items = Q.menuTexte()
+    wahr('Menue: 8 = Gedrehtes System, 9 = Schliessen', #items == 9 and items[8]:find('Gedrehtes System', 1, true) ~= nil
+        and items[9] == '9. Schliessen', tostring(items[8]) .. ' | ' .. tostring(items[9]))
+    on.charIn('8')
+    wahr('Taste 8 oeffnet die Winkelabfrage', qsDreh.step == 1, qsDreh.step)
+    T.texte, T.pos = {}, {}
+    Q.paint(T.gc)
+    local dialog = table.concat(T.texte, ' | ')
+    wahr('Dialog: Titel, Feld φ, Drehsinn, Hauptachsenwinkel', dialog:find('Gedrehtes System', 1, true) ~= nil
+        and dialog:find('φ [°]', 1, true) ~= nil and dialog:find('positiv von y nach z (gegen den Uhrzeigersinn)', 1, true) ~= nil
+        and dialog:find('Hauptachse 1 (S): φ* = 0°', 1, true) ~= nil, dialog)
+    local breit = 0
+    for _, p in ipairs(T.pos) do breit = math.max(breit, p.x + p.w) end
+    wahr('Dialog passt auf den Bildschirm', breit <= 318, breit)
+    for _, ch in ipairs({ '9', '1' }) do on.charIn(ch) end
+    on.backspaceKey(); on.charIn('0')
+    wahr('Backspace im Dialog', Q.inputText() == '90', Q.inputText())
+    on.enterKey()
+    zahl('φ = 90 uebernommen', qsDreh.phi, 90)
+    wahr('Ergebnisfeld offen', Q.ergebnisOffen() == true)
+    local w = qsDreh.werte(90)
+    zahl('Rechteck, φ = 90°: I_η = I_z,S = 320000', w.eta, 320000, 1e-12)
+    zahl('Rechteck, φ = 90°: I_ζ = I_y,S = 720000', w.zeta, 720000, 1e-12)
+    zahl('Rechteck, φ = 90°: I_ηζ = 0', w.etazeta, 0, 1e-12)
+    -- Ergebnisfeld: Block direkt unter alpha, nach Enter ohne Scrollen sichtbar
+    T.texte, T.pos = {}, {}
+    Q.paintErgebnis(T.gc)
+    local y_kopf, y_letzte, rechts = nil, nil, 0
+    for _, p in ipairs(T.pos) do
+        if p.t == '--- Gedrehtes System ---' then y_kopf = p.y end
+        if p.t:sub(1, 6) == 'I_ηζ' then y_letzte = p.y end
+        local k = p.t:sub(1, 4)
+        if k == 'I_η' or k == 'I_ζ' or k == 'φ =' or p.t == '--- Gedrehtes System ---' then rechts = math.max(rechts, p.x + p.w) end
+    end
+    wahr('Block nach Enter sichtbar (Kopf und letzte Zeile zwischen 0 und 212)', y_kopf and y_letzte and y_kopf > 0 and y_letzte < 212,
+        tostring(y_kopf) .. ' / ' .. tostring(y_letzte))
+    wahr('Ergebnisfeld-Zeilen passen ins Feld', rechts <= 318, rechts)
+    local ef = T.ergebnisfeld()
+    local _, i_alpha = zeileMit(ef, 'alpha')
+    local _, i_kopf = zeileMit(ef, '--- Gedrehtes System ---')
+    wahr('Block steht direkt unter alpha', i_alpha and i_kopf == i_alpha + 1, tostring(i_alpha) .. ' / ' .. tostring(i_kopf))
+    wahr('Zeile φ mit Drehsinn', zeileMit(ef, 'φ = 90 [°] (y → η)') ~= nil, table.concat(ef, ' | '))
+    local zeile_eta = zeileMit(ef, 'I_η,S')
+    wahr('I_η,S als Zehnerpotenz wie formatKlein', zeile_eta == 'I_η,S = 3.200·10^5 [mm^4]', zeile_eta)
+    zahl('Zeile I_ζ,S', kleinWert(zeileMit(ef, 'I_ζ,S')), 720000, 1e-3)
+    wahr('Zeile I_ηζ,S = 0', zeileMit(ef, 'I_ηζ,S') == 'I_ηζ,S = 0 [mm^4]', zeileMit(ef, 'I_ηζ,S'))
+    -- Esc in der Abfrage: Dialog zu, das gerechnete System bleibt
+    Q.menu(5, 8); on.enterKey(); on.charIn('4')
+    on.escapeKey()
+    wahr('Esc in der Abfrage: Dialog zu, φ bleibt', qsDreh.step == 0 and qsDreh.phi == 90, tostring(qsDreh.step) .. ' / ' .. tostring(qsDreh.phi))
+    -- ungueltige Eingabe: Meldung, Abfrage bleibt offen
+    Q.menu(5, 8); on.enterKey(); Q.tippe('abc')
+    wahr('ungueltig: Meldung, Abfrage offen', Q.meldung() ~= nil and qsDreh.step == 1, Q.meldung() and Q.meldung().text)
+    T.texte, T.pos = {}, {}
+    Q.paint(T.gc)
+    local box = false
+    for _, t in ipairs(T.texte) do if t:find('Ungueltige Eingabe fuer den Winkel', 1, true) then box = true end end
+    wahr('  die Meldung ist ueber der offenen Abfrage zu sehen', box)
+    Q.meldungWeg()
+    Q.tippe('3^2*10')
+    zahl('Eingabe mit ^: 3^2*10 = 90', qsDreh.phi, 90, 1e-12)
+
+    -- L-Profil (Handrechnung im angezeigten KOS, y = -u, z = -v): A = 15, u_s = 1.5, v_s = 3.5
+    -- I_y,S = 105.833 + 45.417 = 151.25, I_z,S = 10.833 + 30.417 = 41.25, I_yz,S = -Int yz dA = 45
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(0, 0), P(1, 10) } })
+    T.massiv({ type = 'rect', points = { P(1, 0), P(6, 1) } })
+    local r = T.rechne()
+    local w0 = qsDreh.werte(0)
+    zahl('L: I_y,S = 151.25', w0.Iy, 151.25, 1e-9)
+    zahl('L: I_z,S = 41.25', w0.Iz, 41.25, 1e-9)
+    zahl('L: I_yz,S = 45', w0.Iyz, 45, 1e-9)
+    zahl('L: φ = 0 liefert I_y, I_z, I_yz', w0.eta + w0.zeta + w0.etazeta, 151.25 + 41.25 + 45, 1e-9)
+    -- φ = 30°: (I_y+I_z)/2 = 96.25, (I_y-I_z)/2 = 55, cos60 = 0.5, sin60 = 0.8660254
+    local w30 = qsDreh.werte(30)
+    zahl('φ = 30°: I_η = 96.25 + 55*0.5 + 45*0.8660 = 162.7211', w30.eta, 162.72114317029974, 1e-9)
+    zahl('φ = 30°: I_ζ = 96.25 - 27.5 - 38.9711 = 29.7789', w30.zeta, 29.77885682970026, 1e-9)
+    zahl('φ = 30°: I_ηζ = -55*0.8660 + 45*0.5 = -25.1314', w30.etazeta, -25.13139720814412, 1e-9)
+    -- Gegenprobe ohne Formel: I_η = Int ζ² dA, I_ζ = Int η² dA, I_ηζ = -Int ηζ dA ueber das L
+    local p, Ie, Iz_, Iez, n = math.rad(30), 0, 0, 0, 300
+    for _, rc in ipairs({ { 0, 1, 0, 10 }, { 1, 6, 0, 1 } }) do
+        local du, dv = (rc[2] - rc[1]) / n, (rc[4] - rc[3]) / n
+        for i = 0, n - 1 do
+            for j = 0, n - 1 do
+                local y, z = -(rc[1] + (i + 0.5) * du - 1.5), -(rc[3] + (j + 0.5) * dv - 3.5)
+                local eta, zeta = y * math.cos(p) + z * math.sin(p), -y * math.sin(p) + z * math.cos(p)
+                Ie, Iz_, Iez = Ie + zeta ^ 2 * du * dv, Iz_ + eta ^ 2 * du * dv, Iez - eta * zeta * du * dv
+            end
+        end
+    end
+    zahl('Gegenprobe Flaechenintegral: I_η', w30.eta, Ie, 1e-4)
+    zahl('Gegenprobe Flaechenintegral: I_ζ', w30.zeta, Iz_, 1e-4)
+    zahl('Gegenprobe Flaechenintegral: I_ηζ', w30.etazeta, Iez, 1e-4)
+    -- Hauptachse: φ* = 1/2 atan2(2 I_yz, I_y - I_z) = 19.645°
+    zahl('φ* = 19.6447°', w0.phi0, 19.64470343125018, 1e-9)
+    zahl('φ* = alpha im Ergebnisfeld', w0.phi0, T.zeileWert(T.ergebnisfeld(), 'alpha'), 1e-3)
+    local wh = qsDreh.werte(w0.phi0)
+    zahl('φ = φ*: I_ηζ = 0', wh.etazeta, 0, 1e-12)
+    zahl('φ = φ*: I_η = I_1 = 167.3134', wh.eta, r.I1, 1e-12)
+    zahl('φ = φ*: I_ζ = I_2 = 25.1866', wh.zeta, r.I2, 1e-12)
+    zahl('  I_1 nach Handrechnung', r.I1, 167.31335201775948, 1e-9)
+    -- ueber die Eingabe mit dem Winkel aus dem Ergebnisfeld (15 Stellen): I_ηζ wird als 0 angezeigt
+    Q.menu(5, 8); on.enterKey(); Q.tippe(string.format('%.15g', w0.phi0))
+    wahr('Ergebnisfeld: I_ηζ,S = 0 bei φ*', zeileMit(T.ergebnisfeld(), 'I_ηζ,S') == 'I_ηζ,S = 0 [mm^4]', zeileMit(T.ergebnisfeld(), 'I_ηζ,S'))
+    -- Bezug KOS-Ursprung (Ecke des L): I_y = 335, I_z = 75, I_yz = -33.75; φ = 90° tauscht, I_ηζ = -I_yz
+    Q.ftmBezug('kos')
+    local wk = qsDreh.werte(90)
+    zahl('KOS-Bezug: I_y = 335', wk.Iy, 335, 1e-9)
+    zahl('KOS-Bezug: I_z = 75', wk.Iz, 75, 1e-9)
+    zahl('KOS-Bezug: I_yz = -33.75', wk.Iyz, -33.75, 1e-9)
+    zahl('KOS-Bezug, φ = 90°: I_η = I_z = 75', wk.eta, 75, 1e-9)
+    zahl('KOS-Bezug, φ = 90°: I_ζ = I_y = 335', wk.zeta, 335, 1e-9)
+    zahl('KOS-Bezug, φ = 90°: I_ηζ = -I_yz = 33.75', wk.etazeta, 33.75, 1e-9)
+    qsDreh.phi = 90
+    local efk = T.ergebnisfeld()
+    wahr('KOS-Bezug: Zeilen heissen "I_η (KOS)" wie die uebrigen', zeileMit(efk, 'I_η (KOS) = 75 [mm^4]') ~= nil, table.concat(efk, ' | '))
+    Q.ftmBezug('schwerpunkt')
+    -- KOS um 90 Grad gedreht: y = v, z = -u -> I_y und I_z tauschen, I_yz wechselt das Vorzeichen
+    Q.setRotation(90)
+    local w90 = qsDreh.werte(0)
+    zahl('KOS 90°: I_y,S = 41.25', w90.Iy, 41.25, 1e-9)
+    zahl('KOS 90°: I_z,S = 151.25', w90.Iz, 151.25, 1e-9)
+    zahl('KOS 90°: I_yz,S = -45', w90.Iyz, -45, 1e-9)
+    zahl('KOS 90°: φ* = alpha im Ergebnisfeld', w90.phi0, T.zeileWert(T.ergebnisfeld(), 'alpha'), 1e-3)
+    local wh90 = qsDreh.werte(w90.phi0)
+    zahl('KOS 90°: bei φ* I_ηζ = 0', wh90.etazeta, 0, 1e-12)
+    zahl('KOS 90°: bei φ* I_η = I_1', wh90.eta, r.I1, 1e-12)
+    Q.setRotation(180)
+    -- Zeichnung: η, ζ orange in fester Pixelgroesse, φ = 90° legt η auf die angezeigte z-Achse
+    local function achsen()
+        T.linien = {}
+        Q.paint(T.gc)
+        local dreh, kos = {}, {}
+        for _, l in ipairs(T.linien) do
+            local d = { x = l.x2 - l.x1, y = l.y2 - l.y1 }
+            d.L = math.sqrt(d.x ^ 2 + d.y ^ 2)
+            local f = l.farbe
+            if f[1] == 230 and f[2] == 120 and f[3] == 0 then dreh[#dreh + 1] = d end
+            if f[1] == 35 and f[2] == 150 and f[3] == 70 then kos[#kos + 1] = d end
+        end
+        T.linien = nil
+        return dreh, kos
+    end
+    qsDreh.phi = 90
+    local dreh, kos = achsen()
+    wahr('η und ζ gezeichnet', #dreh == 2 and #kos == 2, #dreh .. ' / ' .. #kos)
+    if #dreh == 2 and #kos == 2 then
+        zahl('η-Achse = 70 % der KOS-Achse', dreh[1].L, 0.7 * kos[1].L, 1e-9)
+        zahl('φ = 90°: η zeigt wie z (x)', dreh[1].x / dreh[1].L, kos[2].x / kos[2].L, 1e-9)
+        zahl('φ = 90°: η zeigt wie z (y)', dreh[1].y / dreh[1].L, kos[2].y / kos[2].L, 1e-9)
+        zahl('φ = 90°: ζ zeigt wie -y (x)', dreh[2].x / dreh[2].L, -kos[1].x / kos[1].L, 1e-9)
+        zahl('φ = 90°: ζ zeigt wie -y (y)', dreh[2].y / dreh[2].L, -kos[1].y / kos[1].L, 1e-9)
+        -- Drehsinn auf dem Bildschirm (y nach unten): von y nach η gegen den Uhrzeigersinn
+        qsDreh.phi = 30
+        local d30 = achsen()
+        local kreuz = kos[1].x * (-d30[1].y) - (-kos[1].y) * d30[1].x
+        wahr('φ = 30°: η liegt gegen den Uhrzeigersinn neben y', kreuz > 0, kreuz)
+        local _, _, alt = Q.ursprung()
+        Q.setScale(alt * 0.05)
+        local dz = achsen()
+        zahl('herausgezoomt: η-Achse gleich viele Pixel', dz[1].L, dreh[1].L, 1e-9)
+        Q.setScale(alt)
+    end
+    -- Esc beendet das gedrehte System
+    Q.meldungWeg(); Q.menu(nil)
+    on.escapeKey()
+    wahr('Esc beendet das gedrehte System', qsDreh.phi == nil)
+    local ef2 = table.concat(T.ergebnisfeld(), ' | ')
+    wahr('danach kein Block mehr im Ergebnisfeld', ef2:find('Gedrehtes System', 1, true) == nil, ef2)
+    T.linien = {}
+    Q.paint(T.gc)
+    local orange = 0
+    for _, l in ipairs(T.linien) do if l.farbe[1] == 230 and l.farbe[2] == 120 then orange = orange + 1 end end
+    T.linien = nil
+    wahr('und keine η-/ζ-Achsen mehr', orange == 0, orange)
+    -- Taste 9 schliesst das Menue
+    Q.menu(5, 1); on.charIn('9')
+    wahr('Taste 9 schliesst das Berechnungsmenue', (Q.menuStatus()) == false)
+end)
+
+fall('57 Del loescht das Element unter dem Zeiger', function()
+    T.abschnitt('Del (on.backspaceKey, auch on.deleteKey): Hover-Element loeschen, Punkte und Zeichen wie bisher')
+    local function zeige(u, v) local x, y = Q.toScreen(u, v); on.mouseMove(x, y); return Q.hoverZustand() end
+    local function text() local m = Q.meldung(); return m and tostring(m.text) or '' end
+    -- drei Rechtecke nebeneinander, das mittlere wird geloescht (nicht das zuletzt gezeichnete)
+    local r1 = T.massiv({ type = 'rect', points = { P(0, 0), P(2, 2) } })
+    T.massiv({ type = 'rect', points = { P(3, 0), P(5, 2) } })
+    local r3 = T.massiv({ type = 'rect', points = { P(6, 0), P(8, 2) } })
+    T.duenn(P(0, 4), P(8, 4), 1)
+    Q.kraft({ u = 10, v = 10, fa = 0, fb = 0, fc = 100 })
+    T.rechne()
+    Q.auswahl('massiv', 3)
+    local ht, hi = zeige(4, 1)
+    wahr('Zeiger auf dem mittleren Rechteck', ht == 'massiv' and hi == 2, tostring(ht) .. ' ' .. tostring(hi))
+    on.backspaceKey()
+    wahr('Del: genau das mittlere Rechteck ist weg', #Q.M() == 2 and Q.M()[1] == r1 and Q.M()[2] == r3, #Q.M())
+    wahr('  duennwandiges Element und Kraft bleiben', #Q.D() == 1 and #Q.K() == 1)
+    zahl('  neu gerechnet: A = 2*4 + 8*1', Q.R().A, 16)
+    local _, _, _, st, si = Q.menuStatus()
+    wahr('  Auswahl rueckt nach (M3 ist jetzt M2)', st == 'massiv' and si == 2, tostring(st) .. ' ' .. tostring(si))
+    wahr('  Hover zurueckgesetzt', (Q.hoverZustand()) == nil)
+    -- duennwandiges Element und Kraft
+    ht = zeige(4, 4)
+    wahr('Zeiger auf der duennen Linie', ht == 'duenn', tostring(ht))
+    on.deleteKey()
+    wahr('on.deleteKey loescht wie Del', #Q.D() == 0 and #Q.M() == 2, #Q.D())
+    ht = zeige(10, 10)
+    wahr('Zeiger auf der Kraft', ht == 'kraft', tostring(ht))
+    on.backspaceKey()
+    wahr('Kraft geloescht (Del erreicht jetzt auch Kraefte)', #Q.K() == 0, #Q.K())
+    -- ohne Element unter dem Zeiger: nichts loeschen, Hinweis
+    Q.meldungWeg()
+    zeige(20, 20)
+    on.backspaceKey()
+    wahr('kein Hover: nichts geloescht', #Q.M() == 2, #Q.M())
+    wahr('  Hinweis, wie Del geht', text():find('Element unter dem Zeiger', 1, true) ~= nil, text())
+    -- Linienzug: Del nimmt den letzten Punkt zurueck, Elemente bleiben
+    Q.meldungWeg()
+    Q.menu(2, 1); on.enterKey()
+    for _, pt in ipairs({ { 0, 6 }, { 4, 6 }, { 4, 9 } }) do local x, y = Q.toScreen(pt[1], pt[2]); on.mouseUp(x, y) end
+    on.backspaceKey()
+    wahr('Linienzug: letzter Punkt zurueck', #Q.pending() == 2 and #Q.M() == 2, #Q.pending())
+    on.enterKey()
+    wahr('  Rest wird ein Element', #Q.D() == 1, #Q.D())
+    -- Eingabe: Del loescht ein Zeichen
+    Q.menu(4, 2); on.enterKey(); on.charIn('1'); on.charIn('5'); on.backspaceKey()
+    wahr('Eingabefeld: ein Zeichen geloescht', Q.inputText() == '1' and #Q.M() == 2, Q.inputText())
+    on.escapeKey()
+    -- offenes Menue: nichts loeschen
+    zeige(1, 1)
+    Q.menu(5, 1)
+    on.backspaceKey()
+    wahr('offenes Menue: nichts geloescht', #Q.M() == 2 and #Q.D() == 1)
+    Q.menu(nil); Q.meldungWeg()
+    -- Loch: Zeiger im Loch loescht das Loch, Zeiger daneben das Rechteck (dann Hinweis aufs Loch)
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(0, 0), P(10, 10) } })
+    T.massiv({ type = 'circle', points = { P(5, 5), P(7, 5) }, is_hole = true })
+    T.rechne()
+    ht, hi = zeige(5, 5)
+    wahr('Zeiger im Loch trifft das Loch', ht == 'massiv' and hi == 2, tostring(hi))
+    on.backspaceKey()
+    zahl('Loch geloescht: A = 100', Q.R().A, 100)
+    T.massiv({ type = 'circle', points = { P(5, 5), P(7, 5) }, is_hole = true }); T.rechne()
+    Q.meldungWeg()
+    zeige(1, 1); on.backspaceKey()
+    wahr('Rechteck um das Loch geloescht: Hinweis auf das verwaiste Loch', #Q.M() == 1 and text():find('Loch', 1, true) ~= nil, text())
+    -- Esc, dann Del ohne Hover: Rueckfrage wie bisher; mit Hover: Element loeschen
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(0, 0), P(2, 2) } }); T.massiv({ type = 'rect', points = { P(3, 0), P(5, 2) } }); T.rechne()
+    zeige(20, 20); on.escapeKey(); on.backspaceKey()
+    wahr('Esc + Del ohne Hover: Rueckfrage "alles loeschen"', Q.loeschFrage() == true and #Q.M() == 2)
+    on.backspaceKey()
+    wahr('  Del waehrend der Rueckfrage loescht nichts', Q.loeschFrage() == true and #Q.M() == 2)
+    on.escapeKey()
+    on.escapeKey(); zeige(1, 1); on.backspaceKey()
+    wahr('Esc + Del mit Hover: nur das Element', Q.loeschFrage() == false and #Q.M() == 1, #Q.M())
+    -- nach Esc loescht Del in einem Eingabefeld wieder ein Zeichen (frueher: Rueckfrage)
+    on.escapeKey()
+    Q.menu(4, 2); on.enterKey(); on.charIn('1'); on.charIn('5'); on.backspaceKey()
+    wahr('nach Esc: Del im Eingabefeld loescht ein Zeichen', Q.inputText() == '1' and Q.loeschFrage() == false, Q.inputText())
+    on.escapeKey()
+    -- Schubverlauf gehoert zur alten Geometrie
+    T.reset()
+    T.zug({ -10, 10, 10, 10 }, 1); T.duenn(P(0, 10), P(0, -10), 1); T.duenn(P(-10, -10), P(10, -10), 1)
+    T.rechne()
+    Q.schub(0, 100)
+    wahr('Schub gerechnet', Q.schubErgebnis() ~= nil)
+    zeige(0, 0); on.backspaceKey()
+    wahr('Steg geloescht: alter Schubverlauf verworfen', #Q.D() == 2 and Q.schubErgebnis() == nil, #Q.D())
+end)
+
+-- Massiver Schub: Stuetzstellen einer Richtung (nach Lage sortiert)
+local function massivVerlauf(res, profil)
+    local liste = {}
+    for _, s in ipairs(res and res.samples or {}) do if s.profile == profil then liste[#liste + 1] = s end end
+    local key = (profil == 'massiv_b') and 'v' or 'u'
+    table.sort(liste, function(a, b) return a[key] < b[key] or (a[key] == b[key] and a.parameter < b.parameter) end)
+    return liste, key
+end
+local function massivRand(label, res, profil, lo, hi)
+    local l, key = massivVerlauf(res, profil)
+    wahr(label .. ': Stuetzstellen genau auf beiden Raendern', #l > 0 and l[1][key] == lo and l[#l][key] == hi,
+        #l > 0 and (tostring(l[1][key]) .. ' / ' .. tostring(l[#l][key])) or 'leer')
+    wahr(label .. ': tau am Rand = 0 (relativ 1e-9)', #l > 0 and math.abs(l[1].tau) <= 1e-9 * res.max_tau
+        and math.abs(l[#l].tau) <= 1e-9 * res.max_tau, #l > 0 and (l[1].tau .. ' / ' .. l[#l].tau) or '')
+end
+local function massivBei(res, profil, x)   -- alle Stuetzstellen genau bei x (an Spruengen zwei)
+    local l, key = massivVerlauf(res, profil)
+    local treffer = {}
+    for _, s in ipairs(l) do if math.abs(s[key] - x) <= 1e-12 then treffer[#treffer + 1] = s end end
+    return treffer
+end
+
+fall('58 Massiver Schub: tau am Rand null, Maxima nach Handrechnung', function()
+    T.abschnitt('tau = Q S/(I b): S = 0 am Rand, Stuetzstellen auf Raendern, Knicken und Schwerachse')
+    -- Rechteck 4 x 6: tau_max = 1.5 Q/A in der Schwerachse, S_max = b h^2 / 8 = 18
+    T.massiv({ type = 'rect', points = { P(-2, -3), P(2, 3) } }); local r = T.rechne()
+    local res = Q.schub(0, 1000)
+    zahl('Rechteck, Q_z: tau_max = 1.5 Q/A', res.max_tau, 1.5 * 1000 / 24, 1e-12)
+    zahl('  in der Schwerachse', res.max_v, r.zs, 1e-12)
+    massivRand('  Rechteck, Q_z', res, 'massiv_b', -3, 3)
+    local mitte = massivBei(res, 'massiv_b', 0)
+    zahl('  S in der Schwerachse = b h^2/8 = 18 (Verlauf 3/4)', #mitte == 1 and math.abs(mitte[1].Sy) or nil, 18, 1e-12)
+    res = Q.schub(1000, 0)
+    zahl('Rechteck, Q_y: tau_max = 1.5 Q/A', res.max_tau, 1.5 * 1000 / 24, 1e-12)
+    massivRand('  Rechteck, Q_y', res, 'massiv_a', -2, 2)
+    -- Anzeige: die Endwerte der Verlaeufe sind 0 (frueher z. B. 1.553 am oberen Rand)
+    Q.meldungWeg(); Q.setShear(Q.schub(0, 1000)); Q.setView(7, true)
+    T.texte, T.pos = {}, {}
+    Q.paint(T.gc)
+    local nullen, klein = 0, nil
+    for _, t in ipairs(T.texte) do
+        if t == '0' then nullen = nullen + 1 end
+        local z = tonumber(t)
+        if z and z ~= 0 and math.abs(z) < 2 then klein = t end
+    end
+    Q.setView(0, false); Q.setShear(nil)
+    wahr('  gezeichnete Endwerte: 0 an allen vier Enden, kein kleiner Restwert', nullen >= 4 and klein == nil,
+        nullen .. ' / ' .. tostring(klein))
+
+    -- Kreis R = 2: tau_max = 4/3 Q/A im Mittelpunkt, an Scheitel b -> 0, tau -> 0
+    T.reset(); T.massiv({ type = 'circle', points = { P(0, 0), P(2, 0) } }); r = T.rechne()
+    res = Q.schub(0, 1000)
+    zahl('Kreis: tau_max = 4/3 Q/A (Abweichung ~2e-7)', res.max_tau, 4 / 3 * 1000 / (math.pi * 4), 1e-6)
+    zahl('  im Mittelpunkt', res.max_v, 0, 1e-12)
+    massivRand('  Kreis', res, 'massiv_b', -2, 2)
+    local l = massivVerlauf(res, 'massiv_b')
+    zahl('  vorletzte Stuetzstelle: tau/tau_max = 1 - (v/R)^2 (geht am Scheitel gegen 0)', l[#l - 1].tau / res.max_tau,
+        1 - (l[#l - 1].v / 2) ^ 2, 1e-4)
+
+    -- Dreieck b = h = 6 (Spitze oben): tau_max = 1.5 Q/A auf halber Hoehe, im Schwerpunkt 4/3 Q/A
+    T.reset(); T.massiv({ type = 'triangle', points = { P(-3, 0), P(3, 0), P(0, 6) } }); r = T.rechne()
+    res = Q.schub(0, 1000)
+    zahl('Dreieck: tau_max = 1.5 Q/A', res.max_tau, 1.5 * 1000 / 18, 1e-4)
+    zahl('  auf halber Hoehe', res.max_v, 3, 0.02)
+    local s = massivBei(res, 'massiv_b', r.zs)
+    zahl('  im Schwerpunkt 4/3 Q/A (Stuetzstelle auf der Schwerachse)', #s == 1 and s[1].tau or nil, 4 / 3 * 1000 / 18, 1e-5)
+    massivRand('  Dreieck (Basis und Spitze)', res, 'massiv_b', 0, 6)
+
+    -- I-Profil aus Rechtecken: Flansche 10 x 1, Steg 1 x 8. I = 449.333, S_max = 53, S_Flansch = 45
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(-5, 9), P(5, 10) } })
+    T.massiv({ type = 'rect', points = { P(-0.5, 1), P(0.5, 9) } })
+    T.massiv({ type = 'rect', points = { P(-5, 0), P(5, 1) } })
+    r = T.rechne()
+    local I = 2 * (10 / 12 + 10 * 4.5 ^ 2) + 8 ^ 3 / 12
+    res = Q.schub(0, 1000)
+    zahl('I-Profil: tau_max = Q S_max/(I s) = 117.95', res.max_tau, 1000 * 53 / I, 1e-9)
+    massivRand('  I-Profil', res, 'massiv_b', 0, 10)
+    local sprung = massivBei(res, 'massiv_b', 9)
+    wahr('  Flansch/Steg-Uebergang: zwei Stuetzstellen', #sprung == 2, #sprung)
+    if #sprung == 2 then
+        zahl('    Steg: Q S_F/(I s)', sprung[1].tau, 1000 * 45 / I, 1e-9)
+        zahl('    Flansch: Q S_F/(I B)', sprung[2].tau, 1000 * 45 / (I * 10), 1e-9)
+    end
+    -- frueher: ein Sprung mitten in einem Streifen verfaelschte S. Flansch 0.95 dick:
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(-5, 9.05), P(5, 10) } })
+    T.massiv({ type = 'rect', points = { P(-0.5, 0.95), P(0.5, 9.05) } })
+    T.massiv({ type = 'rect', points = { P(-5, 0), P(5, 0.95) } })
+    r = T.rechne()
+    local tf, hw = 0.95, 8.1
+    local I2 = 2 * (10 * tf ^ 3 / 12 + 10 * tf * (5 - tf / 2) ^ 2) + hw ^ 3 / 12
+    res = Q.schub(0, 1000)
+    zahl('I-Profil mit Flansch 0.95: tau_max exakt', res.max_tau, 1000 * (10 * tf * (5 - tf / 2) + (hw / 2) ^ 2 / 2) / I2, 1e-9)
+
+    -- Rechteck 4 x 6 mit Kreisloch r = 1 in der Mitte: b = 2, S = 18 - 2/3, I = 72 - pi/4
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(-2, -3), P(2, 3) } })
+    T.massiv({ type = 'circle', points = { P(0, 0), P(1, 0) }, is_hole = true })
+    r = T.rechne()
+    res = Q.schub(0, 1000)
+    zahl('Rechteck mit Loch: tau_max = Q S/(I b) (Abweichung ~1e-7)', res.max_tau, 1000 * (18 - 2 / 3) / ((72 - math.pi / 4) * 2), 1e-6)
+    massivRand('  Rechteck mit Loch', res, 'massiv_b', -3, 3)
+
+    -- Halbkreisscheibe (Kreisausschnitt 180 Grad) gegen feine Streifenrechnung
+    T.reset(); T.massiv({ type = 'sector', points = { P(0, 0), P(2, 0), P(-2, 0) } }); r = T.rechne()
+    res = Q.schub(0, 1000)
+    local n, R, ref = 200000, 2, 0
+    local S = 0
+    for i = n, 1, -1 do   -- von oben: S bis zur Unterkante des Streifens, b an der Unterkante
+        local v1, v0 = R * i / n, R * (i - 1) / n
+        local vm = (v0 + v1) / 2
+        S = S + (vm - r.zs) * 2 * math.sqrt(R * R - vm * vm) * (v1 - v0)
+        local b = 2 * math.sqrt(R * R - v0 * v0)
+        ref = math.max(ref, 1000 * S / (r.Iy * b))
+    end
+    zahl('Halbkreisscheibe: tau_max gegen feine Streifenrechnung', res.max_tau, ref, 1e-4)
+    massivRand('  Halbkreisscheibe', res, 'massiv_b', 0, 2)
+    T.reset(); T.massiv({ type = 'segment', points = { P(0, 0), P(2, 0), P(-2, 0) } }); T.rechne()
+    zahl('  als Kreisabschnitt dasselbe', Q.schub(0, 1000).max_tau, ref, 1e-4)
+    -- Kreisausschnitt 270 Grad (nicht konvex), Breite exakt: Flaeche aus der Breitenfunktion
+    T.reset(); T.massiv({ type = 'sector', points = { P(0, 0), P(0, 2), P(2, 0) } }); r = T.rechne()
+    local flaeche = 0
+    for _, kn in ipairs(qsMassiv.verlauf(-2, 2, r.zs, false, function(v) return qsMassiv.laenge(Q.M()[1], v, false) end)) do
+        flaeche = math.max(flaeche, kn.A or 0)
+    end
+    zahl('Kreisausschnitt 270 Grad: Integral der Breite = 3 pi', flaeche, 3 * math.pi, 1e-4)
+end)
+
+-- Duennwandiger Bogen gegen den Uhrzeigersinn von a1 nach a2 (Grad) und dieselbe Kurve als n gerade Stuecke
+local function dBogen(C, R, a1, a2, t)
+    local e = { type = 'duenn_kreis_bogen', t = t, points = { P(C[1], C[2]),
+        P(C[1] + R * math.cos(math.rad(a1)), C[2] + R * math.sin(math.rad(a1))),
+        P(C[1] + R * math.cos(math.rad(a2)), C[2] + R * math.sin(math.rad(a2))) } }
+    table.insert(Q.D(), e)
+    return e
+end
+local function dPolygon(C, R, a1, a2, t, n)
+    local pts = {}
+    for i = 0, n do
+        local a = math.rad(a1 + (a2 - a1) * i / n)
+        pts[#pts + 1] = C[1] + R * math.cos(a); pts[#pts + 1] = C[2] + R * math.sin(a)
+    end
+    T.zug(pts, t)
+end
+-- Resultierende des Schubflusses (Simpson je Kante): muss die Querkraft sein
+local function schubResultierende(samples)
+    local fu, fv, i = 0, 0, 1
+    samples = samples or {}
+    while i <= #samples do
+        local j = i
+        while j < #samples and samples[j + 1].edge_i == samples[i].edge_i and samples[j + 1].path_id == samples[i].path_id do j = j + 1 end
+        local m = j - i
+        for k = 0, m do
+            local s = samples[i + k]
+            local g = ((k == 0 or k == m) and 1 or ((k % 2 == 1) and 4 or 2)) * s.ds / 3
+            fu, fv = fu + s.tau * s.thickness * s.tangent_u * g, fv + s.tau * s.thickness * s.tangent_v * g
+        end
+        i = j + 1
+    end
+    return fu, fv
+end
+-- Kennwerte eines Profils: Zellen, Schubmittelpunkt, tau_max fuer Q_v = 1, Verwoelbung
+local function kennwerte(M)
+    local r = T.rechne()
+    local It, Am, cells = Q.zellen()
+    local smp = Q.schubmittelpunkt()
+    local maximum = Q.duennSchub(0, 1)
+    local w = M and Q.verwoelbung(M, 81000)
+    return { r = r, It = (cells == 1) and It or r.It, Am = Am, cells = cells, smp = smp,
+             tau = maximum and maximum.abs_tau, w = w }
+end
+
+fall('59 Duennwandige Boegen im Schubgraph', function()
+    T.abschnitt('Boegen als Sehnenkette: Laenge und A_m exakt, Stuetzstellen auf dem Bogen; gegen Hand und Polygon')
+    local R, t1, t2 = 50, 2, 3
+    -- (a) D-Profil: Halbkreis t1 ueber der Platte t2 (Durchmesser)
+    dBogen({ 0, 0 }, R, 0, 180, t1); T.duenn(P(-R, 0), P(R, 0), t2)
+    local k = kennwerte(1e6)
+    local Am = math.pi * R ^ 2 / 2
+    local It = 4 * Am ^ 2 / (math.pi * R / t1 + 2 * R / t2)
+    wahr('(a) D-Profil: eine Zelle', k.cells == 1, k.cells)
+    zahl('  A_m = pi R^2/2 (Sehnenpolygon + Kreissegmente)', k.Am, Am, 1e-12)
+    zahl('  I_T = 4 A_m^2 / (pi R/t1 + 2R/t2) (Bogenlaenge)', k.It, It, 1e-12)
+    zahl('  I_T(geschlossen) im Ergebnisfeld', k.r.It_closed, It, 1e-12)
+    wahr('  Zellsymmetrie: senkrecht ja, waagerecht nein', k.r.sym_v == true and k.r.sym_h == false,
+        tostring(k.r.sym_v) .. '/' .. tostring(k.r.sym_h))
+    -- Handrechnung Q_y: q0 aus Int q/t ds = 0, Moment um den Mittelpunkt nur vom Bogen
+    local Iz = R ^ 3 * (math.pi * t1 / 2 + 2 * t2 / 3)
+    local vM = R ^ 2 / Iz * (2 * t1 * R ^ 2 - (4 * math.pi * R ^ 2 / 3) / (math.pi / t1 + 2 / t2))
+    zahl('  Schubmittelpunkt auf der Symmetrieachse', k.smp.u, 0, 1e-9)
+    zahl('  Schubmittelpunkt v_M = R^2/I_z [2 t1 R^2 - 4 pi R^2/3 / (pi/t1 + 2/t2)] = 20.693', k.smp.v, vM, 1e-9)
+    local tr = Q.torsion(1e6)
+    zahl('  Torsion: tau = M_T/(2 A_m t_min)', tr and tr.tau, 1e6 / (2 * Am * t1), 1e-12)
+    local maximum, samples = Q.duennSchub(0, 1000)
+    local fu, fv = schubResultierende(samples)
+    zahl('  Resultierende des Schubflusses = Q (senkrecht)', fv, 1000, 1e-9)
+    zahl('  Resultierende des Schubflusses waagerecht = 0', fu, 0, 1e-9)
+    local n_arc = 0
+    for _, s in ipairs(samples) do if s.segment == 1 then n_arc = n_arc + 1 end end
+    wahr('  Stuetzstellen auf dem Bogen (Rechenaufwand auf dem Rechner)', n_arc <= 300, n_arc)
+    local auf_bogen = true
+    for _, s in ipairs(samples) do
+        if s.segment == 1 and math.abs(math.sqrt(s.u ^ 2 + s.v ^ 2) - R) > 1e-9 then auf_bogen = false end
+    end
+    wahr('  alle Stuetzstellen liegen auf dem Bogen', auf_bogen)
+    -- gegen das Polygon aus 720 Geraden (alter Weg, nur gerade Elemente)
+    T.reset(); dPolygon({ 0, 0 }, R, 0, 180, t1, 720); T.duenn(P(-R, 0), P(R, 0), t2)
+    local kp = kennwerte(1e6)
+    zahl('  Polygon 720: Schubmittelpunkt v_M (Abweichung ~1.5e-6)', kp.smp.v, vM, 1e-5)
+    zahl('  Polygon 720: tau_max', kp.tau, k.tau, 1e-5)
+    zahl('  Polygon 720: Verwoelbung u_x,max (Abweichung ~1.4e-4)', kp.w.max_abs, k.w.max_abs, 5e-4)
+    zahl('  Verwoelbung: Umlauf schliesst', k.w.schluss, 0, 1e-12)
+
+    -- (b) offener Halbkreis ")": Schubmittelpunkt 4R/pi vom Mittelpunkt auf der konvexen Seite
+    T.reset(); dBogen({ 0, 0 }, R, -90, 90, t1)
+    k = kennwerte(1e5)
+    zahl('(b) offener Halbkreis: u_M = 4R/pi', k.smp.u, 4 * R / math.pi, 1e-9)
+    zahl('  v_M = 0', k.smp.v, 0, 1e-9)
+    zahl('  tau_max = 2 Q/(pi R t)', k.tau, 2 / (math.pi * R * t1), 1e-9)
+    maximum, samples = Q.duennSchub(0, 1)
+    local ende = nil
+    for _, s in ipairs(samples) do if not ende or s.s > ende.s then ende = s end end
+    zahl('  S am zweiten freien Ende = 0 (exakt integriert)', ende.Sy, 0, 1e-9)
+    zahl('  offene Torsion I_T = pi R t^3/3', Q.torsion(1000).It, math.pi * R * t1 ^ 3 / 3, 1e-12)
+
+    -- (c) U: Halbkreis R = 20 unten, Stege H = 30 tangential angeschlossen (offen)
+    local Rc, H = 20, 30
+    T.reset(); T.duenn(P(-Rc, H), P(-Rc, 0), t1); dBogen({ 0, 0 }, Rc, 180, 360, t1); T.duenn(P(Rc, 0), P(Rc, H), t1)
+    k = kennwerte(1e5)
+    zahl('(c) U aus Halbkreis und Stegen: v_M = -R^2 (H^2 + pi R H + 2R^2)/(2R^2 H + pi R^3/2)', k.smp.v,
+        -Rc ^ 2 * (H ^ 2 + math.pi * Rc * H + 2 * Rc ^ 2) / (2 * Rc ^ 2 * H + math.pi * Rc ^ 3 / 2), 1e-9)
+    wahr('  offen, Bogen an beiden Enden mit den Stegen verbunden', k.cells == 0 and k.smp.known)
+    -- C-Profil mit Viertelkreis-Ecken gegen Polygon
+    local function C_profil(mitBogen)
+        T.reset()
+        T.duenn(P(0, 10), P(0, 50), 2)
+        if mitBogen then dBogen({ 10, 50 }, 10, 90, 180, 2); dBogen({ 10, 10 }, 10, 180, 270, 2)
+        else dPolygon({ 10, 50 }, 10, 180, 90, 2, 360); dPolygon({ 10, 10 }, 10, 180, 270, 2, 360) end
+        T.duenn(P(10, 60), P(40, 60), 2); T.duenn(P(10, 0), P(40, 0), 2)
+        return kennwerte(1e5)
+    end
+    k, kp = C_profil(true), C_profil(false)
+    zahl('  C mit Bogen-Ecken: Schubmittelpunkt u_M wie Polygon 360', k.smp.u, kp.smp.u, 1e-5)
+    zahl('  C mit Bogen-Ecken: tau_max wie Polygon', k.tau, kp.tau, 1e-5)
+    zahl('  C mit Bogen-Ecken: Verwoelbung wie Polygon', k.w.max_abs, kp.w.max_abs, 1e-5)
+    -- Steg am Scheitel des Halbkreises (T-Stoss im Inneren des Bogens)
+    T.reset(); dBogen({ 0, 0 }, 40, 0, 180, 2); T.duenn(P(0, 40), P(0, 70), 2)
+    k = kennwerte(1e5)
+    T.reset(); dPolygon({ 0, 0 }, 40, 0, 180, 2, 720); T.duenn(P(0, 40), P(0, 70), 2)
+    kp = kennwerte(1e5)
+    zahl('  Steg am Bogenscheitel (T-Stoss): v_M wie Polygon', k.smp.v, kp.smp.v, 1e-5)
+    zahl('  Steg am Bogenscheitel: Verwoelbung wie Polygon', k.w.max_abs, kp.w.max_abs, 1e-4)
+
+    -- (d) Kreisrohr aus zwei Halbkreisen gegen den Sonderweg (ein duenn_kreis)
+    T.reset(); dBogen({ 0, 0 }, R, 0, 180, t1); dBogen({ 0, 0 }, R, 180, 360, t1)
+    k = kennwerte(1e6)
+    zahl('(d) zwei Halbkreise: I_T = 2 pi R^3 t', k.It, 2 * math.pi * R ^ 3 * t1, 1e-12)
+    zahl('  A_m = pi R^2', k.Am, math.pi * R ^ 2, 1e-12)
+    wahr('  Schubmittelpunkt im Mittelpunkt', math.abs(k.smp.u) < 1e-9 and math.abs(k.smp.v) < 1e-9)
+    zahl('  tau_max = Q/(pi R t)', k.tau, 1 / (math.pi * R * t1), 1e-9)
+    zahl('  Kreisrohr verwoelbt sich nicht', k.w.max_abs / (k.w.theta * R ^ 2), 0, 1e-9)
+    T.reset(); table.insert(Q.D(), { type = 'duenn_kreis', t = t1, points = { P(0, 0), P(R, 0) } })
+    local ks = kennwerte(1e6)
+    zahl('  Sonderweg Vollkreis: dasselbe I_T', ks.It, k.It, 1e-12)
+    zahl('  Sonderweg Vollkreis: dasselbe tau_max (Schub jetzt auch hier)', ks.tau, k.tau, 1e-12)
+    zahl('  Sonderweg Vollkreis: Verwoelbung null', ks.w.max_abs / (ks.w.theta * R ^ 2), 0, 1e-9)
+
+    -- (e) Symmetrieerkennung mit Boegen
+    local function sym() local r = T.rechne(); return r.sym_v, r.sym_h end
+    T.reset(); dBogen({ 0, 0 }, R, -90, 90, t1); T.duenn(P(0, R), P(0, -R), t2)
+    local sv, sh = sym()
+    wahr('(e) D gedreht (Platte senkrecht): nur waagerechte Achse', sv == false and sh == true, tostring(sv) .. '/' .. tostring(sh))
+    T.reset(); table.insert(Q.D(), { type = 'duenn_kreis', t = 2, points = { P(7, 3), P(7 + 20 * math.cos(math.rad(37)), 3 + 20 * math.sin(math.rad(37))) } })
+    sv, sh = sym()
+    wahr('  Vollkreis versetzt, Randpunkt bei 37 Grad: beide Achsen', sv == true and sh == true, tostring(sv) .. '/' .. tostring(sh))
+    T.reset(); dBogen({ 0, 0 }, R, 0, 180, 2); dBogen({ 0, 0 }, R, 180, 360, 3)
+    sv, sh = sym()
+    wahr('  Halbkreise t = 2 oben, 3 unten: nur senkrechte Achse', sv == true and sh == false, tostring(sv) .. '/' .. tostring(sh))
+    T.reset(); dBogen({ 0, 0 }, R, 10, 190, 2)
+    T.duenn(P(R * math.cos(math.rad(190)), R * math.sin(math.rad(190))), P(R * math.cos(math.rad(10)), R * math.sin(math.rad(10))), 2)
+    sv, sh = sym()
+    wahr('  D um 10 Grad gedreht: keine Achse', sv == false and sh == false, tostring(sv) .. '/' .. tostring(sh))
+    -- unsymmetrische Zelle mit Bogen: q0 aus der Vertraeglichkeit, gegen Polygon
+    T.reset(); dBogen({ 0, 0 }, 30, 0, 90, 2); T.duenn(P(0, 30), P(0, 0), 3); T.duenn(P(0, 0), P(30, 0), 1.5)
+    k = kennwerte(1e5)
+    T.reset(); dPolygon({ 0, 0 }, 30, 0, 90, 2, 720); T.duenn(P(0, 30), P(0, 0), 3); T.duenn(P(0, 0), P(30, 0), 1.5)
+    kp = kennwerte(1e5)
+    zahl('  Viertelkreiszelle ohne Symmetrie: u_M wie Polygon', k.smp.u, kp.smp.u, 1e-5)
+    zahl('  Viertelkreiszelle ohne Symmetrie: v_M wie Polygon', k.smp.v, kp.smp.v, 1e-5)
+    zahl('  Viertelkreiszelle: I_T wie Polygon', k.It, kp.It, 1e-5)
+
+    -- Knoten: Kreuzung Gerade/Bogen, Bogenenden auf dem Inneren einer Geraden, Kreis auf Platte, zwei Zellen
+    T.reset(); dBogen({ 0, 0 }, 20, 0, 180, 1); T.duenn(P(-30, 10), P(30, 10), 1)
+    k = kennwerte()
+    zahl('Gerade kreuzt den Bogen: eine Zelle, A_m = Kreissegment ueber v = 10', k.Am, 200 * (2 * math.pi / 3 - math.sin(2 * math.pi / 3)), 1e-12)
+    T.reset(); dBogen({ 0, 0 }, 20, 0, 180, 1); T.duenn(P(-30, 0), P(30, 0), 1)
+    k = kennwerte()
+    wahr('Bogenenden im Inneren einer Geraden: eine Zelle (T-Stoesse)', k.cells == 1 and math.abs(k.Am - 200 * math.pi) < 1e-9, k.Am)
+    T.reset(); dBogen({ 0, 0 }, 10, -80, 80, 1); dBogen({ 10, 0 }, 10, 100, 260, 1)
+    k = kennwerte()
+    zahl('Zwei Boegen kreuzen sich im Inneren: Linse als Zelle, A_m = 2 Kreissegmente', k.Am,
+        2 * 50 * (2 * math.pi / 3 - math.sin(2 * math.pi / 3)), 1e-12)
+    T.reset(); table.insert(Q.D(), { type = 'duenn_kreis', t = 1, points = { P(0, 0), P(20, 0) } }); T.duenn(P(-30, -20), P(30, -20), 1)
+    k = kennwerte()
+    wahr('Kreis beruehrt Platte: verbunden, eine Zelle mit Ast', k.cells == 1 and k.smp.known and math.abs(k.smp.u) < 1e-9, k.cells)
+    T.reset()
+    table.insert(Q.D(), { type = 'duenn_kreis_bogen', t = 1, points = { P(0, 0), P(20, 0), P(0, 25) } })   -- P3 neben dem Radius
+    T.duenn(P(0, 25), P(-20, 25), 1); T.duenn(P(-20, 25), P(20, 0), 1)
+    k = kennwerte()
+    wahr('Bogenende am Fangpunkt P3 (P3 nicht auf dem Radius): Zelle geschlossen', k.cells == 1, k.cells)
+    T.reset(); dBogen({ 0, 0 }, R, 0, 180, 2); T.duenn(P(-R, 0), P(R, 0), 2); dBogen({ 0, 0 }, R, 180, 360, 2)
+    k = kennwerte()
+    Q.meldungWeg()
+    wahr('Kreis mit Durchmesser: zwei Zellen, Torsion abgelehnt', k.cells == 2 and Q.torsion(1000) == nil
+        and tostring(Q.meldung() and Q.meldung().text):find('Mehrzelliges', 1, true) ~= nil)
+
+    -- Anzeige: ein Laufrichtungspfeil je Bogenstueck, Hover zeigt den Bogen in zwei Abschnitten
+    T.reset(); dBogen({ 0, 0 }, R, 0, 180, t1); T.duenn(P(-R, 0), P(R, 0), t2); T.rechne()
+    Q.meldungWeg()
+    Q.schubEingabe(0, 1000); Q.setView(7, true)
+    T.linien, T.texte = {}, {}
+    local ok, err = pcall(Q.paint, T.gc)
+    local pfeil = 0
+    for _, l in ipairs(T.linien) do if l.farbe[1] == 145 and l.farbe[2] == 55 and l.farbe[3] == 180 then pfeil = pfeil + 1 end end
+    T.linien = nil
+    wahr('Schubverlauf am D-Profil zeichnet', ok, err)
+    wahr('  Pfeile: 4 Bogenstuecke + 2 Plattenkanten, je 3 Striche', pfeil == 18, pfeil)
+    local x, y = Q.toScreen(0, R); on.mouseMove(x, y)
+    T.texte = {}
+    Q.paint(T.gc)
+    local werte = {}
+    for _, t in ipairs(T.texte) do if tonumber(t) then werte[#werte + 1] = tonumber(t) end end
+    table.sort(werte)
+    wahr('  Hover auf dem Bogen: Endwerte 0, 0 und +-tau an den Ecken (zwei Abschnitte)', #werte == 4 and werte[2] == 0
+        and werte[3] == 0 and math.abs(werte[1] + werte[4]) < 1e-9 and werte[4] > 5, table.concat(werte, ' '))
+    Q.setView(0, false)
+end)
+
+fall('60 sigma-Einfaerbung: Baender exakt am Rand statt Raster', function()
+    -- Rechteck mit Trapez aus zwei Dreiecken und Rechteck obendrauf, Vollkreis, Loch; schiefe Biegung.
+    -- Gefuellt wird mit Vielecken (Baender parallel zur Nulllinie, am Umriss geschnitten): keine
+    -- Rechteck-Kacheln mehr im Querschnitt, alle Ecken innerhalb der Elemente, das Loch weiss.
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(0, 0), P(4, 3) } })
+    T.massiv({ type = 'triangle', points = { P(0, 3), P(1, 3), P(1, 5) } })
+    T.massiv({ type = 'rect', points = { P(1, 3), P(3, 5) } })
+    T.massiv({ type = 'triangle', points = { P(3, 3), P(4, 3), P(3, 5) } })
+    T.massiv({ type = 'circle', points = { P(6, 1), P(7, 1) } })
+    T.massiv({ type = 'circle', points = { P(2, 1.2), P(2.5, 1.2) }, is_hole = true })
+    Q.berechneSystem()
+    Q.zoomen()
+    wahr('sigma berechnet', Q.sigma(0, 1e6, 3e5) ~= nil)
+    local x0, y0 = Q.toScreen(0, 5)
+    local x1, y1 = Q.toScreen(7, 0)
+    local xa, xb, ya, yb = math.min(x0, x1), math.max(x0, x1), math.min(y0, y1), math.max(y0, y1)
+    local farbe, vielecke, kacheln, aussen, weiss = nil, 0, 0, 0, 0
+    local gc = setmetatable({}, { __index = function(_, k)
+        if k == 'setColorRGB' then return function(_, r, g, b) farbe = r .. ',' .. g .. ',' .. b end end
+        if k == 'fillPolygon' then return function(_, pts)
+            vielecke = vielecke + 1
+            if farbe == '255,255,255' then weiss = weiss + 1 end
+            for i = 1, #pts, 2 do
+                if pts[i] < xa - 1.5 or pts[i] > xb + 1.5 or pts[i + 1] < ya - 1.5 or pts[i + 1] > yb + 1.5 then aussen = aussen + 1 end
+            end
+        end end
+        if k == 'fillRect' then return function(_, x, y, w, h)
+            -- Kachel im Querschnitt (das alte Raster, etwa 8 Pixel). Rasterpunkte (1 bis 2 Pixel), Hintergrund
+            -- und Legende zaehlen nicht
+            if w >= 3 and w < 40 and h < 40 and x >= xa and x + w <= xb + 1 and y >= ya and y + h <= yb + 1 then kacheln = kacheln + 1 end
+        end end
+        if k == 'getStringWidth' then return function(_, t) return 6 * #tostring(t) end end
+        if k == 'getStringHeight' then return function() return 12 end end
+        return function() end
+    end })
+    local ok, err = pcall(Q.paint, gc)
+    wahr('zeichnet', ok, err)
+    wahr('Baender als Vielecke (20 bis 600)', vielecke >= 20 and vielecke <= 600, vielecke)
+    wahr('keine Raster-Kacheln mehr im Querschnitt', kacheln == 0, kacheln)
+    wahr('alle Ecken innerhalb der Elemente (1,5 Pixel)', aussen == 0, aussen)
+    wahr('Loch weiss gefuellt', weiss >= 1, weiss)
+    -- nur Normalkraft: eine Farbe je Element, kein Band
+    wahr('sigma nur aus N', Q.sigma(1e4, 0, 0) ~= nil)
+    vielecke, weiss = 0, 0
+    ok, err = pcall(Q.paint, gc)
+    wahr('nur N: zeichnet', ok, err)
+    -- 6 Elemente plus die beiden Dreiecke der Grundzeichnung (drawShapePath fuellt Dreiecke als Vieleck)
+    wahr('nur N: ein Vieleck je Element (6 + 2)', vielecke == 8, vielecke)
+end)
+
+fall('61 Kraefte rot, unter dem Zeiger violett', function()
+    T.reset()
+    T.massiv({ type = 'rect', points = { P(0, 0), P(40, 60) } })
+    Q.berechneSystem()
+    Q.kraft({ u = 20, v = 30, fa = 0, fb = 1000, fc = -5000 })
+    local farben = {}
+    local farbe
+    local gc = setmetatable({}, { __index = function(_, k)
+        if k == 'setColorRGB' then return function(_, r, g, b) farbe = r .. ',' .. g .. ',' .. b end end
+        if k == 'drawArc' or k == 'fillArc' then return function() farben[farbe] = true end end
+        if k == 'getStringWidth' then return function(_, t) return 6 * #tostring(t) end end
+        if k == 'getStringHeight' then return function() return 12 end end
+        return function() end
+    end })
+    Q.hover(nil, nil)
+    Q.paint(gc)
+    wahr('ohne Hover rot', farben['220,0,0'] == true, next(farben))
+    farben = {}
+    Q.hover('kraft', 1)
+    Q.paint(gc)
+    wahr('unter dem Zeiger violett', farben['150,0,250'] == true and not farben['220,0,0'], next(farben))
+    Q.hover(nil, nil)
+end)
+
+fall('62 Torsionsanteil offener Waende: Vorzeichen unabhaengig von der Zeichenrichtung', function()
+    -- Offenes Profil wie ein liegendes K: Gurte oben und unten (t = 0.2), zwei Schraegen (t = 0.3).
+    -- Die Waende einmal alle in Laufrichtung, einmal teils umgekehrt gezeichnet. tau_t ist der Wert am
+    -- rechten Rand in Laufrichtung: ueberall +M_T t / I_T (Vorzeichen von M_T), in beiden Faellen gleich.
+    local function baue(umgekehrt)
+        T.reset()
+        local function wand(a, b, t) if umgekehrt then T.duenn(b, a, t) else T.duenn(a, b, t) end end
+        T.duenn(P(4, 2), P(0, 2), 0.2)
+        wand(P(0, 2), P(-2, 0), 0.3)
+        T.duenn(P(-2, 0), P(0, -2), 0.3)
+        wand(P(0, -2), P(4, -2), 0.2)
+        T.rechne()
+    end
+    for _, umgekehrt in ipairs({ false, true }) do
+        for _, M in ipairs({ 5000, -5000 }) do
+            baue(umgekehrt)
+            local res = Q.schub(0, 1000)
+            local tor = Q.torsion(M)
+            wahr('Schub und Torsion gerechnet', res ~= nil and tor ~= nil)
+            if res and tor then
+                Q.setShear(res); Q.setTorsion(tor); Q.update(tor)
+                local falsch, n = 0, 0
+                for _, s in ipairs(Q.schubErgebnis().samples) do
+                    n = n + 1
+                    local soll = M / tor.It * s.thickness
+                    if math.abs(s.tau_t - soll) > 1e-9 * math.abs(soll) then falsch = falsch + 1 end
+                end
+                wahr(string.format('%s, M_T = %d: tau_t = M_T t / I_T an allen %d Stuetzstellen',
+                    umgekehrt and 'teils umgekehrt gezeichnet' or 'in Laufrichtung gezeichnet', M, n), falsch == 0 and n > 0, falsch)
+                -- Gesamtschubspannung (Verlauf 9): Betrag |tau_Q| + |tau_T| mit der Richtung von tau_Q,
+                -- wo tau_Q = 0 ist (freie Enden) mit der von M_T
+                local fG, mitQ, ohneQ = 0, 0, 0
+                for _, s in ipairs(Q.schubErgebnis().samples) do
+                    local betrag = math.abs(s.tau) + math.abs(s.tau_t)
+                    local richtung = (math.abs(s.tau) > 1e-12 * betrag) and s.tau or M
+                    if math.abs(s.tau) > 1e-12 * betrag then mitQ = mitQ + 1 else ohneQ = ohneQ + 1 end
+                    local soll = (richtung < 0) and -betrag or betrag
+                    if math.abs(s.tau_total - soll) > 1e-9 * betrag then fG = fG + 1 end
+                end
+                wahr(string.format('  Gesamt mit Vorzeichen von tau_Q (%d Stellen) bzw. M_T (%d Stellen)', mitQ, ohneQ),
+                    fG == 0 and mitQ > 0 and ohneQ > 0, fG)
+            end
+        end
+    end
 end)
 
 T.ende('Querschnitt')

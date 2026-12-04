@@ -117,6 +117,9 @@ local function pruefe(name, x, soll, freigabe, werte)
     local e1, e2, kin, pol = terme()
     local ist = loese(e2, x, werte)
     zahl(name .. ': ' .. x, ist, soll, 1e-6)
+    -- Gegenpruefung im Programm (Meldung beim Export): keine Warnung, wenn der Arbeitssatz stimmt
+    local warnung = lgsWeg.pvvVergleich(e2, e2:match('^(%S+) %* %('))
+    wahr(name .. ': FEM-Kontrolle ohne Warnung', warnung == nil, warnung)
     local ist1 = loese(einsetzen(e1, kin, 3), x, werte)
     zahl(name .. ': ' .. x .. ' aus w_eq1 und pvv_kin', ist1, soll, 1e-6)
     local scheiben = {}
@@ -311,6 +314,41 @@ fall('6 Dreigelenkbogen mit Bogenlasten', function()
     pvvFreigabe(1, 1)
     local _, e2 = terme()
     zahl('Eigengewicht: H = (pi - 2) g (Handrechnung, 20 Teilstuecke)', loese(e2, 'H'), (math.pi - 2) * 1.5, 2e-3)
+    pvvEnde()
+end)
+
+fall('7 N- und Q-Gelenk am Bogenende (Tangente), Gegenpruefung', function()
+    T.abschnitt('Kragbogen mit Riegel: N und Q am Bogenende tangential wie in der FEM')
+    -- Viertelkreis R = 2 von N1 (0|0, eingespannt) nach N2 (2|-2), dort ein gerader Riegel nach N3 (4|-2).
+    -- Last am Knoten N2: gehoert beim N- bzw. Q-Gelenk am Bogenende zum Riegel (wie in der FEM)
+    -- Zweite Geometrie: schiefe Sehne (3|-1), R = 2.5 bzw. -2.5, Tangenten nicht achsparallel
+    for _, g in ipairs({ { x = 2, y = -2, r = 2, txt = 'Viertelkreis' }, { x = 3, y = -1, r = 2.5, txt = 'schief R>0' },
+                         { x = 3, y = -1, r = -2.5, txt = 'schief R<0' } }) do
+        local K = { fixed(node(0, 0)), node(g.x, g.y), node(g.x + 2, g.y) }
+        K[3].last_x, K[3].last_y, K[3].last_m = 1.5, 2, 0.7
+        K[2].last_x, K[2].last_y = -0.5, 1
+        local S = { T.bar(1, 2, { bogen_r = g.r, q = 0.8, q_str = '0.8' }), T.bar(2, 3, { q = 0.4, q_str = '0.4' }) }
+        if not T.rechne(K, S) then return end
+        local st = getStaebe()
+        local N1a, Q1a, M1a = anfang(st[1])
+        local N1e, Q1e, M1e = ende(st[1])
+        local N2a, Q2a = anfang(st[2])
+        local n = g.txt .. ': '
+        pruefe(n .. 'N-Gelenk Bogenanfang', 'N', N1a, function() pvvFreigabeStab(1, 3) end)
+        pruefe(n .. 'Q-Gelenk Bogenanfang', 'Q', Q1a, function() pvvFreigabeStab(1, 5) end)
+        pruefe(n .. 'M-Gelenk Bogenanfang', 'M', M1a, function() pvvFreigabeStab(1, 1) end)
+        pruefe(n .. 'N-Gelenk Bogenende', 'N', N1e, function() pvvFreigabeStab(1, 4) end)
+        pruefe(n .. 'Q-Gelenk Bogenende', 'Q', Q1e, function() pvvFreigabeStab(1, 6) end)
+        pruefe(n .. 'M-Gelenk Bogenende', 'M', M1e, function() pvvFreigabeStab(1, 2) end)
+        pruefe(n .. 'Riegel: N-Gelenk am Bogen', 'N', N2a, function() pvvFreigabeStab(2, 3) end)
+        pruefe(n .. 'Riegel: Q-Gelenk am Bogen', 'Q', Q2a, function() pvvFreigabeStab(2, 5) end)
+    end
+    -- Gegenprobe: ein falscher Arbeitssatz wird gemeldet
+    pvvFreigabe(1, 3)
+    local _, e2 = terme()
+    local ref = e2:match('^(%S+) %* %(')
+    local w = lgsWeg.pvvVergleich(e2 .. ' + ' .. tostring(ref) .. ' * 0.37', ref)
+    wahr('falscher Arbeitssatz wird gemeldet', w ~= nil and w:find('M_A', 1, true) ~= nil, w)
     pvvEnde()
 end)
 
